@@ -1,0 +1,37 @@
+{
+  "name": "equal-love-photo-manager",
+  "version": "1.1.14",
+  "private": true,
+  "description": "開発・検証用の設定のみ。アプリ本体（index.html, js/, css/, data/ ほか）は実行時の依存ライブラリを持たない。",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "npm run version:check && npm run master:validate && npm run security:scan && npm run workflows:check && npm run runtime:verify",
+    "version:check": "node scripts/version.mjs check",
+    "master:validate": "node scripts/validate-master-data.mjs",
+    "master:baseline": "node scripts/validate-master-data.mjs --update-baseline",
+    "security:scan": "node scripts/security-scan.mjs",
+    "workflows:check": "node scripts/check-workflows.mjs",
+    "runtime:verify": "node scripts/verify-runtime.mjs",
+    "runtime:baseline": "node scripts/verify-runtime.mjs --update-baseline",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json && node scripts/typecheck-runtime.mjs",
+    "typecheck:baseline": "node scripts/typecheck-runtime.mjs --update-baseline",
+    "build": "node scripts/build-dist.mjs",
+    "test:unit": "node tests/unit-audit.cjs",
+    "test:static": "node --test --test-reporter=spec \"tests/master/**/*.test.mjs\" \"tests/scripts/**/*.test.mjs\" \"tests/static/**/*.test.mjs\"",
+    "test:e2e": "node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec \"tests/e2e/**/*.test.mjs\"",
+    "test:security": "node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec \"tests/security/**/*.test.mjs\"",
+    "test:perf": "node --test --test-concurrency=1 --test-timeout=600000 --test-reporter=spec \"tests/perf/**/*.test.mjs\"",
+    "test": "npm run check && npm run test:unit && npm run test:static && npm run test:e2e && npm run test:security",
+    "browsers:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.3",
+    "eslint": "10.1.0",
+    "playwright": "1.63.0",
+    "typescript": "6.0.3"
+  }
+}
