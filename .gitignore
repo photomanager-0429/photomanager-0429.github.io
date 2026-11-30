@@ -1,0 +1,13 @@
+# 依存ライブラリ（package-lock.json は必ずコミットする。CI は npm ci を使う）
+node_modules/
+
+# ビルド・テストの生成物（公開用ファイルは dist/、検証ログは build/）
+dist/
+build/
+test-results/
+playwright-report/
+
+# 作業用
+.scratch/
+*.log
+.DS_Store

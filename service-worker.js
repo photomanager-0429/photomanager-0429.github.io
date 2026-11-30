@@ -1,16 +1,20 @@
 "use strict";
-const CACHE_NAME = "equal-love-photo-manager-public-v10113";
+const CACHE_NAME = "equal-love-photo-manager-public-v10114";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=1.01.13",
-  "./js/app.js?v=1.01.13",
-  "./js/bootstrap.js?v=1.01.13",
-  "./data/events.json?v=1.01.13",
-  "./data/members.json?v=1.01.13",
-  "./data/positions.json?v=1.01.13",
-  "./data/config.json?v=1.01.13",
-  "./manifest.webmanifest?v=1.01.13",
+  "./css/style.css?v=1.01.14",
+  "./js/rules.js?v=1.01.14",
+  "./js/storage.js?v=1.01.14",
+  "./js/backup.js?v=1.01.14",
+  "./js/image-safety.js?v=1.01.14",
+  "./js/app.js?v=1.01.14",
+  "./js/bootstrap.js?v=1.01.14",
+  "./data/events.json?v=1.01.14",
+  "./data/members.json?v=1.01.14",
+  "./data/positions.json?v=1.01.14",
+  "./data/config.json?v=1.01.14",
+  "./manifest.webmanifest?v=1.01.14",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"
@@ -58,7 +62,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => /^equal-love-photo-manager-public-v[0-9]+$/.test(key) && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -75,50 +79,38 @@ self.addEventListener("fetch", event => {
   // Ver1.01.02：アプリ本体のページ以外（管理ツールなど）は、
   // オフライン用のindex.htmlとして保存しないよう対象を限定する
   if (isAppShellDocument(event.request, url)) {
-    event.respondWith(
-      fetch(event.request, {cache: "no-store"})
-        .then(response => {
-          if (canCache(event.request, response)) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("./index.html"))
-    );
+    // Keep the installed shell coherent with its versioned scripts until the next worker activates.
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const cached = await cache.match("./index.html");
+      if (cached) return cached;
+      return fetch(event.request, {cache:"no-store"});
+    }));
     return;
   }
   if (event.request.mode === "navigate") return;
 
   // 追加データは通信優先。オフラインで前回の内容も無い場合は空として扱う
   if (FRESH_DATA_URLS.has(url.href)) {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          if (canCache(event.request, response)) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request).then(cached => cached || new Response('{"events":[]}', {headers: {"content-type": "application/json"}})))
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(event.request, {cache:"no-store"});
+        if (canCache(event.request, response)) {
+          try { await cache.put(event.request, response.clone()); } catch (error) { console.warn("追加データのキャッシュに失敗", error); }
+        }
+        return response;
+      } catch (error) {
+        return (await cache.match(event.request)) || new Response('{"events":[]}', {headers:{"content-type":"application/json"}});
+      }
+    })());
     return;
   }
 
   if (!ALLOWED_ASSET_URLS.has(url.href)) return;
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      const network = fetch(event.request)
-        .then(response => {
-          if (canCache(event.request, response)) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(event.request);
+    if (cached) return cached;
+    return fetch(event.request);
+  })());
 });
