@@ -1,1 +1,54 @@
+# 【無効（拡張子 .example）】Phase 1 以降で、公開用ファイルだけ（dist/）を配信するための雛形。
+# 現在の公開方法（main ブランチの /root を GitHub Pages が直接配信）のままでは、tests/ scripts/ docs/ などの
+# 開発用ファイルも公開URLから取得できてしまう。これを解消するには、有効化して Pages の公開元を
+# 「GitHub Actions」へ切り替える必要がある（docs/CI.md 参照）。
+#
+# 有効化する前の必須作業:
+#   1) package-lock.json をコミットする（npm ci が必要）
+#   2) 各 action を完全なコミットSHAに固定する（タグ参照のまま使わない）
+#   3) このファイルは write 系権限（pages / id-token）を含むため scripts/check-workflows.mjs の対象外。
+#      有効化時は権限をレビューし、デプロイ job だけに限定されていることを確認する
+#   4) 本番と同一オリジンで検証用デプロイを行い、Service Worker・保存データが引き継がれることを確認する
+name: Deploy (dist only)
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
 
