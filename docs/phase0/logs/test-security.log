@@ -2,17 +2,17 @@
 > equal-love-photo-manager@1.1.14 test:security
 > node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec "tests/security/**/*.test.mjs"
 
-✔ CSP の実効: ページ内のスクリプトから見て、インライン実行・eval・インラインハンドラが拒否される (1051.658905ms)
-✔ 外部通信: 主要画面を一通り操作しても、許可リスト外のホストへの通信を試みない (5515.827259ms)
+✔ CSP の実効: ページ内のスクリプトから見て、インライン実行・eval・インラインハンドラが拒否される (1062.431724ms)
+✔ 外部通信: 主要画面を一通り操作しても、許可リスト外のホストへの通信を試みない (5431.440788ms)
   [観測] 悪意ある追加データ適用後の表示セット数(検索「2099」): 3 / 表示文字列: "2099年 3セット 年を選ぶ ▾ 2099年 <img src=x onerror=\"window.__pwned=1\"><script>window._ XSS検証 <img src=x onerror=\"window.__pwned=1\"><script>window.__"
-✔ XSS: events-add.json の悪意ある値を画面に出しても、実行・要素注入されない (3021.42814ms)
-✔ XSS: メモ・推し等のユーザー入力に HTML を保存しても、再表示で実行・要素注入されない (3016.972656ms)
-✔ バックアップの容量制限: 上限を超える件数は拒否し、既存データを変えない (965.893816ms)
-✔ キャッシュ管理: 許可外のレスポンス（HTML・エラー・未知のパス）は Service Worker にキャッシュされない (1048.154851ms)
-✔ XSS: members.json の名前に HTML があっても、文字として表示され実行されない (3874.291782ms)
+✔ XSS: events-add.json の悪意ある値を画面に出しても、実行・要素注入されない (3043.954393ms)
+✔ XSS: メモ・推し等のユーザー入力に HTML を保存しても、再表示で実行・要素注入されない (2950.435134ms)
+✔ バックアップの容量制限: 上限を超える件数は拒否し、既存データを変えない (848.662256ms)
+✔ キャッシュ管理: 許可外のレスポンス（HTML・エラー・未知のパス）は Service Worker にキャッシュされない (1115.30289ms)
+✔ XSS: members.json の名前に HTML があっても、文字として表示され実行されない (3865.76798ms)
   [観測] emoji に <img> を入れた場合: 要素生成=1件, 実行=なし
-✔ XSS: members.json の emoji に HTML があっても、スクリプトは実行されない（CSP が最後の防御） (3873.622072ms)
-✖ XSS: members.json の emoji から要素が生成されない (3914.506823ms) # 既知の問題 KI-004（次フェーズで修正）
+✔ XSS: members.json の emoji に HTML があっても、スクリプトは実行されない（CSP が最後の防御） (3885.053633ms)
+✖ XSS: members.json の emoji から要素が生成されない (3830.658478ms) # 既知の問題 KI-004（次フェーズで修正）
 ℹ tests 9
 ℹ suites 0
 ℹ pass 8
@@ -20,12 +20,12 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 1
-ℹ duration_ms 26817.469463
+ℹ duration_ms 26598.317936
 
 ✖ failing tests:
 
 test at tests/security/browser-security.test.mjs:252:1
-✖ XSS: members.json の emoji から要素が生成されない (3914.506823ms) # 既知の問題 KI-004（次フェーズで修正）
+✖ XSS: members.json の emoji から要素が生成されない (3830.658478ms) # 既知の問題 KI-004（次フェーズで修正）
   AssertionError [ERR_ASSERTION]: emoji の HTML がそのまま要素になった
   
   1 !== 0

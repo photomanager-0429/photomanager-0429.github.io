@@ -39,6 +39,10 @@
 ### テスト
 `tests/helpers/`（`app.mjs`・`static-server.mjs`・`png.mjs`）／`tests/e2e/`（7ファイル）／`tests/security/`（1）／`tests/static/`（1）／`tests/master/`（1）／`tests/scripts/`（1）／`tests/perf/`（1）／`tests/fixtures/`（基準4ファイル）
 
+### 2026-12-01 の更新分（r6・公開の分離 M-04 A案）
+- `.github/workflows/deploy-pages.yml`（新規。旧 `deploy-pages.yml.example` は削除）・`scripts/check-workflows.mjs`（deploy-pages.yml だけの例外と専用ルール・仮SHAの拒否）・`tests/scripts/scripts.test.mjs`（変異試験を追加）・`docs/CI.md`・`docs/phase0/{AUDIT_TRACE,CHANGED_FILES,RESIDUAL_RISKS,UNVERIFIED,TEST_RESULTS}.md`・`docs/phase0/logs/*`
+- 配信ファイル（アプリ本体）は変更なし
+
 ### 2026-12-01 の更新分（r5・第三者監査 88点の指摘対応）
 - `scripts/lib/paths.mjs`（終了コード規約 0/1/2 と `exitEnvironment`）・`scripts/security-scan.mjs`（eslint を動的 import し、依存不足は終了コード 2。基準ファイル欠落はエラー）・`scripts/typecheck-runtime.mjs`（`ファイル｜コード｜メッセージ` 単位のラチェット。解析不能な診断・tsc 異常終了は失敗）・`scripts/check-workflows.mjs`（許可リスト方式・ステップ単位の検査に全面改訂）
 - `tests/fixtures/typecheck-baseline.json`（形式のみ更新。指摘 263 件は不変）

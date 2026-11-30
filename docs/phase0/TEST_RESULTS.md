@@ -22,7 +22,7 @@
 | `npm run lint` | ESLint（全体） | **成功**（エラー0・警告5。既存コード由来 KI-003） | `lint.log` |
 | `npm run typecheck` | 開発用コードの型チェック＋ランタイムの型指摘ラチェット | **成功**（開発用コード: エラー0／ランタイム: 指摘263件が基準と一致） | `typecheck.log` |
 | `npm run test:unit` | 既存の単体テスト | **23/23 成功**（原本のまま。VM と模擬IDBであり実ブラウザではない） | `test-unit.log` |
-| `npm run test:static` | マスター24・開発スクリプト27・静的（CSP6＋ロック2）| **57成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。`package-lock.json` が無い環境では CI 以外スキップ。CI では必須） | `test-static.log` |
+| `npm run test:static` | マスター24・開発スクリプト29・静的（CSP6＋ロック2）| **59成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。`package-lock.json` が無い環境では CI 以外スキップ。CI では必須） | `test-static.log` |
 | `npm run build` | `dist/` 生成 | **成功**（20ファイル・568,567バイト・元ファイルとバイト同一） | `build.log` |
 | `npm run test:e2e`（ソース） | E2E | **49件中 48成功・0失敗・1 todo**（既知の不具合 KI-001）。約60秒（ソース・`dist` とも。2026-11-30 の更新後に再実行） | `test-e2e.log` |
 | `npm run test:security`（ソース） | ブラウザ上のセキュリティ回帰 | **9件中 8成功・0失敗・1 todo**（KI-004）。約27秒 | `test-security.log` |

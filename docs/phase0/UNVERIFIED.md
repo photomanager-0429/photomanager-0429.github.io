@@ -31,3 +31,6 @@
 | U-24 | r5 で追加した `tests/static/lock.test.mjs`（ロックファイルの形式・依存一致・integrity/https）は、**実物のロックに対して未実行**（ロックが無く、スキップされている）。テストの論理は人工データでも未確認 | U-01 と同じ。`package-lock.json` を受け取れていない | 利用者が `npm install` で作ったロックを置き、`CI=1 node --test tests/static/lock.test.mjs` を実行 |
 | U-25 | ワークフロー検査は、依然として**簡易な行・インデント解析**（YAML パーサではない）。アンカー・複数行フロー記法・`uses:` の特殊な書き方などは解析できず、見逃す可能性がある（変異試験で確認したのは主要パターンのみ） | 依存ライブラリを増やさない方針 | 実運用で `actionlint` 等を別途検討 |
 | U-26 | 型チェックのラチェットは `ファイル｜コード｜メッセージ` 単位。**TypeScript の版を上げるとメッセージ文言が変わり得る**ので、版上げ時は基準の再生成が必要（形式変更のみで指摘件数 263 は不変であることを確認済み） | 仕様上のトレードオフ | `npm run typecheck:baseline` |
+| U-27 | **公開用ワークフロー（`deploy-pages.yml`）を GitHub 上で実行していない**。Pages の Source 切り替え後の公開URL（起動・`/tests/` 等が 404 になること・Service Worker と保存データの引き継ぎ・`actions: read` 権限が不要なこと）は未確認 | 作業環境から GitHub Pages・Actions を操作できない | マージ後の手順（`docs/CI.md`「公開の分離」）で確認。問題があれば Source を戻す |
+| U-28 | `upload-pages-artifact@v4.0.0`（7b1f4a76…）と `deploy-pages@v4.0.5`（d6db9016…）の SHA は、利用者が GitHub API（`git/ref/tags/…`）の表示を貼ったものを採用した。当方の環境では直接取得できず、独立確認していない（v4.0.0 の SHA は検索結果の短縮表記とは一致） | 外部へ接続できない | `https://github.com/actions/<repo>/releases` でタグのコミットを確認 |
+

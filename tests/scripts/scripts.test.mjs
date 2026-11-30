@@ -186,7 +186,7 @@ test('typecheck-runtime: 診断のメッセージが変わる（同数の別指�
   const dir = copyApp();
   withDir(dir, () => {
     // 既存の型指摘を1件、同じファイル・同じコードのまま別メッセージの指摘へ置き換える
-    edit(dir, 'js/storage.js', (t) => t.replace(/\n/, '\n/** @type {number} */ const pmSwapProbe = "x";\n'));
+    edit(dir, 'js/storage.js', (t) => `/** @type {number} */ const pmSwapProbe = "x";\n${t}`);
     const r = run('typecheck-runtime.mjs', ['--root', dir]);
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /pmSwapProbe|TS2322/);
@@ -244,6 +244,59 @@ test('check-workflows: npm ci の --ignore-scripts と npm audit のステップ
 test('check-workflows: uses は完全なコミットSHA固定が必須（タグ固定はエラー）', () => {
   const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
   expectWorkflowFailure('タグ固定', base.replace(/(actions\/setup-node)@[0-9a-f]{40}/, '$1@v4'), /コミットSHA/);
+});
+
+
+/** deploy-pages.yml を変異させ、ci.yml と並べた状態で検査する。 */
+function expectDeployFailure(/** @type {string} */ label, /** @type {string} */ text, /** @type {RegExp} */ pattern) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfd-'));
+  withDir(dir, () => {
+    fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), path.join(dir, '.github/workflows/ci.yml'));
+    fs.writeFileSync(path.join(dir, '.github/workflows/deploy-pages.yml'), text);
+    const r = run('check-workflows.mjs', ['--root', dir]);
+    assert.equal(r.code, 1, `${label} を検出できない（終了コード ${r.code}）\n${r.out}`);
+    assert.match(r.out, pattern, `${label}: 期待したメッセージが無い\n${r.out}`);
+  });
+}
+
+test('check-workflows: 公開用ワークフローは pages/id-token の write を deploy ジョブにだけ許し、他の逸脱はすべて検出する', () => {
+  const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/deploy-pages.yml'), 'utf8');
+  // 現行は合格（例外が正しく効いている）
+  const okDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfd-ok-'));
+  withDir(okDir, () => {
+    fs.mkdirSync(path.join(okDir, '.github/workflows'), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/deploy-pages.yml'), path.join(okDir, '.github/workflows/deploy-pages.yml'));
+    fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), path.join(okDir, '.github/workflows/ci.yml'));
+    const r = run('check-workflows.mjs', ['--root', okDir]);
+    assert.equal(r.code, 0, r.out);
+  });
+  /** @type {[string, string, RegExp][]} */
+  const mutations = [
+    ['deploy に contents: write を追加', base.replace('      pages: write\n', '      pages: write\n      contents: write\n'), /ちょうど2つ/],
+    ['deploy の id-token を削除', base.replace('      id-token: write\n', ''), /ちょうど2つ/],
+    ['deploy に別の write を追加', base.replace('      pages: write\n', '      pages: write\n      packages: write\n'), /ちょうど2つ/],
+    ['build ジョブに write を追加', base.replace('    timeout-minutes: 15\n', '    timeout-minutes: 15\n    permissions:\n      pages: write\n'), /contents: read.*以外|permissions/],
+    ['トップレベルに pages: write', base.replace(/^permissions:\n {2}contents: read\n/m, 'permissions:\n  contents: read\n  pages: write\n'), /トップレベルの permissions/],
+    ['pull_request トリガ', base.replace('  push:\n    branches: [main]\n', '  pull_request:\n  push:\n    branches: [main]\n'), /push（main）だけ/],
+    ['main 以外のブランチ', base.replace('branches: [main]', 'branches: [main, phase0]'), /branches: \[main\]/],
+    ['deploy ジョブでシェル実行', base.replace('      - id: deployment\n', '      - run: echo hi\n      - id: deployment\n'), /シェル実行・チェックアウト/],
+    ['deploy ジョブでチェックアウト', base.replace('      - id: deployment\n', '      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n      - id: deployment\n'), /シェル実行・チェックアウト/],
+    ['dist 以外を公開（リポジトリ全体）', base.replace('          path: dist\n', '          path: .\n'), /path: dist/],
+    ['公開前の check を省略', base.replace(/^.*npm run check.*\n/m, ''), /npm run check/],
+    ['タグ固定', base.replace(/(actions\/deploy-pages)@[0-9a-f]{40}/, '$1@v4'), /コミットSHA/],
+    ['仮のSHA', base.replace(/(actions\/deploy-pages)@[0-9a-f]{40}/, '$1@0123456789abcdef0123456789abcdef01234567'), /仮の値/],
+    ['environment の欠落', base.replace(/    environment:\n {6}name: github-pages\n {6}url: .*\n/, ''), /environment/],
+  ];
+  for (const [label, text, pattern] of mutations) {
+    assert.notEqual(text, base, `${label}: 変異が適用されていない`);
+    expectDeployFailure(label, text, pattern);
+  }
+});
+
+test('check-workflows: deploy-pages.yml 以外のワークフローには pages/id-token の write を許さない', () => {
+  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  expectWorkflowFailure('ci.yml に pages: write', ci.replace(/\n {2}static:\n/, '\n  static:\n    permissions:\n      pages: write\n      id-token: write\n'), /ジョブ単位の permissions|write/);
 });
 
 test('既存の単体テスト（23項目）が引き続き通る', () => {

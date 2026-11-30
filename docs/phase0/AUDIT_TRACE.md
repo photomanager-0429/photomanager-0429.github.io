@@ -117,3 +117,14 @@ sha256sum -c docs/phase0/SHA256SUMS.txt
 | L-02 検索テスト | 独立計算で件数の厳密一致＋表記ゆれ | 修正 |
 | L-03 旧版移行テスト | 直筆・欲しい・設定・履歴を検証。DB 削除は success を確認、削除後に旧コピーから復元されないことも検証 | 修正（移行の入力は構築データを含む: U-05, U-18） |
 | L-04 数値の不一致 | ログを再生成し TEST_RESULTS を更新 | 修正 |
+
+## 追記: r5.1（CodeQL 指摘 1 件の修正）
+| 由来 | 内容 | 状態 |
+|---|---|---|
+| 当方の欠陥（PR #131 の CodeQL: High「Incomplete string escaping or encoding」`tests/scripts/scripts.test.mjs` 189行目） | 型チェックの試験データ作成で、先頭の改行1か所だけを置換する書き方（`replace(/\n/, …)`）が、置換漏れの典型として検出された。置換をやめ、先頭へ追記する形に変更（試験の意味は同じ）。アプリ本体・配信ファイルは無関係 | 修正。scripts テスト 21/21・typecheck・lint 再確認。CodeQL の再実行結果は未確認 |
+
+## 追記: r6（M-04: A案「dist だけを Actions で配信」の実装）
+| 由来 | 内容 | 状態 |
+|---|---|---|
+| M-04（利用者決定: A案） | `deploy-pages.yml` を追加（main への push で `check` → `build` → `dist` を配信）。`pages: write` / `id-token: write` は deploy ジョブだけ。`check-workflows` を「このファイルのこのジョブだけ」の例外に改訂し、変異試験14種を追加 | 実装・ローカル検証。GitHub 上の実行と Source 切り替え後の確認は未検証（U-27, U-28） |
+

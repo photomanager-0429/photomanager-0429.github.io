@@ -32,7 +32,7 @@ OK    セキュリティ静的スキャン: エラー0件・警告0件
 > equal-love-photo-manager@1.1.14 workflows:check
 > node scripts/check-workflows.mjs
 
-対象 1 ファイル
+対象 2 ファイル
 OK    ワークフロー検査: エラー0件・警告0件
 
 > equal-love-photo-manager@1.1.14 runtime:verify
