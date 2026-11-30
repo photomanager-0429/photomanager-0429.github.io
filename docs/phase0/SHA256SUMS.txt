@@ -22,7 +22,7 @@ cea50f635d5c07d34442b23d6186fb85f3938d458bec63780765f9cc3fcf05e2  ./docs/CI.md
 465167bd3eee8b77d397f3220b11a7275a92108a9493feb3c747270cc001b59c  ./docs/DEV_SETUP.md
 c68caaecf86cc240f2dfc39d5b3de17de30c0aae30bf681041cfa8f1e0c5cab7  ./docs/TESTING.md
 43654336f5d1bf01a47434fe3638b754152baad86be0e9374d3fe322d1d1a890  ./docs/archive/RELEASE_CHECKLIST_until_v1.01.14.md
-2afc951841c02f4a3d526e8d59d8404afe4ffec107f55ef9a77e153be616e664  ./docs/phase0/AUDIT_TRACE.md
+26f1004ff4999f2a8895c0123b0ff68f7d5a8466096562c0a98ea075332ffed0  ./docs/phase0/AUDIT_TRACE.md
 9e5937b9c033c7ff6ce805b6f78b1cdb419c02b8592999fa399b46b360ec358b  ./docs/phase0/CHANGED_FILES.md
 7eb253e02785c057f8387182751ca415522138a2a59181cb86733063a1e1cd78  ./docs/phase0/CHANGE_REASONS.md
 413866534d5dfab29ace3dbb780d5f1d0ebd3b8d9c070f5f2c5ae8f30248ff85  ./docs/phase0/DEVICE_CHECKS.md
@@ -33,14 +33,14 @@ c68caaecf86cc240f2dfc39d5b3de17de30c0aae30bf681041cfa8f1e0c5cab7  ./docs/TESTING
 90df1f5a03b7e2613e869028f6875d49318f5dd379855b390c5bb3ea9700f570  ./docs/phase0/UNVERIFIED.md
 1f8af3b83371102cffdd90cf0f837ecf77711d2da44a22c2fcf214ed153f95eb  ./docs/phase0/logs/build.log
 cf5c90111ea18e85dfbc35cf145444a7853b70031909a9c8e9abae8c524856ac  ./docs/phase0/logs/check.log
-c0f8357136987bdf25cd0d5259e86be64cbb991c2e05f4d2518061edf5d5a93f  ./docs/phase0/logs/lint.log
+2a970e03c053526becba18c4a0ea4b2be5490fa4eed53f5d169150f4947279cc  ./docs/phase0/logs/lint.log
 d2018a4316d03fbce380878f24e2750f28f385016f5083e2bc6ee0a7271ff04c  ./docs/phase0/logs/perf-results.json
 db3130c8a2665e19765bebb25b00caf9fdc9d4e14783d9630ce5b0a1d2b24457  ./docs/phase0/logs/test-e2e-dist.log
 4b2cfa00e57cb79c33fac8edc0f1c31facbc29a384386f46d100cc9e8f3f285c  ./docs/phase0/logs/test-e2e.log
 09b82f1bc20f3eb009082a00ca93fb5f1a4a57297349d66f6da9afe4e730d9c5  ./docs/phase0/logs/test-perf.log
 0023e55b7373e0753210ba182d2083d8566fbbc8655f0c5ea0db0e3c76c6dacd  ./docs/phase0/logs/test-security-dist.log
 482e2d00c157e8000bfdd8e0329ba669c7484381c1a62e35c5cfef856862e95f  ./docs/phase0/logs/test-security.log
-2d945b399408698aa14d7d8055803f08f40e98c1c3b0ab1628ac7df802a2a85e  ./docs/phase0/logs/test-static.log
+792e53945c1c0ec179a2a1e45cdf24d45451d717fe1b4ee57112e13c37183bfb  ./docs/phase0/logs/test-static.log
 7de59f6b8565dec813f5677d12fa1aaaa02f88d76ea94e65190d30c91b613591  ./docs/phase0/logs/test-unit.log
 7098e49ca67b0d904467dd3e44ab2490ee99023dc8ca78deaa25f37c8da3fb17  ./docs/phase0/logs/typecheck.log
 105869c01f7f8c30aef90bba8c1e1c3eaf11da883e41eaefa45ca847cf8da702  ./eslint.config.mjs
@@ -87,7 +87,7 @@ aa9c88da2aec25a19aa8e79981b0af2c8ab81de3fe14bb820c2a095149c9d902  ./tests/helper
 3e7e758a183e2624620539f70a24eec3d701d4b0196c1b1743d5286d80ec7437  ./tests/helpers/zip.mjs
 646697784834fd01c672ccb9896a2ad940834ae2cea42b4e1bb36568ad0bb218  ./tests/master/master-data.test.mjs
 e7c816ec14e67f7f7a669b7052343940b38d35f777a8ab33672e8e677f64af3b  ./tests/perf/perf.test.mjs
-e1a811249d57ad8b03db4c94c56a3789efe15163ccda4ea4dd54e452fe091917  ./tests/scripts/scripts.test.mjs
+79b7d6f48b5aaad23bb439cf82a272d6f68372a2b8dbd34c0d7174f2dd0bc29c  ./tests/scripts/scripts.test.mjs
 ecc2d83a7a58fdf63c23578c41bf07500e9b250b379374eaa2cd4929d88aefee  ./tests/scripts/zip.test.mjs
 37822e8067aab3bb7caff6a36e1bcf36566fa0a758d81366310b85b7f16c894f  ./tests/security/browser-security.test.mjs
 fe9ea0482df3502974ce703a0929680a66f935f390b38fff5d631106dc35b5cf  ./tests/static/csp.test.mjs

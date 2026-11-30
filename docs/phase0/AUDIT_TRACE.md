@@ -128,3 +128,8 @@ sha256sum -c docs/phase0/SHA256SUMS.txt
 |---|---|---|
 | M-04（利用者決定: A案） | `deploy-pages.yml` を追加（main への push で `check` → `build` → `dist` を配信）。`pages: write` / `id-token: write` は deploy ジョブだけ。`check-workflows` を「このファイルのこのジョブだけ」の例外に改訂し、変異試験14種を追加 | 実装・ローカル検証。GitHub 上の実行と Source 切り替え後の確認は未検証（U-27, U-28） |
 
+## 追記: r6.1（CI の lint エラー 1 件の修正）
+| 由来 | 内容 | 状態 |
+|---|---|---|
+| 当方の欠陥（PR #131 の CI `lint`: `no-regex-spaces`、`tests/scripts/scripts.test.mjs` 289行目） | r6 で追加した変異試験の正規表現に空白4個をそのまま並べていた。`{4}` に変更。r6 作成時に lint の終了コードを確認せずに通過と報告したのは当方の確認不足。以後は CI と同じ順で全ステップの終了コードを確認する | 修正。CI の静的ジョブと同じ順（check→lint→typecheck→unit→static→build）の終了コードがすべて 0 であることを確認 |
+

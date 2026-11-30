@@ -286,7 +286,7 @@ test('check-workflows: 公開用ワークフローは pages/id-token の write �
     ['公開前の check を省略', base.replace(/^.*npm run check.*\n/m, ''), /npm run check/],
     ['タグ固定', base.replace(/(actions\/deploy-pages)@[0-9a-f]{40}/, '$1@v4'), /コミットSHA/],
     ['仮のSHA', base.replace(/(actions\/deploy-pages)@[0-9a-f]{40}/, '$1@0123456789abcdef0123456789abcdef01234567'), /仮の値/],
-    ['environment の欠落', base.replace(/    environment:\n {6}name: github-pages\n {6}url: .*\n/, ''), /environment/],
+    ['environment の欠落', base.replace(/ {4}environment:\n {6}name: github-pages\n {6}url: .*\n/, ''), /environment/],
   ];
   for (const [label, text, pattern] of mutations) {
     assert.notEqual(text, base, `${label}: 変異が適用されていない`);
