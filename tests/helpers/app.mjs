@@ -1,0 +1,235 @@
+// @ts-check
+/**
+ * E2E 共通ヘルパー。Playwright 本体（ライブラリ）だけを使い、@playwright/test は使わない。
+ *
+ * 方針（テストのためにセキュリティを緩めない）:
+ *  - CSP を回避しない（bypassCSP を使わない）。ページ内評価は page.evaluate(関数) のみ。文字列評価はCSPで拒否される。
+ *  - 外部ホストへの通信はコンテキスト単位でブロックし、試行を記録する（意図しない外部通信の検出）。
+ *  - 対象ルートは環境変数 PM_ROOT（既定: リポジトリ直下）。CI では dist/ を対象にする。
+ */
+import { chromium } from 'playwright';
+import { startStaticServer } from './static-server.mjs';
+import { resolveRoot } from '../../scripts/lib/paths.mjs';
+
+export const IDB_NAME = 'equal-love-photo-manager-collection';
+
+/** @typedef {import('playwright').Page} Page */
+/** @typedef {import('playwright').BrowserContext} BrowserContext */
+
+/**
+ * @param {{root?: string}} [options]
+ */
+export async function launch(options = {}) {
+  const root = options.root || resolveRoot([]);
+  const server = await startStaticServer({ root });
+  const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+  const browser = await chromium.launch({ headless: true, args: asRoot || process.env.PM_NO_SANDBOX ? ['--no-sandbox'] : [] });
+  /** @type {BrowserContext[]} */ const contexts = [];
+  return {
+    root,
+    server,
+    browser,
+    /**
+     * @param {{serviceWorkers?: 'allow'|'block', storageState?: any, allowHosts?: string[]}} [opts]
+     */
+    async newSession(opts = {}) {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: opts.serviceWorkers || 'allow',
+        acceptDownloads: true,
+        storageState: opts.storageState,
+      });
+      contexts.push(context);
+      return wrap(context, server.origin, opts.allowHosts || []);
+    },
+    async close() {
+      await Promise.allSettled(contexts.map((c) => c.close()));
+      await browser.close();
+      await server.close();
+    },
+  };
+}
+
+/**
+ * @param {BrowserContext} context
+ * @param {string} origin
+ * @param {string[]} allowHosts
+ */
+function wrap(context, origin, allowHosts) {
+  /** @type {string[]} */ const blocked = [];
+  /** @type {string[]} */ const requests = [];
+  void context.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) {
+      requests.push(new URL(url).pathname);
+      return route.continue();
+    }
+    if (allowHosts.some((h) => new URL(url).hostname === h)) return route.continue();
+    blocked.push(url);
+    return route.abort();
+  });
+  return { context, blocked, requests, origin };
+}
+
+/**
+ * ページを開き、コンソールエラー・CSP違反・ダイアログを収集する。
+ * @param {ReturnType<typeof wrap>} session
+ * @param {{path?: string, dialogs?: 'accept'|'dismiss', wait?: boolean}} [opts]
+ */
+export async function openApp(session, opts = {}) {
+  const page = await session.context.newPage();
+  /** @type {string[]} */ const pageErrors = [];
+  /** @type {string[]} */ const consoleErrors = [];
+  /** @type {string[]} */ const dialogs = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error && error.message)));
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') consoleErrors.push(`${message.type()}: ${message.text()}`);
+  });
+  page.on('dialog', (dialog) => {
+    dialogs.push(`${dialog.type()}:${dialog.message().slice(0, 120)}`);
+    void (opts.dialogs === 'dismiss' ? dialog.dismiss() : dialog.accept());
+  });
+  await page.goto(`${session.origin}${opts.path || '/'}`);
+  if (opts.wait !== false) await waitReady(page);
+  return { page, pageErrors, consoleErrors, dialogs };
+}
+
+/** 初期化完了（ボタンのハンドラ配線）まで待つ。文字列評価は CSP で拒否されるため関数で繰り返す。 @param {Page} page */
+export async function waitReady(page, timeoutMs = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const ok = await page.evaluate(() => !!document.getElementById('eventMatrixDashboardButton')?.onclick).catch(() => false);
+    if (ok) return;
+    await page.waitForTimeout(50);
+  }
+  throw new Error('アプリの初期化が完了しませんでした');
+}
+
+/**
+ * 条件が真になるまで page.evaluate で繰り返し確認する。
+ * @template T
+ * @param {Page} page
+ * @param {() => T | Promise<T>} fn
+ * @param {{timeout?: number, interval?: number, message?: string}} [opts]
+ * @returns {Promise<T>}
+ */
+export async function pollPage(page, fn, opts = {}) {
+  const timeout = opts.timeout ?? 8000;
+  const start = Date.now();
+  let last;
+  while (Date.now() - start < timeout) {
+    last = await page.evaluate(fn).catch(() => undefined);
+    if (last) return /** @type {T} */ (last);
+    await page.waitForTimeout(opts.interval ?? 50);
+  }
+  throw new Error(opts.message || `条件が成立しませんでした（${timeout}ms）。最後の値: ${JSON.stringify(last)}`);
+}
+
+/**
+ * 保存領域（IndexedDB）のスナップショットを、アプリのコードを経由せず生で読む。
+ * @param {Page} page
+ * @returns {Promise<any>}
+ */
+export function readSnapshot(page) {
+  return page.evaluate(
+    (name) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('snapshots')) {
+            db.close();
+            resolve(null);
+            return;
+          }
+          const get = db.transaction('snapshots', 'readonly').objectStore('snapshots').get('collection');
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result === undefined ? null : JSON.parse(JSON.stringify(get.result)));
+          };
+          get.onerror = () => {
+            db.close();
+            reject(get.error);
+          };
+        };
+      }),
+    IDB_NAME,
+  );
+}
+
+/**
+ * 保存領域に直接スナップショットを書く（旧版・特定状態の再現用）。アプリ読み込み前でも後でも使える。
+ * @param {Page} page
+ * @param {any} snapshot
+ */
+export function writeSnapshot(page, snapshot) {
+  return page.evaluate(
+    ({ name, value }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open(name, 1);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains('snapshots')) request.result.createObjectStore('snapshots');
+        };
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('snapshots', 'readwrite');
+          tx.objectStore('snapshots').put(value, 'collection');
+          tx.oncomplete = () => {
+            db.close();
+            resolve(true);
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    { name: IDB_NAME, value: snapshot },
+  );
+}
+
+/** 旧版（localStorage）形式のデータを仕込む。移行テスト用。 @param {Page} page @param {Record<string, unknown>} legacyKeys */
+export function seedLocalStorage(page, legacyKeys) {
+  return page.evaluate((entries) => {
+    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+  }, legacyKeys);
+}
+
+/** 保存領域の削除（テスト前の初期化）。 @param {Page} page */
+export function clearStorage(page) {
+  return page.evaluate(async (name) => {
+    localStorage.clear();
+    await new Promise((resolve) => {
+      const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = request.onerror = request.onblocked = () => resolve(true);
+    });
+  }, IDB_NAME);
+}
+
+/** 保存キー（eventId__memberId__positionId）。 @param {string} eventId @param {string} memberId @param {string} positionId */
+export const keyOf = (eventId, memberId, positionId) => `${eventId}__${memberId}__${positionId}`;
+
+/** メンバー一覧からメンバーを開く（UI操作）。 @param {Page} page @param {string} name */
+export async function openMemberByName(page, name) {
+  await page.locator('#openMemberSelectorButton').click();
+  // 現役は #memberGrid、卒業メンバーは #graduatedMemberGrid に並ぶ
+  await page.locator('#memberGrid > *, #graduatedMemberGrid > *', { hasText: name }).first().click();
+  await page.locator('#managerScreen').waitFor({ state: 'visible' });
+}
+
+/**
+ * 現在開いているメンバー画面で、指定セットのスロットを操作する。
+ * @param {Page} page
+ * @param {string} eventId
+ * @param {string} positionId
+ */
+export function slot(page, eventId, positionId) {
+  const row = page.locator(`#eventList .event-card[data-event-id="${eventId}"] .pos-row[data-pos="${positionId}"]`).first();
+  return { row, plus: row.locator('.plus'), minus: row.locator('.slot-minus'), count: () => row.locator('.num').innerText().then((t) => Number(t.trim())) };
+}
+
+/** バックアップ画面を開く。 @param {Page} page */
+export async function openBackupPage(page) {
+  await page.locator('#openSettingsButton').click();
+  await page.locator('[data-settings-page="backup"]').click();
+  await page.locator('#backupPage').waitFor({ state: 'visible' });
+}

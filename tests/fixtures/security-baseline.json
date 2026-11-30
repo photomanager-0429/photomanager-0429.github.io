@@ -1,0 +1,15 @@
+{
+  "note": "未エスケープの可能性がある出力箇所の件数。増やさない（ラチェット）",
+  "counts": {
+    "innerHTML:escaped": 24,
+    "innerHTML:numeric": 7,
+    "innerHTML:other": 17,
+    "innerHTML:data": 39,
+    "innerHTML:literal": 21,
+    "innerHTML:whole-data": 2,
+    "innerHTML:helper": 12,
+    "innerHTML:whole-helper": 6,
+    "innerHTML:whole-other": 1,
+    "insertAdjacentHTML:whole-helper": 1
+  }
+}

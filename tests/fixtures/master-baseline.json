@@ -1,0 +1,2054 @@
+{
+  "generatedFrom": "data/*.json (Ver.1.01.14 RC の受領時点)",
+  "events": {
+    "2017-08-01": {
+      "sort": 1,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2017-09-01": {
+      "sort": 2,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2017-09-02": {
+      "sort": 3,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2017-collaboration-kirarina": {
+      "sort": 4,
+      "category": "コラボ",
+      "positions": [
+        "yori",
+        "yori2",
+        "yori3",
+        "chuu",
+        "hiki"
+      ],
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2017-12-01": {
+      "sort": 5,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2017-12-02": {
+      "sort": 6,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2017-12-03": {
+      "sort": 7,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-01-01": {
+      "sort": 8,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-01-02": {
+      "sort": 9,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-02-01": {
+      "sort": 10,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-04-01": {
+      "sort": 11,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-04-02": {
+      "sort": 12,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-collaboration-hanamaru-udon": {
+      "sort": 13,
+      "category": "コラボ",
+      "positions": [
+        "yori",
+        "yori2",
+        "chuu",
+        "hiki",
+        "yori3"
+      ],
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-05-01": {
+      "sort": 14,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-05-02": {
+      "sort": 15,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-06-01": {
+      "sort": 16,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-06-02": {
+      "sort": 17,
+      "category": "通常",
+      "positions": [
+        "yori",
+        "chuu",
+        "hiki",
+        "yori2",
+        "yori3"
+      ],
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-07-01": {
+      "sort": 18,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-07-02": {
+      "sort": 19,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-08-01": {
+      "sort": 20,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-08-02": {
+      "sort": 21,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-09-01": {
+      "sort": 22,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-09-02": {
+      "sort": 23,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-10-01": {
+      "sort": 24,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-10-02": {
+      "sort": 25,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-10-03": {
+      "sort": 26,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-11-01": {
+      "sort": 27,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-11-02": {
+      "sort": 28,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2018-12-01": {
+      "sort": 29,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-01-01": {
+      "sort": 30,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-01-02": {
+      "sort": 31,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-02-01": {
+      "sort": 32,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-collaboration-village-vanguard": {
+      "sort": 33,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-02-02": {
+      "sort": 34,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-03-01": {
+      "sort": 35,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-04-01": {
+      "sort": 36,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-04-02": {
+      "sort": 37,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-05-01": {
+      "sort": 38,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-05-02": {
+      "sort": 39,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-06-01": {
+      "sort": 40,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-06-02": {
+      "sort": 41,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-07-01": {
+      "sort": 42,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-08-01": {
+      "sort": 43,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-08-02": {
+      "sort": 44,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-09-01": {
+      "sort": 45,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-09-02": {
+      "sort": 46,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-10-01": {
+      "sort": 47,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-10-02": {
+      "sort": 48,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-collaboration-cinnamoroll": {
+      "sort": 49,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-11-02": {
+      "sort": 50,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-12-01": {
+      "sort": 51,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2019-12-02": {
+      "sort": 52,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour": {
+      "sort": 53,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-01-01": {
+      "sort": 54,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour-02": {
+      "sort": 55,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-01-02": {
+      "sort": 56,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-02-01": {
+      "sort": 57,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-02-02": {
+      "sort": 58,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-03-01": {
+      "sort": 59,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour-2": {
+      "sort": 60,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-03-02": {
+      "sort": 61,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour-kanto-sweetie-pie": {
+      "sort": 62,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-04-01": {
+      "sort": 63,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-04-02": {
+      "sort": 64,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-05-01": {
+      "sort": 65,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-05-02": {
+      "sort": 66,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-06-01": {
+      "sort": 67,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour-cameo-costume-02": {
+      "sort": 68,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-06-02": {
+      "sort": 69,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-07-01": {
+      "sort": 70,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-07-02": {
+      "sort": 71,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-08-01": {
+      "sort": 72,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-08-02": {
+      "sort": 73,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-09-01": {
+      "sort": 74,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-09-02": {
+      "sort": 75,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-10-01": {
+      "sort": 76,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-10-02": {
+      "sort": 77,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-Halloween": {
+      "sort": 78,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-11-01": {
+      "sort": 79,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-11-02": {
+      "sort": 80,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-12-01": {
+      "sort": 81,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour-6": {
+      "sort": 82,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-12-02": {
+      "sort": 83,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-tour-7": {
+      "sort": 84,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2020-12-03": {
+      "sort": 85,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-01-01": {
+      "sort": 86,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-tour-furisode-alternate": {
+      "sort": 87,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-tour-2": {
+      "sort": 88,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-01-02": {
+      "sort": 89,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-02-01": {
+      "sort": 90,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-02-02": {
+      "sort": 91,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021.graduation": {
+      "sort": 92,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021.graduation-02": {
+      "sort": 93,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-03-01": {
+      "sort": 94,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-birthday-otani": {
+      "sort": 95,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-birthday-noguchi": {
+      "sort": 96,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-03-02": {
+      "sort": 97,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-04-01": {
+      "sort": 98,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-04-02": {
+      "sort": 99,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-tour-3": {
+      "sort": 100,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-05-01": {
+      "sort": 101,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-05-02": {
+      "sort": 102,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-tour-4": {
+      "sort": 103,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-06-01": {
+      "sort": 104,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-06-02": {
+      "sort": 105,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-tour-5": {
+      "sort": 106,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-birthday-takiwaki": {
+      "sort": 107,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana"
+      ],
+      "source": "events.json"
+    },
+    "2021-birthday-saito-nagisa": {
+      "sort": 108,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-07-01": {
+      "sort": 109,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-07-02": {
+      "sort": 110,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-08-01": {
+      "sort": 111,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-birthday-otoshima": {
+      "sort": 112,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-birthday-morohashi": {
+      "sort": 113,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-08-02": {
+      "sort": 114,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-09-01": {
+      "sort": 115,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-anniversary-04-photo-book": {
+      "sort": 116,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-09-02": {
+      "sort": 117,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-ikonoifes-uniform": {
+      "sort": 118,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-10-01": {
+      "sort": 119,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-10-02": {
+      "sort": 120,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-11-01": {
+      "sort": 121,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-11-02": {
+      "sort": 122,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-birthday-saito-kiara": {
+      "sort": 123,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-birthday-yamamoto": {
+      "sort": 124,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2021-12-01": {
+      "sort": 125,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2021-12-02": {
+      "sort": 126,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-01-01": {
+      "sort": 127,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-birthday-sasaki": {
+      "sort": 128,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "hitomi",
+        "iori",
+        "kiara",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2022-birthday-takamatsu": {
+      "sort": 129,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hana",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2022-01-02": {
+      "sort": 130,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-02-01": {
+      "sort": 131,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-birthday-oba": {
+      "sort": 132,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "anna",
+        "emiri",
+        "hitomi",
+        "iori",
+        "kiara",
+        "maika",
+        "nagisa",
+        "nonno",
+        "risa",
+        "sana",
+        "shoko"
+      ],
+      "source": "events.json"
+    },
+    "2022-02-02": {
+      "sort": 133,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-03-01": {
+      "sort": 134,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-03-02": {
+      "sort": 135,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-tour-the-5th-costume-02": {
+      "sort": 136,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-collaboration-cinnamoroll": {
+      "sort": 137,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-04-02": {
+      "sort": 138,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-tour-anoko-complex-costume": {
+      "sort": 139,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-05-01": {
+      "sort": 140,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-05-02": {
+      "sort": 141,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-06-01": {
+      "sort": 142,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-06-02": {
+      "sort": 143,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-ikonoijoy-yukata": {
+      "sort": 144,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-07-01": {
+      "sort": 145,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-07-02": {
+      "sort": 146,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-08-01": {
+      "sort": 147,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-08-02": {
+      "sort": 148,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-09-01": {
+      "sort": 149,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-09-02": {
+      "sort": 150,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-anniversary-05-photo-book": {
+      "sort": 151,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-10-01": {
+      "sort": 152,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-ikonoijoy-sports-opening-costume": {
+      "sort": 153,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-10-02": {
+      "sort": 154,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-11-01": {
+      "sort": 155,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-11-02": {
+      "sort": 156,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-12-01": {
+      "sort": 157,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2022-12-02": {
+      "sort": 158,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-01-01": {
+      "sort": 159,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-graduation": {
+      "sort": 160,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-tour-konosora-trigger-costume": {
+      "sort": 161,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-01-02": {
+      "sort": 162,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-02-01": {
+      "sort": 163,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-02-02": {
+      "sort": 164,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-tour-budokan-costume": {
+      "sort": 165,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-03-01": {
+      "sort": 166,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-04-01": {
+      "sort": 167,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-04-02": {
+      "sort": 168,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-05-01": {
+      "sort": 169,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-05-02": {
+      "sort": 170,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-06-01": {
+      "sort": 171,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-06-02": {
+      "sort": 172,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-07-01": {
+      "sort": 173,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-07-02": {
+      "sort": 174,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-ikonoijoy-yukata": {
+      "sort": 175,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-08-01": {
+      "sort": 176,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-08-02": {
+      "sort": 177,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-09-01": {
+      "sort": 178,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-09-02": {
+      "sort": 179,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-anniversary-06-photo-book": {
+      "sort": 180,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-ikonoijoy-costume": {
+      "sort": 181,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-10-02": {
+      "sort": 182,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-11-01": {
+      "sort": 183,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-11-02": {
+      "sort": 184,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-12-01": {
+      "sort": 185,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2023-12-02": {
+      "sort": 186,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-01-01": {
+      "sort": 187,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-collaboration-laforet": {
+      "sort": 188,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-arena-tour-anniversary-06-costume-02": {
+      "sort": 189,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-02-01": {
+      "sort": 190,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-02-02": {
+      "sort": 191,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-03-01": {
+      "sort": 192,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-03-02": {
+      "sort": 193,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-04-01": {
+      "sort": 194,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-arena-tour-costume": {
+      "sort": 195,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-04-02": {
+      "sort": 196,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-05-01": {
+      "sort": 197,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-05-02": {
+      "sort": 198,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-06-01": {
+      "sort": 199,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-06-02": {
+      "sort": 200,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-07-01": {
+      "sort": 201,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-07-02": {
+      "sort": 202,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-08-01": {
+      "sort": 203,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-08-02": {
+      "sort": 204,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-7th": {
+      "sort": 205,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-7th-2": {
+      "sort": 206,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-09-02": {
+      "sort": 207,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-ikonoijoy-opening-costume": {
+      "sort": 208,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-10-01": {
+      "sort": 209,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-collaboration-molly-fantasy-01": {
+      "sort": 210,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-collaboration-molly-fantasy-02": {
+      "sort": 211,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-11-02": {
+      "sort": 212,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-12-01": {
+      "sort": 213,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2024-12-02": {
+      "sort": 214,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-01-01": {
+      "sort": 215,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-01-02": {
+      "sort": 216,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-02-01": {
+      "sort": 217,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-02-02": {
+      "sort": 218,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-tour-01": {
+      "sort": 219,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-03-01": {
+      "sort": 220,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-03-02": {
+      "sort": 221,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-04-01": {
+      "sort": 222,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-collaboration-mikko": {
+      "sort": 223,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-tour-02": {
+      "sort": 224,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-05-01": {
+      "sort": 225,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-05-02": {
+      "sort": 226,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-06-01": {
+      "sort": 227,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-06-02": {
+      "sort": 228,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-07-01": {
+      "sort": 229,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025.tour": {
+      "sort": 230,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-07-02": {
+      "sort": 231,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-08-01": {
+      "sort": 232,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-08-02": {
+      "sort": 233,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-tour-03": {
+      "sort": 234,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-09-01": {
+      "sort": 235,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-collaboration-cinnamoroll": {
+      "sort": 236,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-10-02": {
+      "sort": 237,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-10-01": {
+      "sort": 238,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-11-01": {
+      "sort": 239,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-11-02": {
+      "sort": 240,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-12-01": {
+      "sort": 241,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2025-collaboration-molly-fantasy-03": {
+      "sort": 242,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-01-01": {
+      "sort": 243,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-collaboration-molly-fantasy-04": {
+      "sort": 244,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-02-01": {
+      "sort": 245,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-02-02": {
+      "sort": 246,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-03-01": {
+      "sort": 247,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-collaboration-momorei": {
+      "sort": 248,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-04-01": {
+      "sort": 249,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-tour": {
+      "sort": 250,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-05-01": {
+      "sort": 251,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-05-02": {
+      "sort": 252,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-06-01": {
+      "sort": 253,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-kokuritsu": {
+      "sort": 254,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-06-02": {
+      "sort": 255,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-07-01": {
+      "sort": 256,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-07-02": {
+      "sort": 257,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-08-01": {
+      "sort": 258,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-08-02": {
+      "sort": 259,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "2026-09-01": {
+      "sort": 260,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    }
+  },
+  "members": {
+    "emiri": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "hana": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "risa": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "kiara": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "maika": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "hitomi": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "shoko": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "iori": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "sana": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "anna": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nagisa": {
+      "status": "graduated",
+      "maxSort": 160,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nonno": {
+      "status": "graduated",
+      "maxSort": 93,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    }
+  },
+  "positions": [
+    "yori",
+    "chuu",
+    "hiki"
+  ]
+}
