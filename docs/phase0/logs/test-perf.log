@@ -1,0 +1,18 @@
+
+> equal-love-photo-manager@1.1.14 test:perf
+> node --test --test-concurrency=1 --test-timeout=600000 --test-reporter=spec "tests/perf/**/*.test.mjs"
+
+✔ 初回起動: 初期化完了までの時間（初回=キャッシュなし / 2回目=Service Worker キャッシュあり） (1938.588263ms)
+✔ 所持枚数の変更: ＋タップから画面反映・保存完了までの時間 (2061.059472ms)
+✔ 一覧表示速度: メンバーを開いてからセット一覧が出そろうまで（空データ / 大量データ） (7246.723426ms)
+✔ 大量データ: 全メンバー全セット分（約8千件）を保存領域へ登録しても起動・保存できる (1541.517131ms)
+✔ バックアップ: 大量データでの生成（ダウンロード）と読み込み確認（検証）の時間・サイズ (1205.233175ms)
+  性能測定の結果: build/perf/perf-results.json
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14464.837788

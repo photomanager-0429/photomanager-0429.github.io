@@ -339,8 +339,8 @@
     const excludeMemberIds = [...document.querySelectorAll("[data-member-check]:checked")].map(input => input.value);
 
     if (!work) return showMessage("addMessage", "衣装名・楽曲名を入力してください。", false);
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(id)) {
-      return showMessage("addMessage", "idは英数字とハイフンで3文字以上にしてください。", false);
+    if (!PhotoRules.eventId(id)) {
+      return showMessage("addMessage", "idは英数字で始まる3〜40文字（英数字・ハイフン・ピリオド・単独のアンダースコア）にしてください。", false);
     }
     if (usedIds().has(id)) {
       return showMessage("addMessage", `idが重複しています（${id}）。「自動で作った値を手で直す」からidを変更してください。`, false);

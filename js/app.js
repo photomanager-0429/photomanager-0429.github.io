@@ -30,7 +30,7 @@ function cleanEventText(value, max) {
 }
 
 function validEventIdText(value) {
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(value);
+  return PhotoRules.eventId(value);
 }
 
 function validAddedDateText(value) {
@@ -94,7 +94,7 @@ async function loadEventAdditions() {
     if (!item || typeof item !== "object" || Array.isArray(item)) return skip("形式が正しくありません");
 
     const id = cleanEventText(item.id, 40);
-    if (!validEventIdText(id)) return skip("idが正しくありません（英数字・ハイフンで3文字以上）");
+    if (!validEventIdText(id)) return skip("idが正しくありません（英数字で始まる3〜40文字、連続したアンダースコア不可）");
     if (usedIds.has(id)) return skip(`idが重複しています（${id}）`);
 
     const work = cleanEventText(item.work, 120);
@@ -141,10 +141,10 @@ function skipOverflow(status, total) {
 
 async function loadAppData() {
   const [eventsResponse, membersResponse, positionsResponse, configResponse] = await Promise.all([
-    fetch("./data/events.json?v=1.01.13",{cache:"no-store"}),
-    fetch("./data/members.json?v=1.01.13",{cache:"no-store"}),
-    fetch("./data/positions.json?v=1.01.13",{cache:"no-store"}),
-    fetch("./data/config.json?v=1.01.13",{cache:"no-store"})
+    fetch("./data/events.json?v=1.01.14",{cache:"no-store"}),
+    fetch("./data/members.json?v=1.01.14",{cache:"no-store"}),
+    fetch("./data/positions.json?v=1.01.14",{cache:"no-store"}),
+    fetch("./data/config.json?v=1.01.14",{cache:"no-store"})
   ]);
 
   if (!eventsResponse.ok || !membersResponse.ok || !positionsResponse.ok || !configResponse.ok) {
@@ -188,7 +188,7 @@ async function loadAppData() {
     localStorage.setItem(VERSION_KEY,config.version);
   }catch(error){console.warn("バージョン情報を保存できませんでした",error)}
 
-  initializeApp();
+  await initializeApp();
 
   // Ver1.01.04：ここに来た時点で新しい版のプログラムが動いているため、
   // もう一度再読み込みを求めるバナーは出さず、更新したことだけを知らせる
@@ -202,24 +202,13 @@ async function loadAppData() {
   }
 }
 
-function initializeApp() {
-  const COUNT_KEY="equal-love-photo-manager-counts-v03",SIGN_KEY="equal-love-photo-manager-signatures-v04",WANT_KEY="equal-love-photo-manager-wants-v05",OSHI_KEY="equal-love-photo-manager-oshi-v099";
-  const PREF_KEY="equal-love-photo-manager-preferences-v095";
-  const HISTORY_KEY="equal-love-photo-manager-auto-backups-v102";
+async function initializeApp() {
   const RECENT_KEY="equal-love-photo-manager-recent-edits-v102";
   const SCROLL_KEY="equal-love-photo-manager-scroll-memory-v102";
-  const NOTE_KEY="equal-love-photo-manager-notes-v110"; // Ver1.01.10：カードのメモ（"イベントID__メンバーID" → 文）
   const SCHEMA_VERSION=2;
-  function safeStorageObject(key){
-    try{
-      const value=JSON.parse(localStorage.getItem(key)||"{}");
-      return value&&typeof value==="object"&&!Array.isArray(value)?value:{};
-    }catch(error){
-      console.warn(`保存データ ${key} を読み込めませんでした`,error);
-      return {};
-    }
-  }
-  const savedPrefs=safeStorageObject(PREF_KEY);
+  const store=PhotoStorage.createStore();
+  let persisted=(await store.read()).data;
+  const savedPrefs=persisted.preferences;
   const state={
     mode:"all",
     memberId:savedPrefs.memberId||null,
@@ -247,45 +236,21 @@ function initializeApp() {
     matrixYear:savedPrefs.matrixYear||"",
     matrixOrder:savedPrefs.matrixOrder||"asc",
     quickMissingOnly:false, // クイック入力の「未所持ありだけ」。その場かぎりの切り替えで、保存はしない
-    counts:safeStorageObject(COUNT_KEY),
-    signs:safeStorageObject(SIGN_KEY),
-    wants:safeStorageObject(WANT_KEY),
-    oshis:safeStorageObject(OSHI_KEY),
-    notes:safeStorageObject(NOTE_KEY),
+    counts:persisted.counts,
+    signs:persisted.signs,
+    wants:persisted.wants,
+    oshis:persisted.oshis,
+    notes:persisted.notes,
     expanded:{}
   };
   function savePreferences(){
-    writeStorage(PREF_KEY,{
-      memberId:state.memberId,
-      category:state.category,
-      yearFilter:state.yearFilter,
-      sort:state.sort,
-      search:state.search,
-      ownership:state.ownership,
-      newFilter:state.newFilter,
-      oshiOnly:state.oshiOnly,
-      pageMemberId:state.pageMemberId,
-      missingMemberId:state.missingMemberId,
-      missingPositionId:state.missingPositionId,
-      missingYear:state.missingYear,
-      missingCategory:state.missingCategory,
-      missingEventOrder:state.missingEventOrder,
-      missingSearch:state.missingSearch,
-      quickEventId:state.quickEventId,
-      quickSearch:state.quickSearch,
-      quickYear:state.quickYear,
-      quickOrder:state.quickOrder,
-      matrixEventId:state.matrixEventId,
-      matrixSearch:state.matrixSearch,
-      matrixYear:state.matrixYear,
-      matrixOrder:state.matrixOrder
-    },{silent:true});
+    const preferences=currentPreferences();
+    void commitCollection(data=>{data.preferences=preferences;},{silent:true,notify:false});
   }
   const $=id=>document.getElementById(id);
 
   // ===== Ver1.01.10：カードのメモ・カードの裏の写真・操作の取り消し（ここでは入れ物だけを用意し、処理は後ろの方にまとめてある） =====
   const SLOT_HINT_KEY="equal-love-photo-manager-slot-hint-v113"; // − と長押しの案内を1回だけ出したかどうか（Ver1.01.13で案内の中身が変わったので出し直す）
-  const SIGN_NOTE_DONE_KEY="equal-love-photo-manager-sign-notes-v113"; // 直筆をメモへ書き写したかどうか
   const SET_PHOTO_ALL="all"; // セットごとの写真（全員分で1枚）は、メンバーの代わりに "all" で保存する
   const NOTE_MAX=200;
   const UNDO_SNACK_MS=6000;
@@ -303,22 +268,68 @@ function initializeApp() {
   let fxLayer=null;
   let setCardSeq=0;
 
-  // ===== Ver1.01.04：端末内への保存に失敗した時（容量不足など）に気づけるようにする =====
-  let storageErrorShownAt=0;
-  function writeStorage(key,value,options={}){
-    try{
-      localStorage.setItem(key,JSON.stringify(value));
-      return true;
-    }catch(error){
-      console.error(`保存データ ${key} を書き込めませんでした`,error);
-      const now=Date.now();
-      if(!options.silent&&now-storageErrorShownAt>4000){
-        storageErrorShownAt=now;
-        showActionToast("⚠️ 端末内に保存できませんでした。バックアップを保存してから、自動バックアップ履歴の削除をお試しください");
-      }
-      return false;
-    }
+  // Commit first, publish UI state only after IDB transaction completion.
+  let collectionQueue=Promise.resolve();
+  let pendingCollectionWrites=0;
+  const noteDrafts=new Map();
+  window.addEventListener("beforeunload",event=>{if(pendingCollectionWrites||noteDrafts.size){event.preventDefault();event.returnValue="";}});
+  let storageChannel=null;
+  try{storageChannel=new BroadcastChannel("equal-love-photo-manager-collection-v1")}catch(error){}
+  function acceptSnapshot(data){
+    if(data.revision<persisted.revision)return false;
+    persisted=data;
+    for(const field of ["counts","signs","wants","oshis","notes"])state[field]=data[field];
+    return true;
   }
+  function storageFailure(error,silent=false){
+    console.error("端末内の保存・読み込みに失敗しました",error);
+    if(!silent)showActionToast("⚠️ 保存できませんでした。変更は反映していません。端末の空き容量を確認してください");
+  }
+  function enqueueCollection(work){
+    const next=collectionQueue.then(work);
+    collectionQueue=next.catch(()=>{});
+    return next;
+  }
+  function commitCollection(mutator,{silent=false,notify=true}={}){
+    pendingCollectionWrites++;
+    return enqueueCollection(async()=>{
+      try{
+        const result=await store.update(mutator);
+        if(result.data.revision>persisted.revision+1){remoteRefreshPending=true;setTimeout(syncCollection,0);}
+        acceptSnapshot(result.data);
+        if(notify)try{storageChannel?.postMessage({revision:result.data.revision})}catch(error){}
+        return {ok:true,value:result.value};
+      }catch(error){storageFailure(error,silent);return {ok:false,error};}
+      finally{pendingCollectionWrites--;}
+    });
+  }
+  function refreshCollectionViews(){
+    renderHomeMembers();
+    if($("managerScreen").classList.contains("hidden"))return;
+    // A note being typed must not disappear when another tab saves.
+    if(document.activeElement?.matches("textarea,input,select"))return;
+    const render={collection:renderCollection,quick:renderQuick,matrix:renderMatrix,stats:renderStats,missing:renderMissing,oshi:renderOshi,backup:()=>{if(!pendingBackup)renderBackup()}}[state.page];
+    if(render)render();
+  }
+  let remoteRefreshPending=false;
+  function syncCollection(){
+    return enqueueCollection(async()=>{
+      try{
+        const {data}=await store.read();
+        if(data.revision>persisted.revision){acceptSnapshot(data);remoteRefreshPending=true;}
+        if(remoteRefreshPending&&!document.activeElement?.matches("textarea,input,select")){
+          remoteRefreshPending=false;refreshCollectionViews();
+        }
+      }catch(error){storageFailure(error,true);}
+    });
+  }
+  if(storageChannel)storageChannel.onmessage=()=>{void syncCollection();};
+  window.addEventListener("focus",()=>{void syncCollection();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncCollection();});
+  document.addEventListener("focusout",()=>{if(remoteRefreshPending)setTimeout(syncCollection,0);});
+  window.addEventListener("storage",event=>{
+    if(Object.values(PhotoStorage.LEGACY).includes(event.key))showActionToast("⚠️ 旧版のタブで保存されました。旧版を閉じ、必要なら旧版のバックアップから復元してください");
+  });
 
   // ===== Ver1.01.04：何度も同じ計算をしないための控え（マスターデータは起動後に変わらない） =====
   const eventDerivedCache=new WeakMap();
@@ -592,19 +603,14 @@ function initializeApp() {
   }
 
   const SAFE_IMAGE_TYPES=new Set(["image/jpeg","image/png","image/webp"]);
-  async function hasSafeRasterSignature(file){
-    const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());
-    const jpeg=bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
-    const png=bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47&&bytes[4]===0x0d&&bytes[5]===0x0a&&bytes[6]===0x1a&&bytes[7]===0x0a;
-    const webp=String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
-    return jpeg||png||webp;
-  }
-
   // 選ばれたファイルが安全な画像か（種類・大きさ・中身）を確かめてから読み込む。メンバー画像と封入生写真で共通
   async function loadCheckedImage(file){
     if(!file||!SAFE_IMAGE_TYPES.has(String(file.type||"").toLowerCase()))throw new Error("JPEG・PNG・WebP画像を選択してください");
     if(file.size<=0||file.size>15*1024*1024)throw new Error("画像は15MB以下にしてください");
-    if(!(await hasSafeRasterSignature(file)))throw new Error("画像の形式を確認できませんでした。SVGなどは使用できません");
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const type=String(file.type||"").toLowerCase();
+    if(!PhotoImageSafety.headerMatches(bytes,type))throw new Error("画像の形式を確認できませんでした。SVGなどは使用できません");
+    PhotoImageSafety.checkDimensions(bytes,type);
     const image=await loadImageElement(file);
     const naturalWidth=image.naturalWidth||image.width;
     const naturalHeight=image.naturalHeight||image.height;
@@ -903,15 +909,30 @@ function initializeApp() {
     }));
   }
   function k(e,m,p){return `${e}__${m}__${p}`} function getCount(e,m,p){return Number(state.counts[k(e,m,p)]||0)}
-  function setCount(e,m,p,n){const x=k(e,m,p);if(n<=0)delete state.counts[x];else state.counts[x]=n;writeStorage(COUNT_KEY,state.counts)}
+  function adjustCount(e,m,p,delta,expected=null){
+    const key=k(e,m,p);
+    return commitCollection(data=>{
+      const before=Number(data.counts[key]||0);
+      if(!PhotoRules.count(before))throw new Error("保存済みの枚数が不正です");
+      const previousToken=data.countVersions[key]??data.countEpoch;
+      if(expected!==null&&(before!==expected.count||previousToken!==expected.token))return {before,after:before,conflict:true};
+      const after=Math.max(0,before+delta);
+      if(!PhotoRules.count(after))throw new Error("登録枚数の上限です");
+      if(after) data.counts[key]=after;else delete data.counts[key];
+      if(after!==before)data.countVersions[key]=data.revision+1;
+      return {before,after,token:data.countVersions[key]??data.countEpoch,conflict:false};
+    });
+  }
   const OSHI_RANKS={favorite:{label:"最推し",icon:"👑",weight:3},oshi:{label:"推し",icon:"⭐",weight:2},interest:{label:"気になる",icon:"♡",weight:1}};
   function oshiRank(id){return state.oshis[id]||""}
   function isOshi(id){return !!oshiRank(id)}
   function rankedMembers(list=MEMBERS){return [...list].sort((a,b)=>(a.kana||a.name).localeCompare(b.kana||b.name,"ja"))}
   function setOshiRank(id,rank){
-    if(rank==="favorite")Object.keys(state.oshis).forEach(key=>{if(state.oshis[key]==="favorite")delete state.oshis[key]});
-    if(rank)state.oshis[id]=rank;else delete state.oshis[id];
-    writeStorage(OSHI_KEY,state.oshis);
+    return commitCollection(data=>{
+      if(rank&&!Object.hasOwn(OSHI_RANKS,rank))throw new Error("推し設定が不正です");
+      if(rank==="favorite")Object.keys(data.oshis).forEach(key=>{if(data.oshis[key]==="favorite")delete data.oshis[key]});
+      if(rank)data.oshis[id]=rank;else delete data.oshis[id];
+    });
   }
   function oshiBadge(m){const rank=OSHI_RANKS[oshiRank(m.id)];return rank?`<span class="oshi-badge rank-${oshiRank(m.id)}">${rank.icon} ${rank.label}</span>`:""}
 
@@ -1496,8 +1517,8 @@ function openMember(id,preset=null){
     eventPositions(event).forEach(p=>{
       const row=document.createElement("div");row.className=`quick-position-row${getCount(event.id,member.id,p.id)>0?" owned":""}`;
       row.innerHTML=`<div class="quick-position-title"><b>${esc(p.name)}</b><small>${getCount(event.id,member.id,p.id)>0?"所持済み":"未所持"}</small></div><div class="quick-stepper"><button class="minus" aria-label="${esc(p.name)}を1枚減らす">−</button><strong>${getCount(event.id,member.id,p.id)}</strong><button class="plus" aria-label="${esc(p.name)}を1枚増やす">＋</button></div>`;
-      row.querySelector(".minus").onclick=()=>{setCount(event.id,member.id,p.id,Math.max(0,getCount(event.id,member.id,p.id)-1));fillQuickPositions(event,member)};
-      row.querySelector(".plus").onclick=()=>{setCount(event.id,member.id,p.id,getCount(event.id,member.id,p.id)+1);fillQuickPositions(event,member)};
+      row.querySelector(".minus").onclick=async()=>{await adjustCount(event.id,member.id,p.id,-1);if(state.page==="quick"&&state.memberId===member.id&&state.quickEventId===event.id)fillQuickPositions(event,member)};
+      row.querySelector(".plus").onclick=async()=>{await adjustCount(event.id,member.id,p.id,1);if(state.page==="quick"&&state.memberId===member.id&&state.quickEventId===event.id)fillQuickPositions(event,member)};
       positionList.appendChild(row);
     });
   }
@@ -1527,8 +1548,8 @@ function openMember(id,preset=null){
     $("matrixEventSelect").onchange=e=>{state.matrixEventId=e.target.value;savePreferences();renderMatrixBody()};
     $("matrixBulkButton").onclick=()=>openBulkSheet(event.id,"");
     renderPhotoArea(body.querySelector(".matrix-set-photo"),event,null);
-    body.querySelectorAll(".matrix-minus").forEach(button=>button.onclick=()=>{setCount(event.id,button.dataset.member,button.dataset.position,Math.max(0,getCount(event.id,button.dataset.member,button.dataset.position)-1));refreshMatrixStepper(button,event.id)});
-    body.querySelectorAll(".matrix-plus").forEach(button=>button.onclick=()=>{setCount(event.id,button.dataset.member,button.dataset.position,getCount(event.id,button.dataset.member,button.dataset.position)+1);refreshMatrixStepper(button,event.id)});
+    body.querySelectorAll(".matrix-minus").forEach(button=>button.onclick=async()=>{await adjustCount(event.id,button.dataset.member,button.dataset.position,-1);if(state.page==="matrix"&&state.matrixEventId===event.id)renderMatrixBody()});
+    body.querySelectorAll(".matrix-plus").forEach(button=>button.onclick=async()=>{await adjustCount(event.id,button.dataset.member,button.dataset.position,1);if(state.page==="matrix"&&state.matrixEventId===event.id)renderMatrixBody()});
     body.querySelectorAll("[data-matrix-complete]").forEach(button=>button.onclick=()=>applyBulkAction("complete",event.id,button.dataset.matrixComplete,true));
   }
   function refreshMatrixStepper(button,eventId){
@@ -1554,22 +1575,25 @@ function openMember(id,preset=null){
     document.querySelectorAll("[data-bulk-action]").forEach(button=>button.onclick=()=>applyBulkAction(button.dataset.bulkAction,eventId,memberId));
     openUtilitySheet("bulkSheetOverlay");
   }
-  function applyBulkAction(action,eventId=bulkTarget.eventId,memberId=bulkTarget.memberId,skipSheet=false){
+  async function applyBulkAction(action,eventId=bulkTarget.eventId,memberId=bulkTarget.memberId,skipSheet=false){
     const event=EVENTS.find(e=>e.id===eventId);if(!event)return;
     const members=memberId?MEMBERS.filter(m=>m.id===memberId):matrixMembersForEvent(event);
     const destructive=action==="resetCounts";
     const broad=!memberId;
     if((destructive||broad)&&!confirm(`${broad?"対象メンバー全員":"このメンバー"}へ一括操作を実行しますか？`))return;
-    if(!ensureAutoBackup(`一括操作の直前：${event.period}`))return;
-    let changed=0;
-    members.forEach(member=>{
-      eventPositions(event).forEach(position=>{
-        const key=k(event.id,member.id,position.id),count=getCount(event.id,member.id,position.id);
-        if(action==="complete"&&count===0){state.counts[key]=1;changed++}
-        if(action==="resetCounts"&&count>0){delete state.counts[key];changed++}
-      });
+    if(!["complete","resetCounts"].includes(action))return;
+    const result=await commitCollection(data=>{
+      PhotoBackup.addHistory(data,APP_CONFIG,`一括操作の直前：${event.period}`);
+      let changed=0;
+      members.forEach(member=>eventPositions(event).forEach(position=>{
+        const key=k(event.id,member.id,position.id),count=Number(data.counts[key]||0);
+        if(action==="complete"&&count===0){data.counts[key]=1;data.countVersions[key]=data.revision+1;changed++;}
+        if(action==="resetCounts"&&count>0){delete data.counts[key];data.countVersions[key]=data.revision+1;changed++;}
+      }));
+      return changed;
     });
-    writeStorage(COUNT_KEY,state.counts);
+    if(!result.ok)return;
+    const changed=result.value;
     if(!skipSheet)closeUtilitySheet("bulkSheetOverlay");
     showActionToast(changed?`${changed}件を更新しました`:`変更対象はありませんでした`);
     if(state.page==="quick")renderQuick();else if(state.page==="matrix")renderMatrix();else renderCollection();
@@ -2090,7 +2114,7 @@ function openMember(id,preset=null){
       ${selected.length?`<div class="oshi-focus-list">${focus}</div>`:'<div class="oshi-empty">メンバーを選んで推し設定してみよう！</div>'}
       <div class="panel oshi-settings-panel"><h3>推しランク設定</h3><p>メンバーは常に五十音順で表示し、推しはカードのバッジと枠で分かりやすく表示します。設定はバックアップにも保存されます。</p><div class="oshi-settings-list">${cards}</div></div>
       <div class="settings-page-bottom-space" aria-hidden="true"></div>`;
-    document.querySelectorAll(".oshi-rank-select").forEach(select=>select.onchange=e=>{setOshiRank(e.target.dataset.member,e.target.value);renderOshi();renderHomeMembers()});
+    document.querySelectorAll(".oshi-rank-select").forEach(select=>select.onchange=async e=>{await setOshiRank(e.target.dataset.member,e.target.value);if(state.page==="oshi")renderOshi();renderHomeMembers()});
     document.querySelectorAll("[data-missing]").forEach(b=>b.onclick=()=>openOshiMissing(b.dataset.missing));
   }
 
@@ -2173,7 +2197,7 @@ function openMember(id,preset=null){
       <div class="page-head"><h2>ℹ️ バージョン情報</h2><p>${esc(APP_CONFIG.appName||"＝LOVE 生写真管理")}</p></div>
       <div class="panel about-hero">
         <div class="about-version">Ver ${esc(APP_CONFIG.version)}</div>
-        <div class="about-status">一般公開版</div>
+        <div class="about-status">${APP_CONFIG.releaseCandidate?"改修・検証版":"一般公開版"}</div>
         <p>データ更新日：${esc((APP_CONFIG.dataUpdatedAt||"不明").replaceAll("-","/"))}</p>
       </div>
       <div class="about-grid">
@@ -2182,6 +2206,8 @@ function openMember(id,preset=null){
         <div class="panel"><b>${graduated}</b><span>卒業メンバー</span></div>
       </div>
       <div class="panel about-notes">
+        <h3>Ver1.01.14（安全性・保存処理改善版）</h3>
+        <p>所持記録を安全な端末内保存領域へ移行し、複数タブの更新、復元時の一括保存、画像とIDの検証を強化しました。旧版タブは閉じてからご利用ください。</p>
         <h3>公開版Ver1.01.13</h3>
         <p>使っていなかった「欲しい」「直筆」「提供可能」を画面から外し、下のメニューを「一覧・ホーム・統計」の3つにしました。マスは「＋」と「−」（長押しでも1枚減らす）だけになり、全メンバー表示の中も同じマスにそろえました。今まで付けていた直筆は、そのセットのメモに「✍️直筆：ヨリ」のように書き写しています。全メンバー表示とイベント別チェック表から、セットごとの写真（全員分で1枚）を付けられるようにしました。</p>
         <h3>Ver1.01.12</h3>
@@ -2236,17 +2262,8 @@ function openMember(id,preset=null){
       matrixEventId:state.matrixEventId,matrixSearch:state.matrixSearch,matrixYear:state.matrixYear,matrixOrder:state.matrixOrder
     };
   }
-  function buildBackupPayload(reason="manual"){
-    return {
-      app:"equal-love-photo-manager",
-      backupVersion:2,
-      schemaVersion:SCHEMA_VERSION,
-      reason,
-      exportedAt:new Date().toISOString(),
-      sourceVersion:APP_CONFIG.version,
-      dataVersion:APP_CONFIG.dataVersion||APP_CONFIG.dataUpdatedAt||"",
-      data:{counts:state.counts,signs:state.signs,wants:state.wants,oshis:state.oshis,notes:state.notes,preferences:currentPreferences()}
-    };
+  function buildBackupPayload(reason="manual",data=persisted){
+    return PhotoBackup.payload(data,APP_CONFIG,reason);
   }
   // ===== Ver1.01.04：しばらくバックアップを保存していない時に、TOPで知らせる =====
   const LAST_EXPORT_KEY="equal-love-photo-manager-last-export";
@@ -2272,9 +2289,14 @@ function openMember(id,preset=null){
       ?`最後にバックアップを保存してから${Math.floor((now-last)/DAY_MS)}日たっています。`
       :"この端末でバックアップを保存した記録がまだありません。";
   }
-  function exportBackup(){
-    const payload=buildBackupPayload("manual");
+  async function exportBackup(){
+    if(noteDrafts.size&&!confirm("未保存のメモはバックアップに含まれません。保存済みデータだけを書き出しますか？"))return;
+    let payload;
+    try{payload=await enqueueCollection(async()=>{const {data}=await store.read();acceptSnapshot(data);return buildBackupPayload("manual",data);});}
+    catch(error){storageFailure(error);return;}
+
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    if(blob.size>MAX_BACKUP_BYTES)alert("バックアップが読み込み上限を超えています。救出用にファイルは保存しますが、そのままでは復元できません。");
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a");
     a.href=url;
@@ -2287,85 +2309,37 @@ function openMember(id,preset=null){
     if(msg){msg.textContent="バックアップファイルを保存しました。";msg.className="backup-message success"}
     markBackupSaved();
   }
-  function getAutoBackups(){
-    try{
-      const items=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");
-      return Array.isArray(items)?items.filter(item=>item&&item.app==="equal-love-photo-manager"):[];
-    }catch(error){return []}
+  function getAutoBackups(){return persisted.history.filter(item=>item&&item.app==="equal-love-photo-manager");}
+  async function saveAutoBackup(reason){
+    return commitCollection(data=>PhotoBackup.addHistory(data,APP_CONFIG,reason));
   }
-  function saveAutoBackup(reason){
-    const history=getAutoBackups();
-    history.unshift(buildBackupPayload(reason));
-    const max=Math.max(1,Number(APP_CONFIG.maxAutoBackups||3));
-    // Ver1.01.04：容量不足で保存できない時は、古い履歴を減らしてもう一度試す
-    for(const size of [max,1]){
-      try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(0,size)));return history[0]}
-      catch(error){console.warn("自動バックアップを保存できませんでした",error)}
-    }
-    return null;
+  async function clearAutoBackups(){
+    if(!confirm("端末内の自動バックアップ履歴をすべて削除しますか？"))return;
+    const result=await commitCollection(data=>{data.history=[];});
+    if(result.ok)renderBackup();
   }
-  function ensureAutoBackup(reason){
-    if(saveAutoBackup(reason))return true;
-    return confirm("自動バックアップを端末内に保存できませんでした（保存容量が足りない可能性があります）。\nバックアップなしで続けますか？");
-  }
-  function clearAutoBackups(){
-    if(confirm("端末内の自動バックアップ履歴をすべて削除しますか？")){
-      localStorage.removeItem(HISTORY_KEY);renderBackup();
-    }
-  }
-  function migrateStorageMap(map){
-    const migrations=APP_CONFIG.eventIdMigrations&&typeof APP_CONFIG.eventIdMigrations==="object"?APP_CONFIG.eventIdMigrations:{};
-    const migrated={};
-    let migrationCount=0;
-    Object.entries(map||{}).forEach(([key,value])=>{
-      const parts=key.split("__");
-      if(parts.length!==3){migrated[key]=value;return}
-      const target=migrations[parts[0]];
-      if(typeof target==="string"&&target&&target!==parts[0]){
-        parts[0]=target;migrationCount++;
-      }
-      migrated[parts.join("__")]=value;
+  function applyBackupData(backup,reason){
+    return commitCollection(data=>{
+      PhotoBackup.addHistory(data,APP_CONFIG,reason);
+      return PhotoBackup.restore(data,backup,APP_CONFIG);
     });
-    return {data:migrated,migrationCount};
   }
-  function applyBackupData(backup){
-    try{localStorage.removeItem(SIGN_NOTE_DONE_KEY)}catch(error){}
-    const counts=migrateStorageMap(backup.counts);
-    const signs=migrateStorageMap(backup.signs);
-    const wants=migrateStorageMap(backup.wants);
-    localStorage.setItem(COUNT_KEY,JSON.stringify(counts.data));
-    localStorage.setItem(SIGN_KEY,JSON.stringify(signs.data));
-    localStorage.setItem(WANT_KEY,JSON.stringify(wants.data));
-    localStorage.setItem(OSHI_KEY,JSON.stringify(backup.oshis||{}));
-    localStorage.setItem(PREF_KEY,JSON.stringify(backup.preferences||{}));
-    // Ver1.01.10：メモ。メモの無い古いバックアップから戻す時は、今のメモを消さずに残す
-    if(backup.notes){
-      const migrations=APP_CONFIG.eventIdMigrations&&typeof APP_CONFIG.eventIdMigrations==="object"?APP_CONFIG.eventIdMigrations:{};
-      const notes={};
-      Object.entries(backup.notes).forEach(([key,text])=>{
-        const [eventId,memberId]=key.split("__");
-        const target=typeof migrations[eventId]==="string"&&migrations[eventId]?migrations[eventId]:eventId;
-        notes[`${target}__${memberId}`]=text;
-      });
-      localStorage.setItem(NOTE_KEY,JSON.stringify(notes));
-    }
-    return counts.migrationCount+signs.migrationCount+wants.migrationCount;
-  }
-  function restoreAutoBackup(index){
+  async function restoreAutoBackup(index){
+    if(noteDrafts.size){alert("保存されていないメモがあります。先に入力内容を保存するか、コピーしてください。");return;}
     const item=getAutoBackups()[Number(index)];
     if(!item)return;
     try{
       const backup=validateBackupPayload(item);
       if(!confirm(`自動バックアップ（${formatBackupDate(backup.exportedAt)}）を復元しますか？`))return;
-      if(!ensureAutoBackup("自動履歴から復元する直前"))return;
-      const migrated=applyBackupData(backup);
+      const result=await applyBackupData(backup,"自動履歴から復元する直前");
+      if(!result.ok){alert("復元できませんでした。変更は反映していません。");return;}
+      const migrated=result.value;
       alert(`復元しました。${migrated?`旧event_idを${migrated}件移行しました。`:""}画面を再読み込みします。`);
       location.reload();
     }catch(error){alert(`復元できませんでした：${error.message}`)}
   }
   const MAX_BACKUP_BYTES=5*1024*1024;
   const MAX_TEXT_FIELD=160;
-  const DANGEROUS_KEYS=new Set(["__proto__","prototype","constructor"]);
   function validObject(value){
     return value!==null&&typeof value==="object"&&!Array.isArray(value);
   }
@@ -2376,11 +2350,11 @@ function openMember(id,preset=null){
   }
   // Ver1.01.04：形が正しければ、今のデータに無いセットの行も消さずに保持する。
   // （追加データを読み込めなかった時や、あとでセットを外した時に、復元そのものが失敗しないようにするため）
-  const BACKUP_KEY_PART=/^[A-Za-z0-9][A-Za-z0-9.-]{0,79}$/;
+
   function backupKeyStatus(key){
     if(typeof key!=="string"||key.length<5||key.length>240)return "bad";
-    const parts=key.split("__");
-    if(parts.length!==3||parts.some(part=>!BACKUP_KEY_PART.test(part)||DANGEROUS_KEYS.has(part)))return "bad";
+    const parts=PhotoRules.splitKey(key,3);
+    if(parts.length!==3)return "bad";
     const [eventId,memberId,positionId]=parts;
     const migrations=APP_CONFIG.eventIdMigrations&&typeof APP_CONFIG.eventIdMigrations==="object"?APP_CONFIG.eventIdMigrations:{};
     const currentEventId=typeof migrations[eventId]==="string"?migrations[eventId]:eventId;
@@ -2402,8 +2376,8 @@ function openMember(id,preset=null){
       if(status==="bad")throw new Error(`${type}データに不正なキーがあります`);
       if(status==="unknown"&&report)report.unknown++;
       if(type==="所持"){
-        const n=Number(item);
-        if(!Number.isInteger(n)||n<0||n>99)throw new Error(`${type}データの値が不正です`);
+        const n=typeof item==="number"?item:typeof item==="string"&&/^\d+$/.test(item)?Number(item):NaN;
+        if(!PhotoRules.count(n))throw new Error(`${type}データの値が不正です`);
         if(n>0)clean[key]=n;
       }else{
         if(item!==true&&item!==false)throw new Error(`${type}データの値が不正です`);
@@ -2440,7 +2414,7 @@ function openMember(id,preset=null){
   function validateBackupPayload(payload){
     if(!validObject(payload))throw new Error("JSONの中身が正しくありません");
     if(payload.app!=="equal-love-photo-manager")throw new Error("別のアプリのバックアップです");
-    if(!Number.isInteger(Number(payload.backupVersion)))throw new Error("バックアップのバージョンが不正です");
+    if(![1,2].includes(Number(payload.backupVersion)))throw new Error("バックアップのバージョンが不正です");
     const schemaVersion=Number(payload.schemaVersion||1);
     if(!Number.isInteger(schemaVersion)||schemaVersion<1||schemaVersion>SCHEMA_VERSION)throw new Error("対応していないデータ形式です");
     if(!validDateString(payload.exportedAt))throw new Error("バックアップ作成日時がありません");
@@ -2470,11 +2444,13 @@ function openMember(id,preset=null){
     return new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(date);
   }
   let pendingBackup=null;
+  let backupImportRequest=0;
   function importBackupFile(file){
     if(!file)return;
-    pendingBackup=null;
+    pendingBackup=null;backupImportRequest++;
     const msg=document.getElementById("backupMessage");
     const preview=document.getElementById("backupPreview");
+    preview.textContent="";preview.className="backup-preview";
     const lowerName=String(file.name||"").toLowerCase();
     if(file.size<=0||file.size>MAX_BACKUP_BYTES){
       msg.textContent="読み込みを中止しました：バックアップは5MB以下にしてください。";
@@ -2487,7 +2463,9 @@ function openMember(id,preset=null){
       return;
     }
     const reader=new FileReader();
+    const requestId=++backupImportRequest;
     reader.onload=()=>{
+      if(requestId!==backupImportRequest||!preview.isConnected)return;
       try{
         const payload=JSON.parse(reader.result);
         pendingBackup=validateBackupPayload(payload);
@@ -2515,25 +2493,29 @@ function openMember(id,preset=null){
       }
     };
     reader.onerror=()=>{
+      if(requestId!==backupImportRequest||!preview.isConnected)return;
       pendingBackup=null;
       msg.textContent="ファイルの読み込みに失敗しました。";
       msg.className="backup-message error";
     };
     reader.readAsText(file,"utf-8");
   }
-  function restorePendingBackup(){
+  async function restorePendingBackup(){
     if(!pendingBackup)return;
+    if(noteDrafts.size){alert("保存されていないメモがあります。先に入力内容を保存するか、コピーしてください。");return;}
     const summary=`作成日時：${formatBackupDate(pendingBackup.exportedAt)}\n作成元：Ver ${pendingBackup.sourceVersion}\n所持 ${Object.keys(pendingBackup.counts).length}件\n直筆 ${Object.keys(pendingBackup.signs).length}件\n欲しい ${Object.keys(pendingBackup.wants).length}件\n推し設定 ${Object.keys(pendingBackup.oshis||{}).length}人${pendingBackup.notes?`\nメモ ${Object.keys(pendingBackup.notes).length}件`:""}`;
     if(!confirm(`現在のデータを上書きします。\n\n${summary}\n\n復元しますか？`))return;
-    if(!ensureAutoBackup("ファイル復元の直前"))return;
-    let migrated=0;
-    try{migrated=applyBackupData(pendingBackup)}
-    catch(error){alert(`復元中に端末内へ保存できませんでした：${error.message}\n自動バックアップ履歴から元の状態へ戻せる場合があります。`);return}
+    const button=$("restoreBackupButton");if(button?.disabled)return;if(button)button.disabled=true;
+    const result=await applyBackupData(pendingBackup,"ファイル復元の直前");
+    if(button)button.disabled=false;
+    if(!result.ok){alert("復元できませんでした。元のデータは保持されています。");return;}
+    const migrated=result.value;
     markBackupSaved(); // 復元に使ったファイルが手元にあるため、保存済みとして扱う
     alert(`復元が完了しました。${migrated?`旧event_idを${migrated}件移行しました。`:""}画面を再読み込みします。`);
     location.reload();
   }
-  function deleteAllUserData(){
+  async function deleteAllUserData(){
+    if(noteDrafts.size){alert("保存されていないメモがあります。先に入力内容を保存するか、コピーしてください。");return;}
     if(!confirm("所持枚数・直筆・欲しい情報・カードのメモ・フィルター設定をすべて削除します。\nこの操作は元に戻せません。\n\n続けますか？"))return;
     const answer=prompt("最終確認です。\n削除する場合は「全削除」と入力してください。");
     if(answer!=="全削除"){
@@ -2541,13 +2523,18 @@ function openMember(id,preset=null){
       if(msg){msg.textContent="入力が一致しなかったため、削除を中止しました。";msg.className="backup-message error"}
       return;
     }
-    if(!ensureAutoBackup("全削除の直前"))return;
-    [COUNT_KEY,SIGN_KEY,WANT_KEY,OSHI_KEY,PREF_KEY,NOTE_KEY,RECENT_KEY,LAST_EXPORT_KEY,REMINDER_SNOOZE_KEY].forEach(key=>localStorage.removeItem(key));
-    sessionStorage.removeItem(SCROLL_KEY);
+    const result=await commitCollection(data=>{
+      PhotoBackup.addHistory(data,APP_CONFIG,"全削除の直前");
+      for(const field of ["counts","signs","wants","oshis","notes","preferences"])data[field]={};
+      data.signNotesDone=true;data.countVersions={};data.countEpoch=data.revision+1;
+    });
+    if(!result.ok)return;
+    try{[...Object.values(PhotoStorage.LEGACY),RECENT_KEY,LAST_EXPORT_KEY,REMINDER_SNOOZE_KEY,"equal-love-photo-manager-sign-notes-v113"].forEach(key=>localStorage.removeItem(key));sessionStorage.removeItem(SCROLL_KEY);}catch(error){alert("現在のデータは削除しましたが、旧版の保存コピーの削除に失敗しました。ブラウザのサイトデータ設定を確認してください。");}
     alert("すべての保存データを削除しました。画面を再読み込みします。");
     location.reload();
   }
   function renderBackup(){
+    pendingBackup=null;backupImportRequest++;
     const s=backupStats();
     $("backupPage").innerHTML=`
       <div class="page-head"><h2>💾 バックアップ・復元</h2><p>端末変更やブラウザデータ消去に備えて、定期的に保存してください</p></div>
@@ -2601,7 +2588,7 @@ function openMember(id,preset=null){
     document.getElementById("deleteAllDataButton").onclick=deleteAllUserData;
     document.querySelectorAll("[data-restore-history]").forEach(button=>button.onclick=()=>restoreAutoBackup(button.dataset.restoreHistory));
     const saveHistoryButton=document.getElementById("saveHistoryNowButton");
-    if(saveHistoryButton)saveHistoryButton.onclick=()=>{const saved=saveAutoBackup("手動履歴保存");renderBackup();showActionToast(saved?"現在の状態を履歴へ保存しました":"⚠️ 容量が足りず、履歴へ保存できませんでした")};
+    if(saveHistoryButton)saveHistoryButton.onclick=async()=>{const saved=await saveAutoBackup("手動履歴保存");renderBackup();showActionToast(saved.ok?"現在の状態を履歴へ保存しました":"⚠️ 容量が足りず、履歴へ保存できませんでした")};
     const clearHistoryButton=document.getElementById("clearHistoryButton");
     if(clearHistoryButton)clearHistoryButton.onclick=clearAutoBackups;
     setupSetPhotoBackupPanel();
@@ -2703,6 +2690,15 @@ function openMember(id,preset=null){
       const webp=head.slice(0,4)==="RIFF"&&head.slice(8,12)==="WEBP";
       return jpeg||png||webp;
     }catch(error){return false}
+  }
+  async function verifyBackupImage(value,maxChars){
+    if(!validEnclosedImage(value,maxChars))throw new Error("画像形式が不正です");
+    const comma=value.indexOf(","),type=value.slice(5,comma).split(";")[0];
+    const binary=atob(value.slice(comma+1));
+    const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    if(!PhotoImageSafety.headerMatches(bytes,type))throw new Error("画像の種類が一致しません");
+    PhotoImageSafety.checkDimensions(bytes,type);
+    await loadCheckedImage(new Blob([bytes],{type}));
   }
   function enclosedText(value,max){
     return String(value??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,max);
@@ -3237,19 +3233,19 @@ function openMember(id,preset=null){
     enclosedBusy=true;
     showActionToast("バックアップを確認しています…");
     try{
+      if(file.size>50*1024*1024&&!confirm("大きなバックアップです。端末によっては読み込みに失敗する可能性があります。続けますか？"))return;
       const backup=validateEnclosedBackup(JSON.parse(await file.text()));
       if(!backup.items.length)throw new Error("読み込める記録がありません");
+      for(const {item,fulls} of backup.items)for(const slot of Object.keys(fulls)){await verifyBackupImage(item.thumbs[slot],ENCLOSED_THUMB_MAX_CHARS);await verifyBackupImage(fulls[slot],ENCLOSED_FULL_MAX_CHARS);}
       const existingIds=new Set(enclosedItems.map(item=>item.id));
       const overwrite=backup.items.filter(entry=>existingIds.has(entry.item.id)).length;
       const added=backup.items.length-overwrite;
       if(enclosedItems.length+added>ENCLOSED_MAX_ITEMS)throw new Error(`記録は${ENCLOSED_MAX_ITEMS}件までです`);
       const summary=`${backup.exportedAt?`作成日時：${formatBackupDate(backup.exportedAt)}\n`:""}記録 ${backup.items.length}件・写真 ${backup.photoCount}枚\n（新しく追加 ${added}件／上書き ${overwrite}件）${backup.skipped?`\n形式が合わない${backup.skipped}件は読み込みません`:""}`;
       if(!confirm(`封入生写真のバックアップを読み込みます。\n\n${summary}\n\n読み込みますか？`))return;
-      // 件数が多くても固まらないよう、少しずつ分けて保存する
-      for(let start=0;start<backup.items.length;start+=20){
-        const chunk=backup.items.slice(start,start+20);
-        await enclosedTransaction("readwrite",(items,photos)=>{
-          chunk.forEach(({item,fulls})=>{
+      // 途中失敗で一部だけ復元されないよう、全件を同じトランザクションにまとめる。
+      await enclosedTransaction("readwrite",(items,photos)=>{
+          backup.items.forEach(({item,fulls})=>{
             items.put(item);
             allEnclosedSlotIds().forEach(slotId=>{
               const key=enclosedPhotoKey(item.id,slotId);
@@ -3257,8 +3253,7 @@ function openMember(id,preset=null){
               else photos.delete(key);
             });
           });
-        });
-      }
+      });
       await loadEnclosedItems();
       try{localStorage.setItem(ENCLOSED_EXPORT_KEY,new Date().toISOString());localStorage.setItem(ENCLOSED_CHANGE_KEY,"")}catch(error){}
       renderEnclosedList();
@@ -3509,26 +3504,23 @@ function openMember(id,preset=null){
   }
 
   // ---------- 枚数の変更（取り消しの帯つき） ----------
-  function changeSlotCount(row,e,m,p,delta,button){
-    const before=getCount(e.id,m.id,p.id),after=Math.max(0,before+delta);
-    if(after===before){
-      if(delta<0)showUndoSnack({main:`${p.name}は0枚です`,sub:e.work,mark:m.emoji});
-      return; // 0枚の時は何も変わらないので、保存も描き直しもしない
-    }
+  async function changeSlotCount(row,e,m,p,delta,button){
     const wasComplete=complete(e,m);
-    setCount(e.id,m.id,p.id,after);
-    refreshCollectionCell(row,e,m,p,true,delta);
-    if(delta>0&&button){pressBounce(button);fanBurst(m,button)}
-    if(!wasComplete&&complete(e,m)){
+    const result=await adjustCount(e.id,m.id,p.id,delta);
+    if(!result.ok)return;
+    const {before,after,token}=result.value;
+    if(after===before){if(delta<0)showUndoSnack({main:`${p.name}は0枚です`,sub:e.work,mark:m.emoji});return;}
+    syncAfterUndo(row,e,m,p,delta,true);
+    if(delta>0&&button?.isConnected){pressBounce(button);fanBurst(m,button)}
+    if(row.isConnected&&!wasComplete&&complete(e,m)){
       if(state.mode==="all")playRowComplete(row.closest(".all-row"),m);
       else playCompleteStamp(row.closest(".event-card"),m);
     }
-    showUndoSnack({
-      main:delta>0?`${p.name}を1枚追加しました`:`${p.name}を1枚減らしました`,
-      sub:`${state.mode==="all"?`${m.name}｜`:""}${e.work}｜いま${after}枚`,
-      mark:m.emoji,
-      undo:()=>{
-        setCount(e.id,m.id,p.id,before);
+    showUndoSnack({main:delta>0?`${p.name}を1枚追加しました`:`${p.name}を1枚減らしました`,sub:`${state.mode==="all"?`${m.name}｜`:""}${e.work}｜いま${after}枚`,mark:m.emoji,
+      undo:async()=>{
+        const undo=await adjustCount(e.id,m.id,p.id,before-after,{count:after,token});
+        if(!undo.ok)return null;
+        if(undo.value.conflict){showActionToast("別の操作で枚数が変わったため、取り消しませんでした");return null;}
         syncAfterUndo(row,e,m,p,-delta,true);
         return `${e.work}｜${p.name}は${before}枚に戻りました`;
       }
@@ -3617,12 +3609,12 @@ function openMember(id,preset=null){
     button.type="button";
     button.className="undo-snack-button";
     button.textContent="↶ 取り消す";
-    button.onclick=()=>{
+    button.onclick=async()=>{
       const action=undoSnackAction;
       undoSnackAction=null;
       if(!action)return;
       let message="";
-      try{message=action()||""}catch(error){console.warn("取り消せませんでした",error)}
+      try{message=await action();if(message===null)return;}catch(error){console.warn("取り消せませんでした",error);showActionToast("取り消せませんでした");return;}
       if(!motionReduced()&&button.animate)button.animate([{transform:"rotate(0)"},{transform:"rotate(-16deg)"},{transform:"rotate(0)"}],{duration:280});
       showUndoSnack({main:"取り消しました",sub:message,mark:"↶"});
     };
@@ -3702,11 +3694,11 @@ function openMember(id,preset=null){
   // ---------- Ver1.01.13：直筆の印を、そのセットのメモへ書き写す ----------
   // 直筆の印は画面から外したので、記録が見えなくならないよう「✍️直筆：ヨリ・チュウ」の1行をメモの先頭に入れる。
   // 印のデータそのものは消さずに残す（バックアップにも入る）。メモに「✍️直筆」がもうあるセットには書き足さない。
-  function migrateSignsToNotes(){
+  function migrateSignsToNotes(data){
     const groups=new Map();
-    Object.keys(state.signs).forEach(key=>{
-      if(!state.signs[key])return;
-      const parts=key.split("__");
+    Object.keys(data.signs).forEach(key=>{
+      if(!data.signs[key])return;
+      const parts=PhotoRules.splitKey(key,3);
       if(parts.length!==3)return;
       const e=eventById(parts[0]);
       if(!e||!MEMBERS.some(m=>m.id===parts[1]))return;
@@ -3718,21 +3710,25 @@ function openMember(id,preset=null){
     });
     let changed=0;
     groups.forEach((items,noteKey)=>{
-      const note=String(state.notes[noteKey]||"");
+      const note=String(data.notes[noteKey]||"");
       if(note.includes("✍️直筆"))return;
       const line=`✍️直筆：${items.sort((a,b)=>a.index-b.index).map(item=>item.name).join("・")}`;
       const next=note?`${line}\n${note}`:line;
       if(next.length>NOTE_MAX)return; // メモがいっぱいの時は書き足さない（印のデータは残っている）
-      state.notes[noteKey]=next;
+      data.notes[noteKey]=next;
       changed++;
     });
-    if(changed)writeStorage(NOTE_KEY,state.notes);
     return changed;
   }
-  function migrateSignsToNotesOnce(){
-    try{if(localStorage.getItem(SIGN_NOTE_DONE_KEY))return}catch(error){return}
-    migrateSignsToNotes();
-    try{localStorage.setItem(SIGN_NOTE_DONE_KEY,new Date().toISOString())}catch(error){}
+  async function migrateSignsToNotesOnce(){
+    if(persisted.signNotesDone)return;
+    const result=await commitCollection(data=>{
+      if(data.signNotesDone)return 0;
+      const changed=migrateSignsToNotes(data);
+      data.signNotesDone=true;
+      return changed;
+    });
+    if(result.ok&&result.value)refreshCollectionViews();
   }
 
   // ---------- カードの裏返し ----------
@@ -3807,10 +3803,28 @@ function openMember(id,preset=null){
     back.innerHTML=`<div class="event-head card-flip-head" role="button" tabindex="0" aria-label="カードを表に戻す"><div class="event-topline"><div>${periodLineHtml(e)}<div class="work">${esc(e.work)}</div><span class="flip-hint">↻ タップで表に戻す</span></div></div></div><div class="card-back-body"><div class="set-photo-area"></div><label class="set-note-label" for="${noteId}">メモ</label><textarea id="${noteId}" class="set-note" rows="2" maxlength="${NOTE_MAX}" placeholder="例）会場で交換した・表情がお気に入り"></textarea><div class="card-back-actions"><button type="button" class="card-bulk-button">⋯ 一括操作</button>${official?`<a href="${esc(official)}" target="_blank" rel="noopener noreferrer">公式サイト ↗</a>`:""}</div></div>`;
     bindFlipHead(back.querySelector(".card-flip-head"),card,e,m,false);
     const note=back.querySelector(".set-note");
-    note.value=state.notes[setKey(e.id,m.id)]||"";
-    let saveTimer=0;
-    const save=()=>{clearTimeout(saveTimer);saveSetNote(e,m,note.value)};
-    note.addEventListener("input",()=>{clearTimeout(saveTimer);saveTimer=setTimeout(save,500)});
+    const draftKey=setKey(e.id,m.id);
+    const draft=noteDrafts.get(draftKey)||{expected:state.notes[draftKey]||"",value:state.notes[draftKey]||"",queue:Promise.resolve(),timer:0};
+    note.value=draft.value;
+    const save=()=>{
+      clearTimeout(draft.timer);
+      if(!noteDrafts.has(draftKey))return;
+      const value=draft.value;
+      draft.queue=draft.queue.then(async()=>{
+        if(cleanNoteText(value)===draft.expected){if(draft.value===value)noteDrafts.delete(draftKey);return;}
+        const result=await saveSetNote(e,m,value,draft.expected);
+        if(result.ok&&!result.value.conflict){
+          draft.expected=cleanNoteText(value);
+          if(draft.value===value)noteDrafts.delete(draftKey);
+        }else if(result.ok&&result.value.conflict){
+          if(confirm("別のタブでこのメモが変更されました。現在入力中の内容で上書きしますか？（キャンセルすると入力中の下書きはこのタブに残ります）")){
+            const retry=await saveSetNote(e,m,value,result.value.current);
+            if(retry.ok&&!retry.value.conflict){draft.expected=cleanNoteText(value);if(draft.value===value)noteDrafts.delete(draftKey);}
+          }
+        }
+      });
+    };
+    note.addEventListener("input",()=>{draft.value=note.value;noteDrafts.set(draftKey,draft);clearTimeout(draft.timer);draft.timer=setTimeout(save,500)});
     note.addEventListener("blur",save);
     back.querySelector(".card-bulk-button").onclick=()=>openBulkSheet(e.id,m.id);
     return back;
@@ -3818,13 +3832,17 @@ function openMember(id,preset=null){
   function cleanNoteText(value){
     return String(value??"").replace(/\r\n?/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,"").trim().slice(0,NOTE_MAX);
   }
-  function saveSetNote(e,m,value){
+  async function saveSetNote(e,m,value,expected){
     const key=setKey(e.id,m.id),text=cleanNoteText(value);
-    if((state.notes[key]||"")===text)return;
-    if(text)state.notes[key]=text;else delete state.notes[key];
-    writeStorage(NOTE_KEY,state.notes);
-    const card=findSetCard(e.id);
-    if(card&&currentCollectionMember()?.id===m.id)updateFrontHint(card,e,m);
+    const result=await commitCollection(data=>{
+      const current=data.notes[key]||"";
+      if(current!==expected&&current!==text)return {conflict:true,current};
+      if(text)data.notes[key]=text;else delete data.notes[key];
+      return {conflict:false};
+    });
+    if(result.ok&&result.value.conflict)return result;
+    if(result.ok){const card=findSetCard(e.id);if(card&&currentCollectionMember()?.id===m.id)updateFrontHint(card,e,m);}
+    return result;
   }
 
   // ---------- カードの裏の写真（1枚） ----------
@@ -3917,7 +3935,7 @@ function openMember(id,preset=null){
       return ()=>a.result&&b.result?{...a.result,full:b.result.full}:null;
     });
   }
-  function validSetPhotoKeyPart(value){return typeof value==="string"&&BACKUP_KEY_PART.test(value)&&!DANGEROUS_KEYS.has(value)}
+  function validSetPhotoKeyPart(value){return PhotoRules.keyPart(value)}
   async function loadSetPhotoThumbs(){
     try{
       const records=await setPhotoTransaction("readonly",thumbs=>thumbs.getAll());
@@ -3994,8 +4012,13 @@ function openMember(id,preset=null){
       await deleteSetPhoto(key);
       setPhotoThumbs.delete(key);
       refreshPhotoAfterChange(e,m);
-      showUndoSnack({main:"写真を外しました",sub:e.work,mark,undo:saved?()=>{
-        writeSetPhotos([saved]).then(()=>{setPhotoThumbs.set(key,saved.thumb);refreshPhotoAfterChange(e,m)}).catch(()=>showUndoSnack({main:"写真を戻せませんでした",mark:"⚠️"}));
+      showUndoSnack({main:"写真を外しました",sub:e.work,mark,undo:saved?async()=>{
+        await setPhotoTransaction("readwrite",(thumbs,fulls)=>{
+          // add, not put: a newer photo makes the transaction abort rather than overwrite it.
+          thumbs.add({key:saved.key,eventId:saved.eventId,memberId:saved.memberId,thumb:saved.thumb,size:saved.full.length,updatedAt:saved.updatedAt});
+          fulls.add({key:saved.key,full:saved.full});
+        });
+        setPhotoThumbs.set(key,saved.thumb);refreshPhotoAfterChange(e,m);
         return `${e.work}の写真を元に戻しました`;
       }:null});
     }catch(error){
@@ -4125,13 +4148,15 @@ function openMember(id,preset=null){
     setPhotoBusy=true;
     showActionToast("バックアップを確認しています…");
     try{
+      if(file.size>50*1024*1024&&!confirm("大きなバックアップです。端末によっては読み込みに失敗する可能性があります。続けますか？"))return;
       const backup=validateSetPhotoBackup(JSON.parse(await file.text()));
       if(!backup.records.length)throw new Error("読み込める写真がありません");
+      for(const record of backup.records){await verifyBackupImage(record.thumb,ENCLOSED_THUMB_MAX_CHARS);await verifyBackupImage(record.full,ENCLOSED_FULL_MAX_CHARS);}
       const existing=new Set(await setPhotoTransaction("readonly",thumbs=>thumbs.getAllKeys()));
       const overwrite=backup.records.filter(record=>existing.has(record.key)).length;
       const summary=`${backup.exportedAt?`作成日時：${formatBackupDate(backup.exportedAt)}\n`:""}写真 ${backup.records.length}枚（新しく追加 ${backup.records.length-overwrite}枚／上書き ${overwrite}枚）${backup.unknown?`\n今のデータに無いセットの写真${backup.unknown}枚も、消さずに保持します`:""}`;
       if(!confirm(`写真のバックアップを読み込みます。\n\n${summary}\n\n読み込みますか？`))return;
-      for(let start=0;start<backup.records.length;start+=20)await writeSetPhotos(backup.records.slice(start,start+20));
+      await writeSetPhotos(backup.records);
       await loadSetPhotoThumbs();
       updateSetPhotoBackupStatus();
       showActionToast(`写真${backup.records.length}枚を読み込みました`);
@@ -4173,7 +4198,7 @@ function openMember(id,preset=null){
     if(entries.length>backupEntryLimit())throw new Error("メモデータの件数が多すぎます");
     const clean=Object.create(null);
     for(const [key,text] of entries){
-      const parts=String(key).split("__");
+      const parts=PhotoRules.splitKey(key,2);
       if(parts.length!==2||!parts.every(validSetPhotoKeyPart))throw new Error("メモデータに不正なキーがあります");
       if(typeof text!=="string")throw new Error("メモデータの値が不正です");
       const cleaned=cleanNoteText(text);
@@ -4354,7 +4379,7 @@ function openMember(id,preset=null){
   toggleTopButton();
   // Ver1.01.10：マスの長押し・カードの裏の写真（写真の読み込みは、最初の画面を出した後に回す）
   setupSlotLongPress();
-  migrateSignsToNotesOnce(); // Ver1.01.13：直筆をメモへ書き写す（1回だけ）
+  await migrateSignsToNotesOnce(); // Ver1.01.13：直筆をメモへ書き写す（1回だけ）
   setTimeout(loadSetPhotoThumbs,300);
 }
 
@@ -4366,11 +4391,21 @@ loadAppData().catch(error => {
       <div class="fatal-error-card">
         <div class="fatal-error-icon">${offline?"📴":"⚠️"}</div>
         <h1>${offline?"オフラインデータがありません":"データを読み込めませんでした"}</h1>
-        <p>${offline?"最初の1回は通信できる状態でアプリを開いてください。":"通信状態を確認して、もう一度読み込んでください。"}</p>
-        <details><summary>詳しい情報</summary><code>${String(error.message||error).replaceAll("<","&lt;")}</code></details>
+        <p>${offline?"最初の1回は通信できる状態でアプリを開いてください。":"通信状態とブラウザの端末内保存設定を確認し、もう一度読み込んでください。旧データは上書きしていません。"}</p>
+        <details><summary>詳しい情報</summary><code>${String(error.message||error).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}</code></details>
         <button id="fatalReloadButton">もう一度読み込む</button>
         <a href="./">TOPへ戻る</a>
       </div>
     </main>`;
   document.getElementById("fatalReloadButton")?.addEventListener("click",()=>location.reload());
+  if(error.code==="MIGRATED_DATA_MISSING"){
+    const button=document.createElement("button");button.type="button";button.textContent="バックアップから復元するための空の保存領域を作る";
+    document.getElementById("fatalReloadButton")?.after(button);
+    button.addEventListener("click",async()=>{
+      if(!confirm("新しい保存領域が見つからないため、空の領域を作ります。旧版コピーには触れません。起動後にバックアップファイルから復元してください。続けますか？"))return;
+      button.disabled=true;
+      try{await PhotoStorage.createStore().recoverEmpty();location.reload();}
+      catch(failure){alert(failure.message);button.disabled=false;}
+    });
+  }
 });

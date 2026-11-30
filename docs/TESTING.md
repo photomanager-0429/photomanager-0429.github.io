@@ -1,0 +1,84 @@
+# テストの実行方法
+
+## 方針
+
+- **既存のUI・機能・保存キー・IDを変更せず、現状を「基準」として固定する**ためのテストです。
+- テストを通すためにセキュリティ対策を緩めていません。具体的には、CSP の回避（Playwright の `bypassCSP`）、`unsafe-eval` の許可、
+  アプリ側コードの書き換えは行っていません。ページ内の確認は `page.evaluate(関数)` だけで行います（文字列評価は CSP が拒否します）。
+- ブラウザの外部通信は、テスト用コンテキストで**既定ですべて遮断**し、試行を記録します（許可リスト外への通信試行を検出）。
+- Playwright は**ライブラリ（`playwright`）だけ**を使い、`@playwright/test` は使いません。テストランナーは Node 標準の `node:test` です。
+- 既知の不具合を再現するテストは、失敗を隠さず `todo`（期待される失敗）として残しています（`docs/phase0/KNOWN_ISSUES.md`）。
+
+## コマンド
+
+```sh
+npm run check            # 版数・マスター・セキュリティスキャン・ワークフロー・ランタイム基準（数秒）
+npm run test:unit        # 既存の単体テスト 23 項目（VM と模擬IndexedDB。実ブラウザではない）
+npm run test:static      # マスターデータ検証／開発スクリプト検証／CSP 静的テスト
+npm run test:e2e         # E2E（約 1 分）
+npm run test:security    # ブラウザ上のセキュリティ回帰
+npm run test:perf        # 性能測定 → build/perf/perf-results.json
+npm test                 # 上記のうち perf 以外を順に実行
+PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対して実行
+```
+
+個別実行: `node --test --test-reporter=spec tests/e2e/backup.test.mjs`（テスト名の絞り込みは `--test-name-pattern="…"`）。
+並列度は `--test-concurrency=2`（E2E・セキュリティ）。CPU が少ない環境で間欠的に失敗する場合は `=1` にしてください。
+
+## テストの一覧
+
+### E2E（`tests/e2e/`）
+| ファイル | 内容 |
+|---|---|
+| `collection.test.mjs` | 生写真の登録、−による削除、↶取り消し、0枚からの−、20連打、−→取り消しの反復 |
+| `multitab-and-failure.test.mjs` | 複数タブの同時操作（直列化）、別タブへの反映、保存失敗時のロールバック・通知 |
+| `backup.test.mjs` | バックアップ生成→全削除→復元、復元前履歴、不正バックアップ拒否 17 種（5MB超・`__proto__`・負数・小数・安全整数超ほか）、旧形式・未知キーの互換 |
+| `photos.test.mjs` | 写真付きバックアップの往復、壊れた/偽装バックアップの拒否と既存保持、画像形式偽装（SVG・HTML・テキスト・切り詰めPNG）の拒否、正常PNGの受理 |
+| `migration.test.mjs` | 旧版（localStorage）からの移行、旧キー保持、壊れた旧データでの安全な停止、移行後に新領域が消えた場合の自動復元停止、**実旧版アプリ（`tests/fixtures/legacy-v13.zip`）で+1した値が同一オリジンの現行版へ引き継がれる**こと |
+| `pwa.test.mjs` | Service Worker 登録とキャッシュ、オフライン起動・操作・保存、更新（旧キャッシュ削除・他アプリのキャッシュ保持）、更新後のデータ保持 |
+| `consistency.test.mjs` | 全12メンバーの総所持枚数・所持種類・コンプ率分母・表示セット数、統計のカテゴリ別/年代別分母、検索、コンプ判定。**マスターから独立計算した期待値**と突き合わせ |
+
+### セキュリティ回帰
+| ファイル | 内容 |
+|---|---|
+| `tests/static/csp.test.mjs` | CSP の主要ディレクティブ固定（緩和の検出）、インラインスクリプトのハッシュ一致、`on*=` 属性なし、外部スクリプトはGAのみ |
+| `tests/security/browser-security.test.mjs` | CSP の実効（インライン・eval・`new Function`・文字列 `setTimeout`・インラインハンドラの拒否）、外部通信の許可リスト、悪意ある追加データ／メモによる XSS・プロトタイプ汚染、バックアップ件数上限、Service Worker のキャッシュ対象制限 |
+| `tests/scripts/scripts.test.mjs`（一部） | `security-scan` が `eval` / `new Function` / `document.write` / `outerHTML` / インラインハンドラ属性、未エスケープの `innerHTML` 増加を検出できること |
+
+### マスターデータ・開発スクリプト
+| ファイル | 内容 |
+|---|---|
+| `tests/master/master-data.test.mjs` | 現行データがエラー0、独立計算（大谷映美里=756種など）、**壊したデータを確実に検出する負のテスト 19 種**（ID重複・参照切れ・卒業の maxSort・ポジション・URL ドメイン・既存ID変更・アプリ判定ロジックの変化 ほか） |
+| `tests/scripts/scripts.test.mjs` | 版数チェック・一括更新、ビルド（バイト同一・混入拒否）、ランタイム基準（改変・削除の検出）、ワークフロー検査、既存単体テスト |
+
+### 性能（`tests/perf/`）
+初回起動、所持枚数変更（ページ内計測）、一覧表示、大量データ（全メンバー全セット約8,300件）、バックアップ生成・検証。
+**合否の閾値は設けていません**。値の読み方は「参考値（この環境のヘッドレス Chromium）」であり、実機の性能ではありません。
+
+## 注意事項
+
+- E2E は端末内のデータ（IndexedDB・localStorage）をテストごとに新しいブラウザコンテキストで隔離して使います。実データには触れません。
+- E2E の「旧版データ」は、`js/storage.js` の旧キーと検証条件から**再構築した固定データ**です。実際の旧版ビルドが出力したデータではありません（`docs/phase0/UNVERIFIED.md`）。
+- 画面の描画は非同期です。テストは「表示が期待値になるまで待つ」関数（`waitCount` 等）を使います。固定の待ち時間だけに頼ると間欠失敗の原因になります。
+- `tests/browser_audit.py`（旧・Python 製）は、CSP が文字列評価を拒否するため現行アプリでは動きません。**置き換え済み**で、削除せず原本のまま残しています（`docs/phase0/KNOWN_ISSUES.md` KI-002）。
+
+## テストが失敗したとき
+
+1. `npm run check` が失敗 → 先頭の `ERROR` 行を読む（版数の不整合、ランタイムの変更、基準を超える `innerHTML` の増加など）。
+2. `runtime:verify` が失敗 → **アプリ本体が受領時点から変わっています**。意図した変更なら基準を更新し、理由を記録する。意図していなければ元に戻す。
+3. E2E が失敗 → 失敗したテスト名と `AssertionError` を確認。再現しない場合は `--test-concurrency=1` で再実行し、結果を記録する（原因不明のまま「通った」と扱わない）。
+
+
+## イベントを追加したとき（`tools/add-event.html` → `data/events-add.json`）
+新しいセットを足すと、CI の「マスターデータ」検査が**「基準に無いイベントID」**で失敗します。これは、既存IDや保存キーの意図しない変更を見つけるための仕組みです（バグではありません）。追加が意図したものなら、次の手順で基準を更新してください。
+
+1. `npm run master:validate` で、エラーが「基準に無いイベントID」だけであることを確認する（ほかのエラーは直す）。
+2. `npm run master:baseline`（マスターの基準）と `npm run runtime:baseline`（公開ファイルのSHA-256）を実行する。
+3. `npm run check` が通ることを確認し、`tests/fixtures/master-baseline.json` と `runtime-baseline.json` を、データの変更と**同じPR**にコミットする。
+
+テストの数値（件数・合計）は、受領時の260セットの値だけを固定しています。追加分は、基準ファイルと、別の書き方の独立計算との一致で確認します。
+
+## 検査スクリプトの終了コード（r5）
+`security-scan` / `typecheck-runtime` / `check-workflows` など `scripts/` の検査は次の規約です。
+- `0` = 合格 / `1` = 検査が問題を見つけた / `2` = **検査を実行できなかった**（依存パッケージ不足・tsc 異常終了など。`npm ci` を実行してください）
+- 負例テスト（わざと壊して失敗を確認する試験）は「0以外」ではなく `1` とメッセージで確認します。依存不足で「失敗したように見えるだけ」の誤合格を防ぐためです。

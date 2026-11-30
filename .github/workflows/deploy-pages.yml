@@ -1,0 +1,56 @@
+# 公開用ワークフロー: main への push で、公開用ファイルだけ（dist/）を GitHub Pages へ配信する。
+# 有効にするには、リポジトリの Settings → Pages → Build and deployment → Source を「GitHub Actions」にする
+# （それまでは従来どおり main の直下が配信される）。docs/CI.md の「公開の分離（M-04）」を参照。
+#
+# 権限: トップレベルは contents: read のみ。pages: write と id-token: write は deploy ジョブだけに付け、
+# そのジョブはチェックアウトもシェル実行もしない（scripts/check-workflows.mjs が強制）。
+name: Deploy (dist only)
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 公開物の作成（dist）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - name: 開発依存の既知脆弱性（high 以上で失敗）
+        run: npm audit --audit-level=high
+      - name: 公開前の検査（版数・マスター・セキュリティ・ワークフロー・ランタイム基準）
+        run: npm run check
+      - name: 公開物（dist）の作成
+        run: npm run build
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: dist
+
+  deploy:
+    name: 公開（Pages）
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
