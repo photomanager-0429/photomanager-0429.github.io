@@ -45,7 +45,7 @@ test('Service Worker: 登録され、現行バージョンのキャッシュが�
   const { page } = await openApp(s);
   await waitControlled(page);
   const version = currentVersion(env.root);
-  const expected = `equal-love-photo-manager-public-v${version.replace(/\./g, '').replace(/^1/, '1')}`;
+  const expected = `equal-love-photo-manager-public-v${version.replace(/\./g, '')}`;
   const names = await cacheNames(page);
   assert.ok(names.some((n) => /^equal-love-photo-manager-public-v\d+$/.test(n)), `キャッシュが無い: ${names}`);
   assert.ok(names.length === 1, `想定外のキャッシュが存在: ${names}`);

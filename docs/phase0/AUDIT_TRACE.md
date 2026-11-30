@@ -101,5 +101,6 @@ sha256sum -c docs/phase0/SHA256SUMS.txt
 | ChatGPT 版の旧版 ZIP 試験 | 実旧版アプリで +1 → 同一オリジンで現行版へ切替える E2E を追加（`migration.test.mjs`） | 実装・ソース/`dist` とも成功。出所は U-18 |
 | ChatGPT 版の CI | Actions のコミット SHA 固定、`npm ci --ignore-scripts`、`npm audit` を追加 | 実装。実行は未検証（U-19, U-20） |
 | 監査で見つけた ChatGPT 版の欠陥（取り込まない） | 文字列の `wait_for_function` が CSP で全件失敗／後始末の `evaluate` が `Illegal invocation`／リロード直後の `evaluate` のレース | 当方は関数評価のみ・待機つきで実装済みのため該当なし |
+| 当方の欠陥（CI 初回実行で発覚） | 基準が受領時点（260件）に固定され、`main` に追加された4件（`events-add.json`, sort 261〜264）で「基準に無いイベントID」検査が失敗（設計どおりの検出）。テストにも260/8301等の固定値が直書きされていた → 基準2種を更新、固定値は「受領時の260セットでの独立値」と「現在データの独立計算との一致」に分離、更新手順を `docs/TESTING.md` に追記 | r4 で修正。CI 再実行は未確認 |
 | 当方の欠陥（Windows 実行で発覚） | 旧版アップグレード試験が外部コマンド `unzip` に依存し、Windows で失敗 → `tests/helpers/zip.mjs`（依存ゼロの ZIP 展開。Zip Slip 拒否）に置換、`tests/scripts/zip.test.mjs` 追加 | r3 で修正。Windows 再実行は未確認（U-21） |
 | 当方の欠陥（自己点検） | `package-lock.json` が無いまま納品（U-01）。オフライン生成を試みたが、作業環境のシンボリックリンクを指す不完全なロックになったため**破棄**。ロックの手書きや不完全なロックの同梱は、`npm ci` を壊す恐れがあるため行わない | 未解決（接続できる環境で生成が必要） |

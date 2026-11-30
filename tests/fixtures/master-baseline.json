@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "data/*.json (Ver.1.01.14 RC の受領時点)",
+  "generatedFrom": "data/*.json (Ver.1.01.14 RC の受領時点 260件) ＋ data/events-add.json (2026-12-01 main の追加4件 = sort 261〜264)",
   "events": {
     "2017-08-01": {
       "sort": 1,
@@ -1970,6 +1970,34 @@
       "positions": null,
       "excludeMemberIds": [],
       "source": "events.json"
+    },
+    "2026-09-02": {
+      "sort": 261,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events-add.json"
+    },
+    "2026-10-01": {
+      "sort": 262,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events-add.json"
+    },
+    "2026-event": {
+      "sort": 263,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events-add.json"
+    },
+    "2026-event-02": {
+      "sort": 264,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events-add.json"
     }
   },
   "members": {

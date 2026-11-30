@@ -27,3 +27,4 @@
 | U-20 | CI に `npm audit --audit-level=high` を追加したが**実行していない**（`package-lock.json` が無く、レジストリへも接続できないため） | U-01 と同じ | ロック生成後に CI で実行 |
 | U-21 | **Windows での実行結果（利用者の PowerShell、Node 22 / Windows）**: `check`・`lint`・`typecheck`・`test:unit`・`test:static`・`build`・`npm audit --audit-level=high`・`test:security` は成功。`test:e2e` は r2 で `unzip` コマンド不在により1件失敗（当方の環境依存のテストの不備）→ r3 で ZIP 展開を自前化して修正。**r3 の Windows 再実行は未確認** | 当方は Linux のみ | 利用者の Windows で `$env:PM_ROOT="dist"; npm run test:e2e` を再実行 |
 | U-22 | `npm audit` の moderate 2件（ESLint 内の minimatch、開発専用）。`audit fix --force` は未実施（検証済み構成を変えないため） | 版上げは全テストの再確認が必要 | ESLint を上げて全テストを再実行 |
+| U-23 | 基準更新（r4）で、`main` 側のランタイムファイルのうち**確認できたのは `data/events-add.json` のみ**。`index.html`・`js/`・`css/` などが `main` で RC 以降に変更されていないことは、利用者から受け取っていない（変更があれば `ランタイムが基準と同一` の検査で CI が失敗して分かる） | `main` の全ファイルを取得していない | CI の結果で確認 |

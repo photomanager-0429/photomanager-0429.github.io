@@ -1,9 +1,10 @@
 {
-  "generatedFrom": "PhotoManager_v1_01_14_RC_security.zip（受領した原本）",
+  "generatedFrom": "PhotoManager_v1_01_14_RC_security.zip（受領した原本）＋ data/events-add.json（2026-12-01 に main から取得した追加イベント4件）",
   "note": "ランタイム（公開）ファイルのSHA-256。意図したランタイム変更のときだけ更新する。",
   "files": {
     "css/style.css": "d7bc44ba8415c9e759dabbb0af5952f516d1ccb0f954c11677312f06d4920a24",
     "data/config.json": "8dd7ec2000c249a58345ffe6783cb36ecaf70f045d945be2b1b7488259c11f6a",
+    "data/events-add.json": "8d43f566c5550774ceba3ca2ef1528c126420f9374f29d906759265fbf6c0c76",
     "data/events.json": "beed824fead47cf15cb9c7c40456bd1cf71a6863d59c7fd427291c641482dbf0",
     "data/member-theme-config.json": "cb5880c75108fd92452d6fc3327c013398a2a1af0e8c56a552394e85e06dd7f6",
     "data/members.json": "52157c1d50e2132de5d21c8e52a8c670174c66ada7f602fc64366d32a0acd37b",

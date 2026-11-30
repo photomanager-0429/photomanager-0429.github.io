@@ -44,11 +44,12 @@ test('現行のマスターデータはエラー0件（基準との比較を含�
   assert.deepEqual(result.errors, []);
 });
 
-test('基準の件数: イベント260件・メンバー12名（受領時点）。増減は意図した変更のときだけ基準を更新する', () => {
+test('基準: メンバー12名・ポジション構成が固定。イベント数は現在のマスター＋追加データと一致する（増減は意図したときだけ基準を更新）', () => {
   assert.ok(baseline);
-  assert.equal(Object.keys(baseline.events).length, 260);
   assert.equal(Object.keys(baseline.members).length, 12);
   assert.deepEqual(baseline.positions, ['yori', 'chuu', 'hiki']);
+  const data = loadMasterData(root);
+  assert.equal(Object.keys(baseline.events).length, data.events.length + data.additions.length, '基準とデータのイベント数が違う（基準の更新漏れ）');
 });
 
 test('参加資格: 卒業メンバーは maxSort 以前のセットのみ対象。includeEventIds / excludeEventIds / excludeMemberIds が優先される', () => {
@@ -65,13 +66,36 @@ test('参加資格: 卒業メンバーは maxSort 以前のセットのみ対象
   assert.equal(eventAvailableForMember(nagisa, { ...before, excludeMemberIds: ['nagisa'] }), false);
 });
 
-test('分母の期待値（独立計算）: 大谷映美里=756種、カテゴリ別 通常6633/イベント1203/コラボ465 は全メンバー合計', () => {
-  const e = computeExpectations(loadMasterData(root));
+test('分母の期待値（受領時点の独立計算）: 受領時の260セットでは 大谷映美里=756種・合計8301種、カテゴリ別 通常6633/イベント1203/コラボ465', () => {
+  // 受領時点の値は監査で独立に確認した固定の基準点。以後の追加（sort 261以降）はここに影響しない。
+  const data = loadMasterData(root);
+  const received = { ...data, events: data.events.filter((x) => x.sort <= 260), additions: [] };
+  assert.equal(received.events.length, 260);
+  const e = computeExpectations(received);
   assert.equal(e.perMember.emiri.types, 756);
   assert.equal(e.allTypes, 8301);
   assert.equal(e.perCategory['通常'], 6633);
   assert.equal(e.perCategory['イベント'], 1203);
   assert.equal(e.perCategory['コラボ'], 465);
+});
+
+test('分母の期待値（現在のデータ）: 計算結果が内部で整合し、別の書き方の独立計算と一致する', () => {
+  const data = loadMasterData(root);
+  const e = computeExpectations(data);
+  const sum = (/** @type {Record<string, number>} */ o) => Object.values(o).reduce((x, y) => x + y, 0);
+  assert.equal(sum(e.perCategory), e.allTypes);
+  assert.equal(sum(e.perYear), e.allTypes);
+  assert.equal(Object.values(e.perMember).reduce((x, m) => x + m.types, 0), e.allTypes);
+  // 独立計算: 参加資格の規則を、ここで書き直して全組み合わせを数える
+  let keys = 0;
+  for (const ev of [...data.events, ...data.additions]) {
+    const positions = Array.isArray(ev.positions) && ev.positions.length ? ev.positions.length : data.positions.length;
+    for (const m of data.members) {
+      if ((ev.excludeMemberIds || []).includes(m.id) || (m.excludeEventIds || []).includes(ev.id)) continue;
+      if ((m.includeEventIds || []).includes(ev.id) || m.status !== 'graduated' || ev.sort <= m.maxSort) keys += positions;
+    }
+  }
+  assert.equal(keys, e.allTypes);
 });
 
 // ---- 負のテスト: 壊れたデータを確実に検出できること（検証が空振りしていないことの証明）

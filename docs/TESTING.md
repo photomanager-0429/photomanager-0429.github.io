@@ -67,3 +67,13 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 1. `npm run check` が失敗 → 先頭の `ERROR` 行を読む（版数の不整合、ランタイムの変更、基準を超える `innerHTML` の増加など）。
 2. `runtime:verify` が失敗 → **アプリ本体が受領時点から変わっています**。意図した変更なら基準を更新し、理由を記録する。意図していなければ元に戻す。
 3. E2E が失敗 → 失敗したテスト名と `AssertionError` を確認。再現しない場合は `--test-concurrency=1` で再実行し、結果を記録する（原因不明のまま「通った」と扱わない）。
+
+
+## イベントを追加したとき（`tools/add-event.html` → `data/events-add.json`）
+新しいセットを足すと、CI の「マスターデータ」検査が**「基準に無いイベントID」**で失敗します。これは、既存IDや保存キーの意図しない変更を見つけるための仕組みです（バグではありません）。追加が意図したものなら、次の手順で基準を更新してください。
+
+1. `npm run master:validate` で、エラーが「基準に無いイベントID」だけであることを確認する（ほかのエラーは直す）。
+2. `npm run master:baseline`（マスターの基準）と `npm run runtime:baseline`（公開ファイルのSHA-256）を実行する。
+3. `npm run check` が通ることを確認し、`tests/fixtures/master-baseline.json` と `runtime-baseline.json` を、データの変更と**同じPR**にコミットする。
+
+テストの数値（件数・合計）は、受領時の260セットの値だけを固定しています。追加分は、基準ファイルと、別の書き方の独立計算との一致で確認します。

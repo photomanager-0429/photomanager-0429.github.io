@@ -39,6 +39,9 @@
 ### テスト
 `tests/helpers/`（`app.mjs`・`static-server.mjs`・`png.mjs`）／`tests/e2e/`（7ファイル）／`tests/security/`（1）／`tests/static/`（1）／`tests/master/`（1）／`tests/scripts/`（1）／`tests/perf/`（1）／`tests/fixtures/`（基準4ファイル）
 
+### 2026-12-01 の更新分（r4）
+`tests/fixtures/{master,runtime}-baseline.json`（追加4件を反映）・`tests/master/master-data.test.mjs`（固定値の見直し）・`tests/e2e/pwa.test.mjs`（CodeQL指摘の無意味な置換を削除）・`docs/TESTING.md` `docs/phase0/{AUDIT_TRACE,UNVERIFIED,CHANGED_FILES}.md`
+
 ### 2026-11-30 の更新分
 `tests/helpers/zip.mjs`・`tests/scripts/zip.test.mjs`（r3 追加）・`tests/fixtures/legacy-v13.zip`（追加）・`tests/e2e/migration.test.mjs`（旧版アップグレード試験を追加）・`.github/workflows/ci.yml`（SHA固定・`npm audit`・`--ignore-scripts`）・`docs/TESTING.md` `docs/phase0/{TEST_RESULTS,UNVERIFIED,AUDIT_TRACE,CHANGED_FILES}.md`
 
