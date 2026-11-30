@@ -1,0 +1,17 @@
+# 既知の不具合・問題点（Phase 0 では修正しない）
+
+Phase 0 は「アプリ本体を変更しない」ことが前提のため、以下は**記録のみ**です。再現するテストは `todo`（期待される失敗）として自動テストに残してあり、
+修正したときに `todo` が通るようになるため、修正の確認にそのまま使えます。
+
+| ID | 内容 | 影響 | 確認方法 | 自動テスト | 対応時期 |
+|---|---|---|---|---|---|
+| KI-001 | 統計画面の「直筆あり」の欄に **`undefined`** と表示される。`js/app.js` 1932行付近の統計ヘッダが `${all.signed}` を参照しているが、集計オブジェクト `all` に `signed` が無い（Ver1.01.13 で直筆が画面から外れた際の取り残し・【推測】） | 表示のみ。データには影響しない | 統計画面を開く（メンバー選択後に下部メニューの「統計」） | `tests/e2e/consistency.test.mjs` の `todo` | Phase 1 |
+| KI-002 | `tests/browser_audit.py`（旧 Python 製ブラウザ検査）は、CSP が文字列評価（`wait_for_function("...")`）を拒否するため現行アプリでは失敗する。CSP を緩める（`bypass_csp`）ことはしていない | 旧検査が使えない。新しい E2E で置き換え済み | `python3 tests/browser_audit.py` | 置換: `tests/e2e/*` | 原本のまま保管。削除は監査後に判断 |
+| KI-003 | ESLint の既存コード由来の警告 5 件（`js/app.js` の不規則な空白、未使用関数 `refreshMatrixStepper`、`tools/add-event.js` の未使用定数、既存単体テストの `DOMException` 未定義 2 件） | なし（警告のみ。実行時に影響しない） | `npm run lint` | — | Phase 2（構造改修で整理） |
+| KI-004 | `data/members.json` の `emoji` が HTML エスケープされずに挿入され、`<img>` などの**要素が生成される**。スクリプトの実行は CSP（`script-src-attr 'none'`）が阻止することを確認済み。`name` は文字として表示される（エスケープされている） | データは開発者が管理するため悪用経路は限定的。CSP が最後の防御になっている | `tests/security` の `todo` と観測ログ | `tests/security/browser-security.test.mjs` の `todo` | Phase 1〜2（出力の統一エスケープ） |
+| KI-005 | マスターデータの軽微な不整合（検証は警告扱い）: イベント `2021-birthday-saito-nagisa` に `officialUrl` が無い。`2024-arena-tour-anniversary-06-costume-02` のIDが41文字（追加ツール・追加データの上限は40文字。マスター側は対象外） | なし | `npm run master:validate` | 警告として出力 | 方針判断が必要（IDは変更しない） |
+| KI-006 | 枚数の上限が `Number.MAX_SAFE_INTEGER`（`js/rules.js`）。バックアップに `1e9` のような値があっても有効として受理される。**仕様どおり**だが、画面の桁あふれは未確認 | 不正・誤入力バックアップでレイアウトが崩れる可能性（【未検証】） | `tests/e2e/backup.test.mjs` の注記 | 安全整数を超える値の拒否のみ検証 | Phase 1 で上限値を判断 |
+
+## 観測（不具合と断定していないもの）
+- 悪意ある追加データ（`events-add.json`）の文字列は、画面では**文字としてそのまま表示**され、要素生成・実行は起きない（`tests/security` のログ）。
+- `innerHTML` への出力箇所は約130箇所。静的スキャンの分類で「未エスケープの可能性」と出た箇所は `node scripts/security-scan.mjs --details` で一覧できる。**これはヒューリスティックであり、危険の証明でも安全の証明でもない**（`RESIDUAL_RISKS.md` R-02）。

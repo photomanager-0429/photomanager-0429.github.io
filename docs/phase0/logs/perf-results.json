@@ -1,0 +1,83 @@
+{
+  "note": "参考値。ヘッドレスChromium・この実行環境での測定であり、実機の性能ではない",
+  "measuredAt": "2026-11-30T12:09:21.033Z",
+  "cases": {
+    "startup": {
+      "cold": {
+        "n": 3,
+        "minMs": 254,
+        "medianMs": 271,
+        "maxMs": 379
+      },
+      "warm": {
+        "n": 3,
+        "minMs": 129,
+        "medianMs": 138,
+        "maxMs": 147
+      },
+      "measure": "goto/reload から「ボタンのハンドラ配線完了」まで"
+    },
+    "tap": {
+      "uiUpdate": {
+        "n": 20,
+        "minMs": 10,
+        "medianMs": 15,
+        "maxMs": 43
+      },
+      "savedToIndexedDb": {
+        "n": 20,
+        "minMs": 14,
+        "medianMs": 20,
+        "maxMs": 52
+      },
+      "measure": "ページ内で click() から、表示が i 枚になるまで／IndexedDB の値が i になるまで（フレーム単位の誤差を含む）"
+    },
+    "listRender": {
+      "empty": {
+        "keys": 0,
+        "firstCard": {
+          "n": 3,
+          "minMs": 302,
+          "medianMs": 317,
+          "maxMs": 346
+        },
+        "allCards": {
+          "n": 3,
+          "minMs": 729,
+          "medianMs": 736,
+          "maxMs": 801
+        }
+      },
+      "full": {
+        "keys": 8301,
+        "firstCard": {
+          "n": 3,
+          "minMs": 342,
+          "medianMs": 361,
+          "maxMs": 420
+        },
+        "allCards": {
+          "n": 3,
+          "minMs": 773,
+          "medianMs": 793,
+          "maxMs": 827
+        }
+      },
+      "measure": "メンバー選択のクリックから 最初のカード表示／カード数が安定するまで"
+    },
+    "largeData": {
+      "keys": 8301,
+      "rawWriteMs": 98,
+      "startupMs": 187,
+      "tapSavedMs": 203,
+      "snapshotBytes": 251632
+    },
+    "backup": {
+      "keys": 8301,
+      "fileBytes": 318380,
+      "limitBytes": 5242880,
+      "exportMs": 77,
+      "importVerifyMs": 90
+    }
+  }
+}

@@ -1,0 +1,48 @@
+
+> equal-love-photo-manager@1.1.14 check
+> npm run version:check && npm run master:validate && npm run security:scan && npm run workflows:check && npm run runtime:verify
+
+
+> equal-love-photo-manager@1.1.14 version:check
+> node scripts/version.mjs check
+
+版数（data/config.json）: 1.01.14
+index.html: ?v= 9箇所
+service-worker.js: ?v= 12箇所
+js/bootstrap.js: ?v= 1箇所
+js/app.js: ?v= 4箇所
+OK    版数の整合性: エラー0件・警告0件
+
+> equal-love-photo-manager@1.1.14 master:validate
+> node scripts/validate-master-data.mjs
+
+イベント260件・メンバー12名・保存キー（参加資格のある組み合わせ）8301件
+コンプ率の分母（全メンバー合計）: 8301種
+WARN  events.json[2021-birthday-saito-nagisa]: officialUrl がありません
+WARN  events.json[2024-arena-tour-anniversary-06-costume-02]: イベントID長が 41 文字（追加ツール・追加データの上限は3〜40文字）
+OK    マスターデータ: エラー0件・警告2件
+
+> equal-love-photo-manager@1.1.14 security:scan
+> node scripts/security-scan.mjs
+
+対象 8 ファイル
+出力箇所の分類: {"innerHTML:escaped":24,"innerHTML:numeric":7,"innerHTML:other":17,"innerHTML:data":39,"innerHTML:literal":21,"innerHTML:whole-data":2,"innerHTML:helper":12,"innerHTML:whole-helper":6,"innerHTML:whole-other":1,"insertAdjacentHTML:whole-helper":1}
+OK    セキュリティ静的スキャン: エラー0件・警告0件
+
+> equal-love-photo-manager@1.1.14 workflows:check
+> node scripts/check-workflows.mjs
+
+対象 1 ファイル
+WARN  ci.yml:22 actions/checkout@v4 は完全なコミットSHAで固定されていません（タグ参照。固定は公開リポジトリ上で実施が必要）
+WARN  ci.yml:25 actions/setup-node@v4 は完全なコミットSHAで固定されていません（タグ参照。固定は公開リポジトリ上で実施が必要）
+WARN  ci.yml:44 actions/checkout@v4 は完全なコミットSHAで固定されていません（タグ参照。固定は公開リポジトリ上で実施が必要）
+WARN  ci.yml:47 actions/setup-node@v4 は完全なコミットSHAで固定されていません（タグ参照。固定は公開リポジトリ上で実施が必要）
+WARN  ci.yml:65 actions/upload-artifact@v4 は完全なコミットSHAで固定されていません（タグ参照。固定は公開リポジトリ上で実施が必要）
+OK    ワークフロー検査: エラー0件・警告5件
+
+> equal-love-photo-manager@1.1.14 runtime:verify
+> node scripts/verify-runtime.mjs
+
+基準の出所: PhotoManager_v1_01_14_RC_security.zip（受領した原本）
+照合したファイル: 20
+OK    ランタイムが基準と同一: エラー0件・警告0件

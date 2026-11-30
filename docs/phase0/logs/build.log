@@ -1,0 +1,6 @@
+
+> equal-love-photo-manager@1.1.14 build
+> node scripts/build-dist.mjs
+
+OK    dist を作成しました: 20ファイル・568567バイト → dist
+      一覧とSHA-256: build/dist-manifest.json
