@@ -28,3 +28,6 @@
 | U-21 | **Windows での実行結果（利用者の PowerShell、Node 22 / Windows）**: `check`・`lint`・`typecheck`・`test:unit`・`test:static`・`build`・`npm audit --audit-level=high`・`test:security` は成功。`test:e2e` は r2 で `unzip` コマンド不在により1件失敗（当方の環境依存のテストの不備）→ r3 で ZIP 展開を自前化して修正。**r3 の Windows 再実行は未確認** | 当方は Linux のみ | 利用者の Windows で `$env:PM_ROOT="dist"; npm run test:e2e` を再実行 |
 | U-22 | `npm audit` の moderate 2件（ESLint 内の minimatch、開発専用）。`audit fix --force` は未実施（検証済み構成を変えないため） | 版上げは全テストの再確認が必要 | ESLint を上げて全テストを再実行 |
 | U-23 | 基準更新（r4）で、`main` 側のランタイムファイルのうち**確認できたのは `data/events-add.json` のみ**。`index.html`・`js/`・`css/` などが `main` で RC 以降に変更されていないことは、利用者から受け取っていない（変更があれば `ランタイムが基準と同一` の検査で CI が失敗して分かる） | `main` の全ファイルを取得していない | CI の結果で確認 |
+| U-24 | r5 で追加した `tests/static/lock.test.mjs`（ロックファイルの形式・依存一致・integrity/https）は、**実物のロックに対して未実行**（ロックが無く、スキップされている）。テストの論理は人工データでも未確認 | U-01 と同じ。`package-lock.json` を受け取れていない | 利用者が `npm install` で作ったロックを置き、`CI=1 node --test tests/static/lock.test.mjs` を実行 |
+| U-25 | ワークフロー検査は、依然として**簡易な行・インデント解析**（YAML パーサではない）。アンカー・複数行フロー記法・`uses:` の特殊な書き方などは解析できず、見逃す可能性がある（変異試験で確認したのは主要パターンのみ） | 依存ライブラリを増やさない方針 | 実運用で `actionlint` 等を別途検討 |
+| U-26 | 型チェックのラチェットは `ファイル｜コード｜メッセージ` 単位。**TypeScript の版を上げるとメッセージ文言が変わり得る**ので、版上げ時は基準の再生成が必要（形式変更のみで指摘件数 263 は不変であることを確認済み） | 仕様上のトレードオフ | `npm run typecheck:baseline` |

@@ -39,3 +39,22 @@ export function report(title, result, info = []) {
   console.log(`${result.errors.length ? 'FAIL' : 'OK'}    ${title}: エラー${result.errors.length}件・警告${result.warnings.length}件`);
   return result.errors.length ? 1 : 0;
 }
+
+/**
+ * 終了コードの規約（検査の「見つけた」と「実行できなかった」を区別する。負例テストの誤合格防止）。
+ *   0 = 問題なし / 1 = 検査が問題を見つけた / 2 = 実行できなかった（依存パッケージ不足・異常終了など）
+ */
+export const EXIT = Object.freeze({ OK: 0, FINDING: 1, ENV: 2 });
+
+/**
+ * 依存不足など「検査を実行できない」状態を報告して終了する。
+ * @param {string} what
+ * @param {unknown} error
+ * @returns {never}
+ */
+export function exitEnvironment(what, error) {
+  const detail = error instanceof Error ? error.message.split('\n')[0] : String(error);
+  console.error(`ENV   ${what}を実行できません（依存パッケージの不足・異常終了）: ${detail}`);
+  console.error('FAIL  検査は実行されていません。npm ci を実行してから再試行してください。');
+  process.exit(EXIT.ENV);
+}

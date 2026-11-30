@@ -47,9 +47,7 @@ test('Service Worker: 登録され、現行バージョンのキャッシュが�
   const version = currentVersion(env.root);
   const expected = `equal-love-photo-manager-public-v${version.replace(/\./g, '')}`;
   const names = await cacheNames(page);
-  assert.ok(names.some((n) => /^equal-love-photo-manager-public-v\d+$/.test(n)), `キャッシュが無い: ${names}`);
-  assert.ok(names.length === 1, `想定外のキャッシュが存在: ${names}`);
-  void expected;
+  assert.deepEqual(names, [expected], `キャッシュ名が現行バージョン(${expected})と一致しない: ${names}`);
 });
 
 test('オフライン: 一度開いた後は通信なしで起動でき、操作と保存ができる', async () => {

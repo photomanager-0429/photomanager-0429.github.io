@@ -11,12 +11,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ESLint } from 'eslint';
-import pm from './lib/eslint-plugin-pm.mjs';
 import { APP_MODULE_GLOBALS, BROWSER_GLOBALS, FORBIDDEN_SELECTORS, SECURITY_CORE_RULES, WORKER_GLOBALS, restrictedSyntax } from './lib/lint-shared.mjs';
-import { REPO_ROOT, resolveRoot, report } from './lib/paths.mjs';
+import { REPO_ROOT, resolveRoot, report, exitEnvironment } from './lib/paths.mjs';
 
 const DEFAULT_BASELINE = path.join(REPO_ROOT, 'tests', 'fixtures', 'security-baseline.json');
+/** @type {typeof import('eslint').ESLint} */ let ESLint;
+/** @type {any} */ let pm;
+try {
+  ({ ESLint } = await import('eslint'));
+  pm = (await import('./lib/eslint-plugin-pm.mjs')).default;
+} catch (error) {
+  exitEnvironment('セキュリティ静的スキャン', error);
+}
+
 const SCAN_FILES = ['js/**/*.js', 'service-worker.js', 'tools/add-event.js'];
 const UNSAFE = ['data', 'other', 'whole-data', 'whole-other', 'whole-helper'];
 
@@ -66,7 +73,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     /** @type {string[]} */ const errors = result.forbidden.map((m) => `禁止構文/危険API: ${m}`);
     /** @type {string[]} */ const warnings = [];
     const baseline = fs.existsSync(DEFAULT_BASELINE) ? JSON.parse(fs.readFileSync(DEFAULT_BASELINE, 'utf8')).counts : null;
-    if (!baseline) warnings.push('基準ファイルが無いため増加検出をスキップしました');
+    if (!baseline) errors.push('基準ファイル tests/fixtures/security-baseline.json がありません（増加検出ができない。--update-baseline で作成）');
     else {
       for (const key of new Set([...Object.keys(baseline), ...Object.keys(result.counts)])) {
         const now = result.counts[key] || 0;

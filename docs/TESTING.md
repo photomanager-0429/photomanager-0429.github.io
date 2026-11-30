@@ -77,3 +77,8 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 3. `npm run check` が通ることを確認し、`tests/fixtures/master-baseline.json` と `runtime-baseline.json` を、データの変更と**同じPR**にコミットする。
 
 テストの数値（件数・合計）は、受領時の260セットの値だけを固定しています。追加分は、基準ファイルと、別の書き方の独立計算との一致で確認します。
+
+## 検査スクリプトの終了コード（r5）
+`security-scan` / `typecheck-runtime` / `check-workflows` など `scripts/` の検査は次の規約です。
+- `0` = 合格 / `1` = 検査が問題を見つけた / `2` = **検査を実行できなかった**（依存パッケージ不足・tsc 異常終了など。`npm ci` を実行してください）
+- 負例テスト（わざと壊して失敗を確認する試験）は「0以外」ではなく `1` とメッセージで確認します。依存不足で「失敗したように見えるだけ」の誤合格を防ぐためです。

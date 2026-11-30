@@ -26,6 +26,19 @@ async function settledCount(page, selector) {
   return last;
 }
 
+/** アプリの検索と同じ正規化（NFKC・小文字・カタカナ→ひらがな・空白記号の除去）を、テスト側で独立に実装したもの。 @param {unknown} value */
+function normalizeSearch(value) {
+  return String(value || '').normalize('NFKC').toLowerCase()
+    .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .replace(/[\s\u3000・･「」『』（）()【】\-_./、。,!?~〜♡♪"']/g, '');
+}
+/** 検索対象の全文（期間・イベント名・作品・正式名・ID・カテゴリ・IDから作る別名）。アプリの eventSearchText と同じ構成。 @param {any} e */
+function searchTextOf(e) {
+  const parts = String(e.id || '').match(/(20\d{2})-(\d{2})/);
+  const aliases = parts ? [`${parts[1]}/${Number(parts[2])}`, `${parts[1]}年${Number(parts[2])}月`, `${parts[1]}${parts[2]}`] : [];
+  return normalizeSearch([e.period, e.eventName, e.work, e.officialName, e.id, e.category, ...aliases].join(' '));
+}
+
 /** マスター全体から、あるメンバーの期待値（独立実装）を作る。 @param {NonNullable<typeof data.members[number]>} member */
 function oracle(member) {
   const events = [...data.events, ...data.additions].filter((e) => eventAvailableForMember(member, e));
@@ -115,12 +128,22 @@ test('検索: 作品名での絞り込みが、該当セットだけに絞る（
   assert.equal(all, o.events.length);
   const sample = o.events[Math.floor(o.events.length / 2)];
   const word = String(sample.work || sample.officialName).slice(0, 6);
+  const needle = normalizeSearch(word);
+  assert.ok(needle.length > 0, '検索語が正規化後に空になる（テストデータの選び方の問題）');
+  const expected = o.events.filter((e) => searchTextOf(e).includes(needle)).length;
+  assert.ok(expected >= 1, '期待件数が0（テストの前提が成り立たない）');
   await page.locator('#searchInput').fill(word);
   await page.waitForTimeout(600);
   const filtered = await settledCount(page, '#eventList .event-card');
-  const expected = o.events.filter((e) => [e.period, e.work, e.officialName, e.eventName, e.id].some((v) => typeof v === 'string' && v.includes(word))).length;
-  assert.ok(filtered >= 1 && filtered <= all, `絞り込み結果が不正: ${filtered}`);
-  assert.ok(filtered >= expected || expected === 0, `検索結果(${filtered})がマスターで該当する件数(${expected})より少ない`);
+  assert.equal(filtered, expected, `検索結果(${filtered})がマスターから独立計算した件数(${expected})と一致しない`);
+  assert.ok(filtered < all || expected === all, '絞り込まれていない');
+  // 表記ゆれ（カタカナ⇄ひらがな・全角半角）でも同じ件数になること
+  const variant = word.replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  if (variant !== word) {
+    await page.locator('#searchInput').fill(variant);
+    await page.waitForTimeout(600);
+    assert.equal(await settledCount(page, '#eventList .event-card'), expected, 'ひらがな表記で件数が変わる');
+  }
   await page.locator('#searchInput').fill('存在しない検索語ZZZZZZZZ');
   await page.waitForTimeout(600);
   assert.equal(await settledCount(page, '#eventList .event-card'), 0);

@@ -39,6 +39,12 @@
 ### テスト
 `tests/helpers/`（`app.mjs`・`static-server.mjs`・`png.mjs`）／`tests/e2e/`（7ファイル）／`tests/security/`（1）／`tests/static/`（1）／`tests/master/`（1）／`tests/scripts/`（1）／`tests/perf/`（1）／`tests/fixtures/`（基準4ファイル）
 
+### 2026-12-01 の更新分（r5・第三者監査 88点の指摘対応）
+- `scripts/lib/paths.mjs`（終了コード規約 0/1/2 と `exitEnvironment`）・`scripts/security-scan.mjs`（eslint を動的 import し、依存不足は終了コード 2。基準ファイル欠落はエラー）・`scripts/typecheck-runtime.mjs`（`ファイル｜コード｜メッセージ` 単位のラチェット。解析不能な診断・tsc 異常終了は失敗）・`scripts/check-workflows.mjs`（許可リスト方式・ステップ単位の検査に全面改訂）
+- `tests/fixtures/typecheck-baseline.json`（形式のみ更新。指摘 263 件は不変）
+- `tests/scripts/scripts.test.mjs`（変異試験を終了コード＋メッセージで検証。依存不足=2 などを追加）・`tests/static/lock.test.mjs`（新規）・`tests/e2e/pwa.test.mjs`（キャッシュ名を厳密一致）・`tests/e2e/consistency.test.mjs`（検索を独立計算で厳密一致）・`tests/e2e/migration.test.mjs`（直筆・欲しい・設定・履歴・DB削除の確認を強化）
+- `docs/phase0/*`・`docs/phase0/logs/*`
+
 ### 2026-12-01 の更新分（r4）
 `tests/fixtures/{master,runtime}-baseline.json`（追加4件を反映）・`tests/master/master-data.test.mjs`（固定値の見直し）・`tests/e2e/pwa.test.mjs`（CodeQL指摘の無意味な置換を削除）・`docs/TESTING.md` `docs/phase0/{AUDIT_TRACE,UNVERIFIED,CHANGED_FILES}.md`
 

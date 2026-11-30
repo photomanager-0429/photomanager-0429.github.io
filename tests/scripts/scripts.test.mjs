@@ -123,7 +123,8 @@ test('security-scan: eval・document.write・outerHTML・インラインハン�
     withDir(dir, () => {
       edit(dir, 'js/rules.js', (t) => `${t}\n;(function(el,x){${snippet}})(null,1);\n`);
       const r = run('security-scan.mjs', ['--root', dir]);
-      assert.notEqual(r.code, 0, `${snippet} を検出できない\n${r.out}`);
+      assert.equal(r.code, 1, `${snippet} を検出できない（終了コード ${r.code}）\n${r.out}`);
+      assert.match(r.out, /ERROR/, r.out);
     });
   }
 });
@@ -133,7 +134,8 @@ test('security-scan: 未エスケープの可能性がある innerHTML 補間の
   withDir(dir, () => {
     edit(dir, 'js/rules.js', (t) => `${t}\n;(function(el,userText){el.innerHTML = "<b>" + userText + "</b>";})(null,"");\n`);
     const r = run('security-scan.mjs', ['--root', dir]);
-    assert.notEqual(r.code, 0, `増加を検出できない\n${r.out}`);
+    assert.equal(r.code, 1, `増加を検出できない（終了コード ${r.code}）\n${r.out}`);
+    assert.match(r.out, /innerHTML/, r.out);
   });
   const dir2 = copyApp();
   withDir(dir2, () => {
@@ -149,8 +151,45 @@ test('typecheck-runtime: 現行ツリーは基準内。型指摘が増えると�
   withDir(dir, () => {
     edit(dir, 'js/rules.js', (t) => `${t}\n/** @type {string} */\nconst pmTypeProbe = 1;\n`);
     const r = run('typecheck-runtime.mjs', ['--root', dir]);
-    assert.notEqual(r.code, 0, r.out);
-    assert.match(r.out, /js\/rules\.js: 型指摘が 0 → 1 件に増加/);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /js\/rules\.js: TS\d+ .*が増加 \(0 → 1\)/);
+  });
+});
+
+
+/** scripts/ だけを node_modules の無い場所へ複製する（依存パッケージ不足の再現）。 */
+function copyScriptsWithoutDeps() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-nodeps-'));
+  fs.cpSync(path.join(REPO_ROOT, 'scripts'), path.join(dir, 'scripts'), { recursive: true });
+  fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(dir, 'package.json'));
+  return dir;
+}
+
+test('security-scan: 依存パッケージ（eslint）が無いときは「問題あり(1)」ではなく「実行不能(2)」で失敗する', () => {
+  const dir = copyScriptsWithoutDeps();
+  withDir(dir, () => {
+    const r = spawnSync(process.execPath, [path.join(dir, 'scripts', 'security-scan.mjs'), '--root', root], { encoding: 'utf8', timeout: 60000, cwd: dir });
+    assert.equal(r.status, 2, `${r.stdout}${r.stderr}`);
+    assert.match(`${r.stdout}${r.stderr}`, /実行できません/);
+  });
+});
+
+test('typecheck-runtime: 依存・設定が欠けた環境では合格にならない（typescript が親ディレクトリから解決される環境もあるため終了コードは 1 か 2）', () => {
+  const dir = copyScriptsWithoutDeps();
+  withDir(dir, () => {
+    const r = spawnSync(process.execPath, [path.join(dir, 'scripts', 'typecheck-runtime.mjs'), '--root', root], { encoding: 'utf8', timeout: 60000, cwd: dir });
+    assert.ok(r.status === 1 || r.status === 2, `合格してしまった: ${r.stdout}${r.stderr}`);
+  });
+});
+
+test('typecheck-runtime: 診断のメッセージが変わる（同数の別指摘へ入れ替わる）と失敗する', () => {
+  const dir = copyApp();
+  withDir(dir, () => {
+    // 既存の型指摘を1件、同じファイル・同じコードのまま別メッセージの指摘へ置き換える
+    edit(dir, 'js/storage.js', (t) => t.replace(/\n/, '\n/** @type {number} */ const pmSwapProbe = "x";\n'));
+    const r = run('typecheck-runtime.mjs', ['--root', dir]);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /pmSwapProbe|TS2322/);
   });
 });
 
@@ -159,24 +198,52 @@ test('check-workflows: 現行の CI は最小権限・checkout 認証情報な�
   assert.equal(r.code, 0, r.out);
 });
 
-test('check-workflows: write 権限・pull_request_target・permissions 欠落・curl|sh を検出する', () => {
+/** ci.yml を変異させたものを検査し、終了コード1＋期待メッセージを確認する。 */
+function expectWorkflowFailure(/** @type {string} */ label, /** @type {string} */ text, /** @type {RegExp} */ pattern) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wf-'));
+  withDir(dir, () => {
+    fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.github/workflows/ci.yml'), text);
+    const r = run('check-workflows.mjs', ['--root', dir]);
+    assert.equal(r.code, 1, `${label} を検出できない（終了コード ${r.code}）\n${r.out}`);
+    assert.match(r.out, pattern, `${label}: 期待したメッセージが無い\n${r.out}`);
+  });
+}
+
+test('check-workflows: 権限・トリガ・外部コード実行の変異をすべて検出する（メッセージも確認）', () => {
   const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
-  /** @type {[string, string][]} */
+  /** @type {[string, string, RegExp][]} */
   const mutations = [
-    ['write 権限', base.replace('\n  contents: read', '\n  contents: write')],
-    ['pull_request_target', base.replace('  pull_request:\n', '  pull_request_target:\n')],
-    ['permissions 欠落', base.replace(/^permissions:\n {2}contents: read\n/m, '')],
-    ['curl|sh', `${base}\n      - run: curl -fsSL https://example.com/x.sh | sh\n`],
-    ['persist-credentials 欠落', base.replace(/\n {8}with:\n {10}persist-credentials: false/g, '')],
+    ['write 権限', base.replace('\n  contents: read', '\n  contents: write'), /contents: read.*だけ|write/],
+    ['security-events: write の追加', base.replace('\n  contents: read\n', '\n  contents: read\n  security-events: write\n'), /write|contents: read/],
+    ['read-all', base.replace(/^permissions:\n {2}contents: read\n/m, 'permissions: read-all\n'), /contents: read/],
+    ['権限の追加（id-token: read でも許可しない）', base.replace('\n  contents: read\n', '\n  contents: read\n  id-token: read\n'), /contents: read.*だけ/],
+    ['pull_request_target', base.replace('  pull_request:\n', '  pull_request_target:\n'), /pull_request_target/],
+    ['permissions 欠落', base.replace(/^permissions:\n {2}contents: read\n/m, ''), /permissions: がありません/],
+    ['curl|sh', `${base}\n      - run: curl -fsSL https://example.com/x.sh | sh\n`, /curl \| sh/],
+    ['ジョブ単位の write', base.replace(/\n {2}static:\n/, '\n  static:\n    permissions:\n      contents: write\n'), /ジョブ単位の permissions|write/],
   ];
-  for (const [label, text] of mutations) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wf-'));
-    withDir(dir, () => {
-      fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
-      fs.writeFileSync(path.join(dir, '.github/workflows/ci.yml'), text);
-      assert.notEqual(run('check-workflows.mjs', ['--root', dir]).code, 0, `${label} を検出できない`);
-    });
-  }
+  for (const [label, text, pattern] of mutations) expectWorkflowFailure(label, text, pattern);
+});
+
+test('check-workflows: checkout はステップ単位で persist-credentials: false が必須（別ステップに書いてあっても通さない）', () => {
+  const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  // 1つ目の checkout だけから外す（2つ目には残る＝ファイル全体の grep なら誤って通ってしまう変異）
+  const first = base.replace(/\n {8}with:\n {10}persist-credentials: false/, '');
+  assert.notEqual(first, base, '変異が適用されていない');
+  expectWorkflowFailure('1つの checkout だけ persist-credentials 欠落', first, /persist-credentials/);
+  expectWorkflowFailure('checkout 全部で欠落', base.replace(/\n {8}with:\n {10}persist-credentials: false/g, ''), /persist-credentials/);
+});
+
+test('check-workflows: npm ci の --ignore-scripts と npm audit のステップが必須', () => {
+  const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  expectWorkflowFailure('--ignore-scripts 欠落', base.replace(/npm ci --ignore-scripts/g, 'npm ci'), /--ignore-scripts/);
+  expectWorkflowFailure('npm audit 欠落', base.replace(/^.*npm audit.*\n/gm, ''), /npm audit/);
+});
+
+test('check-workflows: uses は完全なコミットSHA固定が必須（タグ固定はエラー）', () => {
+  const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  expectWorkflowFailure('タグ固定', base.replace(/(actions\/setup-node)@[0-9a-f]{40}/, '$1@v4'), /コミットSHA/);
 });
 
 test('既存の単体テスト（23項目）が引き続き通る', () => {

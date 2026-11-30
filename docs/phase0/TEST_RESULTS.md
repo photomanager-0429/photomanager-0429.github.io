@@ -9,7 +9,7 @@
 | ブラウザ | Chromium 158.0.8127.36（ヘッドレス、Playwright 1.63.0） |
 | 依存の版 | `playwright 1.63.0` / `eslint 10.1.0` / `typescript 6.0.3` / `@types/node 26.6.3`（`package.json` の固定値と実使用の版は一致を確認） |
 | 実行方法 | 作業ディレクトリで `npm run <スクリプト>`。`node_modules` は作業環境の既存インストールへのリンク（`npm ci` は未実行。`DEV_SETUP.md` 参照） |
-| 実行日 | 2026-11-30 |
+| 実行日 | 2026-12-01（r5 の再実行。`test-perf.log` のみ r4 時点のまま） |
 | ログ | `docs/phase0/logs/*.log`（下表の各コマンドの標準出力・標準エラーをそのまま保存） |
 
 **実機・他ブラウザ・GitHub Actions 上での結果ではありません**（`UNVERIFIED.md`）。
@@ -22,11 +22,11 @@
 | `npm run lint` | ESLint（全体） | **成功**（エラー0・警告5。既存コード由来 KI-003） | `lint.log` |
 | `npm run typecheck` | 開発用コードの型チェック＋ランタイムの型指摘ラチェット | **成功**（開発用コード: エラー0／ランタイム: 指摘263件が基準と一致） | `typecheck.log` |
 | `npm run test:unit` | 既存の単体テスト | **23/23 成功**（原本のまま。VM と模擬IDBであり実ブラウザではない） | `test-unit.log` |
-| `npm run test:static` | マスター23・開発スクリプト15・CSP静的6 | **50/50 成功**（ZIP展開の安全性テスト6件を追加） | `test-static.log` |
+| `npm run test:static` | マスター24・開発スクリプト27・静的（CSP6＋ロック2）| **57成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。`package-lock.json` が無い環境では CI 以外スキップ。CI では必須） | `test-static.log` |
 | `npm run build` | `dist/` 生成 | **成功**（20ファイル・568,567バイト・元ファイルとバイト同一） | `build.log` |
 | `npm run test:e2e`（ソース） | E2E | **49件中 48成功・0失敗・1 todo**（既知の不具合 KI-001）。約60秒（ソース・`dist` とも。2026-11-30 の更新後に再実行） | `test-e2e.log` |
 | `npm run test:security`（ソース） | ブラウザ上のセキュリティ回帰 | **9件中 8成功・0失敗・1 todo**（KI-004）。約27秒 | `test-security.log` |
-| `PM_ROOT=dist npm run test:e2e` | **公開物（dist/）に対する** E2E | **47成功・0失敗・1 todo** | `test-e2e-dist.log` |
+| `PM_ROOT=dist npm run test:e2e` | **公開物（dist/）に対する** E2E | **48成功・0失敗・1 todo**（49件中） | `test-e2e-dist.log` |
 | `PM_ROOT=dist npm run test:security` | **公開物に対する**セキュリティ回帰 | **8成功・0失敗・1 todo** | `test-security-dist.log` |
 | `npm run test:perf` | 性能測定 | **5件完走**（合否基準なし）。値は 5 節 | `test-perf.log`・`perf-results.json` |
 
@@ -39,7 +39,7 @@
 - 複数タブ・保存失敗: 5（同時 5+5 回の合計 10 を保持、別タブへの反映、`put` 失敗時のロールバックと通知）
 - バックアップ: 21（生成→全削除→復元、復元前履歴、**不正バックアップ拒否 17 種**、旧形式・未知キーの互換）
 - 写真・画像: 4（写真つきバックアップの往復、偽装・破損の拒否と既存保持、画像形式偽装 4 種の拒否＋正常 PNG の受理）
-- 旧版移行: 4
+- 旧版移行: 5（うち実旧版アプリ→現行版のアップグレード1件は、直筆・欲しい・設定・履歴・DB削除後の非復元まで検証）
 - PWA: 4（登録・キャッシュ、オフライン、SW 更新（旧キャッシュ削除・他キャッシュ保持）、更新後のデータ保持）
 - 整合性: 5（全12メンバーの分母/所持/表示セット数、カテゴリ別・年代別、検索、コンプ判定、`todo` 1）
 

@@ -1,5 +1,6 @@
 {
-  "note": "ランタイムの型チェック指摘のファイル別件数。増やさない（ラチェット）",
+  "note": "ランタイムの型チェック指摘（ファイル｜コード｜メッセージ）ごとの件数。新しい指摘・件数の増加は失敗（ラチェット）。減るのは歓迎。",
+  "total": 263,
   "perFile": {
     "js/app.js": 203,
     "js/storage.js": 1,
@@ -10,5 +11,40 @@
     "TS2322": 8,
     "TS2345": 1,
     "TS2551": 1
+  },
+  "diagnostics": {
+    "js/app.js|TS2339|Property 'value' does not exist on type 'HTMLElement'.": 41,
+    "js/app.js|TS2339|Property 'src' does not exist on type 'HTMLElement'.": 6,
+    "js/app.js|TS2339|Property 'disabled' does not exist on type 'HTMLElement'.": 9,
+    "js/app.js|TS2339|Property 'onclick' does not exist on type 'Element'.": 29,
+    "js/app.js|TS2339|Property 'dataset' does not exist on type 'Element'.": 38,
+    "js/app.js|TS2339|Property 'value' does not exist on type 'EventTarget'.": 8,
+    "js/app.js|TS2339|Property 'offsetLeft' does not exist on type 'Element'.": 1,
+    "js/app.js|TS2339|Property 'offsetWidth' does not exist on type 'Element'.": 1,
+    "js/app.js|TS2322|Type 'number' is not assignable to type 'string'.": 5,
+    "js/app.js|TS2339|Property 'checked' does not exist on type 'HTMLElement'.": 5,
+    "js/app.js|TS2339|Property 'style' does not exist on type 'Element'.": 8,
+    "js/app.js|TS2339|Property 'ok' does not exist on type 'void'.": 14,
+    "js/app.js|TS2339|Property 'value' does not exist on type 'void'.": 11,
+    "js/app.js|TS2339|Property 'offsetHeight' does not exist on type 'Element'.": 3,
+    "js/app.js|TS2339|Property 'onchange' does not exist on type 'Element'.": 1,
+    "js/app.js|TS2339|Property 'error' does not exist on type '{}'.": 2,
+    "js/app.js|TS2339|Property 'added' does not exist on type '{}'.": 2,
+    "js/app.js|TS2339|Property 'skipped' does not exist on type '{}'.": 3,
+    "js/app.js|TS2339|Property 'reasons' does not exist on type '{}'.": 1,
+    "js/app.js|TS2345|Argument of type 'string | ArrayBuffer' is not assignable to parameter of type 'string'.": 1,
+    "js/app.js|TS2339|Property 'files' does not exist on type 'EventTarget'.": 3,
+    "js/app.js|TS2339|Property 'closest' does not exist on type 'EventTarget'.": 6,
+    "js/app.js|TS2339|Property 'value' does not exist on type 'Element'.": 2,
+    "js/app.js|TS2339|Property 'addEventListener' does not exist on type 'never'.": 2,
+    "js/app.js|TS2339|Property 'standalone' does not exist on type 'Navigator'.": 1,
+    "js/storage.js|TS2339|Property 'code' does not exist on type 'Error'.": 1,
+    "tools/add-event.js|TS2339|Property 'value' does not exist on type 'Element'.": 2,
+    "tools/add-event.js|TS2339|Property 'value' does not exist on type 'HTMLElement'.": 49,
+    "tools/add-event.js|TS2322|Type 'number' is not assignable to type 'string'.": 3,
+    "tools/add-event.js|TS2339|Property 'excludeMemberIds' does not exist on type '{ work: any; officialUrl: any; addedDate: any; eventName?: any; officialName: any; id: any; sort: number; category: any; period: any; }'.": 1,
+    "tools/add-event.js|TS2339|Property 'positions' does not exist on type '{ work: any; officialUrl: any; addedDate: any; eventName?: any; officialName: any; id: any; sort: number; category: any; period: any; }'.": 1,
+    "tools/add-event.js|TS2339|Property 'checked' does not exist on type 'Element'.": 2,
+    "tools/add-event.js|TS2551|Property 'select' does not exist on type 'HTMLElement'. Did you mean 'onselect'?": 1
   }
 }

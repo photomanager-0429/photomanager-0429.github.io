@@ -90,13 +90,26 @@ test('移行済みで新領域が消えた場合、旧版コピーからの自�
   const { member, events } = ids();
   const key = keyOf(events[0].id, member.id, 'yori');
   const { s, page } = await openWithLegacy({ [LEGACY.counts]: { [key]: 9 } });
-  await readSnapshot(page);
-  await page.evaluate(() => new Promise((resolve) => { const r = indexedDB.deleteDatabase('equal-love-photo-manager-collection'); r.onsuccess = r.onerror = r.onblocked = () => resolve(true); }));
-  await page.reload();
-  await page.waitForTimeout(1200);
-  const snap = await readSnapshot(page);
+  assert.ok(await readSnapshot(page), '移行が完了していない（テストの前提）');
+  await page.close(); // 開いた接続が残ると削除が blocked になり、削除できたか確認できない
+  const blank = await s.context.newPage();
+  await blank.goto(`${s.origin}/manifest.webmanifest`);
+  const outcome = await blank.evaluate(() => new Promise((resolve) => {
+    const r = indexedDB.deleteDatabase('equal-love-photo-manager-collection');
+    r.onsuccess = () => resolve('success'); r.onerror = () => resolve('error'); r.onblocked = () => resolve('blocked');
+  }));
+  assert.equal(outcome, 'success', `IndexedDB を削除できなかった: ${outcome}`);
+  const gone = await blank.evaluate(async () => {
+    const list = typeof indexedDB.databases === 'function' ? await indexedDB.databases() : null;
+    return list ? list.some((d) => d.name === 'equal-love-photo-manager-collection') : null;
+  });
+  if (gone !== null) assert.equal(gone, false, '削除後も DB が残っている');
+  await blank.close();
+  const reopened = await openApp(s, { wait: false });
+  await reopened.page.waitForTimeout(1200);
+  const snap = await readSnapshot(reopened.page);
   assert.equal(snap, null, '新領域が消えたのに旧コピーから自動復元された');
-  void s; void waitReady;
+  void waitReady;
 });
 
 // ---- 実旧版（v1.01.13 相当）→ 現行版 の同一オリジン・アップグレード ----
@@ -108,6 +121,9 @@ import path from 'node:path';
 import { extractZip } from '../helpers/zip.mjs';
 import { fileURLToPath } from 'node:url';
 
+// 旧版が読む形式で仕込む設定・履歴（実旧版が書いた実データではなく構築データ。UNVERIFIED に記載）
+const LEGACY_PREFS = { sort: 'asc', oshiOnly: true };
+const LEGACY_HISTORY = [{ createdAt: '2026-01-01T00:00:00.000Z', label: 'pm-test-history' }];
 const LEGACY_ZIP_SHA256 = '759b240b36670c45fe11980688d3d6e78e15f111dda055cf074498cc0a0ed2a5';
 
 test('実旧版アプリで操作したデータが、同一オリジンの現行版へ欠損なく引き継がれる', async () => {
@@ -122,12 +138,13 @@ test('実旧版アプリで操作したデータが、同一オリジンの現�
     assert.ok(fs.existsSync(path.join(legacyRoot, 'index.html')), '旧版の index.html が見つからない');
     const { member, events } = ids();
     const key = keyOf(events[0].id, member.id, 'yori');
+    const key2 = keyOf(events[1].id, member.id, 'hiki');
     const s = await env.newSession({ serviceWorkers: 'block' });
     // 1) 旧版を配信して操作（旧版の localStorage 形式で保存される）
     env.server.setRoot(legacyRoot);
     const seed = await s.context.newPage();
     await seed.goto(`${s.origin}/manifest.webmanifest`);
-    await seedLocalStorage(seed, { [LEGACY.counts]: { [key]: 100 }, [LEGACY.notes]: { [`${events[0].id}__${member.id}`]: '旧版メモ' }, [LEGACY.oshis]: { [member.id]: 'favorite' } });
+    await seedLocalStorage(seed, { [LEGACY.counts]: { [key]: 100 }, [LEGACY.notes]: { [`${events[0].id}__${member.id}`]: '旧版メモ' }, [LEGACY.oshis]: { [member.id]: 'favorite' }, [LEGACY.signs]: { [key]: true }, [LEGACY.wants]: { [key2]: true }, [LEGACY.preferences]: LEGACY_PREFS, [LEGACY.history]: LEGACY_HISTORY });
     await seed.close();
     const old = await openApp(s);
     // 旧版アプリ自身のUIで +1 して、旧版が書いた値（101）を作る
@@ -147,6 +164,11 @@ test('実旧版アプリで操作したデータが、同一オリジンの現�
     assert.equal(snap.counts[key], 101); // 旧版UIで +1 した値
     assert.match(snap.notes[`${events[0].id}__${member.id}`], /旧版メモ/);
     assert.equal(snap.oshis[member.id], 'favorite');
+    assert.equal(snap.signs[key], true, '直筆が引き継がれていない');
+    assert.equal(snap.wants[key2], true, '欲しいが引き継がれていない');
+    assert.equal(snap.preferences.sort, 'asc', '設定(sort)が引き継がれていない');
+    assert.equal(snap.preferences.oshiOnly, true, '設定(oshiOnly)が引き継がれていない');
+    assert.deepEqual(snap.history, LEGACY_HISTORY, '履歴が引き継がれていない');
     // 旧キーは削除されない（ロールバック可能）
     assert.equal(await page.evaluate((k) => JSON.parse(localStorage.getItem('equal-love-photo-manager-counts-v03') || '{}')[k], key), 101);
     assert.deepEqual(pageErrors, []);
