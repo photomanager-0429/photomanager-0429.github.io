@@ -1,0 +1,105 @@
+{
+  "generatedBy": "scripts/build-dist.mjs",
+  "files": [
+    {
+      "path": "css/style.css",
+      "sha256": "d7bc44ba8415c9e759dabbb0af5952f516d1ccb0f954c11677312f06d4920a24",
+      "bytes": 97839
+    },
+    {
+      "path": "data/config.json",
+      "sha256": "8dd7ec2000c249a58345ffe6783cb36ecaf70f045d945be2b1b7488259c11f6a",
+      "bytes": 627
+    },
+    {
+      "path": "data/events.json",
+      "sha256": "beed824fead47cf15cb9c7c40456bd1cf71a6863d59c7fd427291c641482dbf0",
+      "bytes": 101284
+    },
+    {
+      "path": "data/member-theme-config.json",
+      "sha256": "cb5880c75108fd92452d6fc3327c013398a2a1af0e8c56a552394e85e06dd7f6",
+      "bytes": 2655
+    },
+    {
+      "path": "data/members.json",
+      "sha256": "52157c1d50e2132de5d21c8e52a8c670174c66ada7f602fc64366d32a0acd37b",
+      "bytes": 3683
+    },
+    {
+      "path": "data/positions.json",
+      "sha256": "a82fe22c83bb7b516745e4b766590dd0df99e7c0c18a38025c28f5d0bf6be19a",
+      "bytes": 149
+    },
+    {
+      "path": "icons/apple-touch-icon.png",
+      "sha256": "8140b9c3fe8e5e28fdb3b6d564d840fb4fb5e3a8c5f32c66219ea11166878e2b",
+      "bytes": 3143
+    },
+    {
+      "path": "icons/icon-192.png",
+      "sha256": "60cae4f7f77417aeadc5210319d2baf7a1488e88bfc39994646dee246b50f2dc",
+      "bytes": 3354
+    },
+    {
+      "path": "icons/icon-512.png",
+      "sha256": "3a11a2aeb7d3c38d41cc0de00ab722964be790cf3f73a4e5f565275d13f660a8",
+      "bytes": 10273
+    },
+    {
+      "path": "index.html",
+      "sha256": "aa5d301f48fe6a76acca2d1fce958efc385448cdc690eb8c2c3805963b47309c",
+      "bytes": 20150
+    },
+    {
+      "path": "js/app.js",
+      "sha256": "305b41d67b6203c6ed8248a6d2f716a3d1e4cf431666c137117f58e155c677fa",
+      "bytes": 265849
+    },
+    {
+      "path": "js/backup.js",
+      "sha256": "efd018aaaf8a9df2932ecf4aeb300864b41419b6b4ba14a8140c94bee7f15555",
+      "bytes": 2254
+    },
+    {
+      "path": "js/bootstrap.js",
+      "sha256": "3881070efad9d7461b262d5ebf63cfaabc87241c97285c5234c4ab64f641db53",
+      "bytes": 2115
+    },
+    {
+      "path": "js/image-safety.js",
+      "sha256": "af9c2786255c3d2794de2fbe1b0a3f4d1fc2208846b5aa34a30560e97f6cb43b",
+      "bytes": 2251
+    },
+    {
+      "path": "js/rules.js",
+      "sha256": "6b2fb19dd1f1a606d3e6b1d91255708051c36d12dd4e24cfac60141cfd14231c",
+      "bytes": 1039
+    },
+    {
+      "path": "js/storage.js",
+      "sha256": "f94296d73115a30bd1ab720557964de3b1892c5afe8e8c0bc1f781cf34db5eca",
+      "bytes": 5060
+    },
+    {
+      "path": "manifest.webmanifest",
+      "sha256": "2b34589bb7ed6e6addbb67247bc67449967c18e6586eadc8c8133eb8c5de9ee6",
+      "bytes": 703
+    },
+    {
+      "path": "service-worker.js",
+      "sha256": "57272e36e2a9628fb12c9c6c72b301899e319b3e649a9feaae7770ab5a48318c",
+      "bytes": 5017
+    },
+    {
+      "path": "tools/add-event.html",
+      "sha256": "9e1f03ca73ef0947166fe978388627d2d0ba52e6e5377095878e2373c0bae376",
+      "bytes": 15352
+    },
+    {
+      "path": "tools/add-event.js",
+      "sha256": "44c9914cbcf7e868e06e38f6dd42537d83d99eec51553e63f8b4391fb1643fd2",
+      "bytes": 25770
+    }
+  ]
+}
