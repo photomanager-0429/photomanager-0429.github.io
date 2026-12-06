@@ -7,8 +7,9 @@
  *       変更・削除されていないことを、公開の前に確かめる。PC での基準ファイル更新を不要にする。
  *
  * 比較先の決め方（CDN キャッシュに頼らない）:
- *  1. GitHub の Deployments API で、環境 github-pages のデプロイを新しい順に見て、
+ *  1. GitHub の Deployments API で、環境 github-pages のデプロイを作成日時の新しい順に見て、
  *     「success」の状態を持つ最初のデプロイ（＝最後に公開に成功したデプロイ）を選ぶ。
+ *     一覧・状態ともページ単位で読み、API が返す並び順は前提にしない（r8.1）。
  *  2. そのデプロイのコミット SHA に固定して、data/events.json と data/events-add.json を取得する
  *     （公開用ワークフローは、checkout の ref 指定を禁止しているので、公開物はそのコミットと一致する）。
  *  3. 取得したデータから基準を作り、現在のデータと比べる（固定基準との比較は master:validate が別に行う＝二重保護）。
@@ -78,24 +79,102 @@ function client(cfg) {
   };
 }
 
+/** 一覧を何ページまで読むか（100件×50＝5000件。超えたら比較できないとして止める） */
+const MAX_PAGES = 50;
+
+/**
+ * 一覧 API をページ単位で読む（per_page=100）。
+ * @param {(p: string, o?: any) => Promise<any>} request
+ * @param {string} base 「?」を含む API パス
+ * @param {number} page
+ */
+async function readPage(request, base, page) {
+  const list = await request(`${base}&per_page=${MAX_DEPLOYMENTS}&page=${page}`);
+  if (!Array.isArray(list)) throw new ApiError(`一覧の形式が想定外です（${base}）`);
+  return list;
+}
+
+/**
+ * デプロイが「公開に成功した」状態を持つか（状態の一覧もページ単位で最後まで読む）。
+ * success は、そのデプロイが一度公開に成功したことを表す。後のデプロイが成功すると inactive が付くが、
+ * 新しい順に見て最初に success を持つデプロイが「いま配信されている版」なので、inactive は判定に使わない。
+ * @param {(p: string, o?: any) => Promise<any>} request
+ * @param {string} repo
+ * @param {number|string} id
+ */
+async function hasSuccess(request, repo, id) {
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const statuses = await readPage(request, `/repos/${repo}/deployments/${id}/statuses?`, page);
+    if (statuses.some((s) => s && s.state === 'success')) return true;
+    if (statuses.length < MAX_DEPLOYMENTS) return false;
+  }
+  throw new ApiError(`デプロイ ${id} の状態が多すぎて最後まで読めません`);
+}
+
+/** @param {any} d */
+const created = (d) => Date.parse(String(d && d.created_at));
+
 /**
  * 最後に公開に成功したデプロイを探す。
+ * API が返す並び順を前提にしない: 1ページ目の並びが新しい順なら、新しいページから順に見て最初の成功で止める。
+ * 古い順（またはどちらとも言えない）なら、全ページを読んでから作成日時で並べ直す。
  * @param {(p: string, o?: any) => Promise<any>} request
  * @param {string} repo
  * @param {string} environment
  */
 export async function findLastSuccessfulDeployment(request, repo, environment) {
-  const list = await request(`/repos/${repo}/deployments?environment=${encodeURIComponent(environment)}&per_page=${MAX_DEPLOYMENTS}`);
-  if (!Array.isArray(list)) throw new ApiError('デプロイ一覧の形式が想定外です');
-  const sorted = [...list].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || Number(b.id) - Number(a.id));
-  for (const deployment of sorted) {
-    const statuses = await request(`/repos/${repo}/deployments/${deployment.id}/statuses?per_page=100`);
-    if (Array.isArray(statuses) && statuses.some((s) => s && s.state === 'success')) {
-      if (!/^[0-9a-f]{40}$/.test(String(deployment.sha))) throw new ApiError(`デプロイ ${deployment.id} のコミットSHAが不正です`);
-      return { id: deployment.id, sha: String(deployment.sha), createdAt: String(deployment.created_at), checked: sorted.indexOf(deployment) + 1 };
-    }
+  const base = `/repos/${repo}/deployments?environment=${encodeURIComponent(environment)}`;
+  const first = await readPage(request, base, 1);
+  for (const d of first) {
+    if (!Number.isFinite(created(d))) throw new ApiError(`デプロイ ${d && d.id} の作成日時が不正です`);
   }
-  return null;
+  const descending = first.every((d, i) => i === 0 || created(first[i - 1]) >= created(d)) && (first.length < 2 || created(first[0]) > created(first[first.length - 1]));
+  /** @type {Set<string>} */ const seen = new Set();
+  let checked = 0;
+  /** @param {any[]} list */
+  const scan = async (list) => {
+    const sorted = [...list].sort((a, b) => created(b) - created(a) || Number(b.id) - Number(a.id));
+    for (const d of sorted) {
+      if (seen.has(String(d.id))) continue;
+      seen.add(String(d.id));
+      checked += 1;
+      if (await hasSuccess(request, repo, d.id)) return d;
+    }
+    return null;
+  };
+  /** @param {any} d */
+  const done = (d) => {
+    if (!/^[0-9a-f]{40}$/.test(String(d.sha))) throw new ApiError(`デプロイ ${d.id} のコミットSHAが不正です`);
+    return { id: d.id, sha: String(d.sha), createdAt: String(d.created_at), checked, order: descending ? '新しい順' : '並べ直し' };
+  };
+  if (descending) {
+    // 新しい順: ページ内でも作成日時で並べ直してから、最初に成功を持つものを採用。見つからなければ次のページへ
+    let list = first;
+    let oldest = Math.min(...first.map(created));
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      if (page > 1) {
+        list = await readPage(request, base, page);
+        // 次のページに前のページより新しいデプロイがあれば、並び順の前提が崩れている（比較先を誤らないよう止める）
+        if (list.some((d) => !Number.isFinite(created(d)) || created(d) > oldest)) throw new ApiError('デプロイ一覧のページ間の並び順が一定しません。比較先を確定できないので公開を止めます');
+        if (list.length) oldest = Math.min(oldest, ...list.map(created));
+      }
+      const found = await scan(list);
+      if (found) return done(found);
+      if (list.length < MAX_DEPLOYMENTS) return null;
+    }
+    throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * MAX_DEPLOYMENTS} 件超）`);
+  }
+  // 古い順など: 全ページを読んでから並べ直す
+  const candidates = [...first];
+  for (let page = 2; first.length === MAX_DEPLOYMENTS; page++) {
+    if (page > MAX_PAGES) throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * MAX_DEPLOYMENTS} 件超）`);
+    const list = await readPage(request, base, page);
+    for (const d of list) if (!Number.isFinite(created(d))) throw new ApiError(`デプロイ ${d && d.id} の作成日時が不正です`);
+    candidates.push(...list);
+    if (list.length < MAX_DEPLOYMENTS) break;
+  }
+  const found = await scan(candidates);
+  return found ? done(found) : null;
 }
 
 /**
@@ -108,8 +187,8 @@ export async function checkPublished(root, cfg) {
   /** @type {string[]} */ const info = [];
   const request = client(cfg);
   const deployment = await findLastSuccessfulDeployment(request, cfg.repo, cfg.environment);
-  if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、公開に成功したデプロイの記録が見つかりません（直近 ${MAX_DEPLOYMENTS} 件）。比較できないので公開を止めます`);
-  info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（新しい順に ${deployment.checked} 件目）`);
+  if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、公開に成功したデプロイの記録が見つかりません。比較できないので公開を止めます`);
+  info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（${deployment.order}で ${deployment.checked} 件目）`);
 
   const ref = encodeURIComponent(deployment.sha);
   const events = await request(`/repos/${cfg.repo}/contents/data/events.json?ref=${ref}`, { raw: true, allow404: true });

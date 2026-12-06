@@ -345,11 +345,11 @@ export function checkWorkflows(root) {
       }
     }
 
-    // --- concurrency（公開用は1件ずつ順に処理する＝公開版との比較の前提）
+    // --- concurrency（公開用は同時に動かさない＝比較から配信までの間に別の公開が割り込まない。公開版との比較の前提）
     const concAt = lines.findIndex((l) => /^concurrency:/.test(l));
     const conc = concAt < 0 ? null : readBlock(lines, concAt);
     if (!conc || conc.inline || !sameMap(conc.entries, spec.concurrency)) {
-      err(`concurrency は ${JSON.stringify(spec.concurrency)} にしてください${isDeploy ? '（連続した公開を1件ずつ順に処理し、公開版との比較の比較先を確定させるため）' : ''}（現状: ${conc ? JSON.stringify(conc.entries) : 'なし'}）`);
+      err(`concurrency は ${JSON.stringify(spec.concurrency)} にしてください${isDeploy ? '（公開の実行を同時に動かさず、比較から配信までの間に別の公開が割り込まないようにするため）' : ''}（現状: ${conc ? JSON.stringify(conc.entries) : 'なし'}）`);
     }
 
     // --- permissions（トップレベル）

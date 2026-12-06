@@ -40,6 +40,11 @@
 ### テスト
 `tests/helpers/`（`app.mjs`・`static-server.mjs`・`png.mjs`）／`tests/e2e/`（7ファイル）／`tests/security/`（1）／`tests/static/`（1）／`tests/master/`（1）／`tests/scripts/`（1）／`tests/perf/`（1）／`tests/fixtures/`（基準4ファイル）
 
+### 2026-12-06 の更新分（r8.1・PR #132 のマージ前監査への対応）
+- `scripts/check-published.mjs`（一覧・状態のページ送り、並び順に頼らない判定）・`tests/scripts/published.test.mjs`（4 件追加）・`scripts/check-workflows.mjs`（メッセージの表現のみ）
+- `.github/workflows/deploy-pages.yml`（注釈のみ: concurrency の表現と再実行の運用ルール）
+- `HOW_TO_ADD_EVENT.md`・`docs/CI.md`・`docs/phase0/{AUDIT_TRACE,CHANGED_FILES,PHASE_GATE,RESIDUAL_RISKS,TEST_RESULTS,UNVERIFIED,SHA256SUMS}`・`docs/phase0/logs/*`
+
 ### 2026-12-06 の更新分（r8・r7 を含めて1つの PR で反映。第三者監査の r8 設計評価への対応）
 - `scripts/check-published.mjs`（新規。公開版との比較）・`scripts/lib/master-data.mjs`（比較の見出し・説明を切り替え可能に）・`scripts/check-workflows.mjs`（仕様（SPEC）との完全一致照合に作り直し）・`package.json`（`published:check` を追加）
 - `.github/workflows/ci.yml`（static ジョブに公開版との比較と `deployments: read`）・`.github/workflows/deploy-pages.yml`（公開版との比較・npm audit を公開条件に戻す・build ジョブに `deployments: read`）

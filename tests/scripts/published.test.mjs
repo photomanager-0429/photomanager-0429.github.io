@@ -54,12 +54,15 @@ async function mockApi(spec) {
     if (spec.mode === 'ratelimit') { res.writeHead(403, { 'x-ratelimit-remaining': '0' }); res.end('{}'); return; }
     if (spec.mode === 'forbidden') { res.writeHead(403, { 'x-ratelimit-remaining': '50' }); res.end('{}'); return; }
     let m;
+    const page = Number(url.searchParams.get('page') || 1);
+    const per = Number(url.searchParams.get('per_page') || 30);
+    const slice = (/** @type {any[]} */ list) => list.slice((page - 1) * per, page * per);
     if (url.pathname === '/repos/o/r/deployments') {
       assert.equal(url.searchParams.get('environment'), 'github-pages');
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(spec.deployments || [])); return;
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(slice(spec.deployments || []))); return;
     }
     if ((m = url.pathname.match(/^\/repos\/o\/r\/deployments\/(\d+)\/statuses$/))) {
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify((spec.statuses || {})[m[1]] || [])); return;
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(slice((spec.statuses || {})[m[1]] || []))); return;
     }
     if ((m = url.pathname.match(/^\/repos\/o\/r\/contents\/(.+)$/))) {
       const body = ((spec.files || {})[String(url.searchParams.get('ref'))] || {})[decodeURIComponent(m[1])];
@@ -146,6 +149,65 @@ test('published: 最新のデプロイが失敗していれば、その前の「
     assert.match(r.out, /「pm-test-y-published」が消えました/);
     assert.doesNotMatch(r.out, /pm-test-x-failed/);
     assert.match(r.out, new RegExp(`コミット ${SHA_B}`));
+    assert.match(r.out, /並べ直し|新しい順/);
+  } finally { await api.close(); }
+});
+
+/** n 件のデプロイ（id 1..n、作成日時は id 順に新しくなる）を作る */
+function manyDeployments(/** @type {number} */ n) {
+  return Array.from({ length: n }, (_, i) => dep(i + 1, i + 1 === n ? SHA_B : SHA_A, new Date(Date.UTC(2026, 0, 1) + (i + 1) * 3600_000).toISOString()));
+}
+
+test('published（ページ送り）: 新しい順の API で、最新 100 件がすべて失敗なら 2 ページ目の成功を比較先にする', async () => {
+  // 150 件・新しい順。最新 100 件（id 150..51）は失敗、id 50 が成功（SHA_C の内容）
+  const list = manyDeployments(150).reverse().map((d) => ({ ...d, sha: d.id === 50 ? SHA_C : SHA_A }));
+  /** @type {Record<string, any[]>} */ const statuses = {};
+  for (const d of list) statuses[d.id] = d.id > 50 ? [{ state: 'failure' }] : [{ state: 'success' }, { state: 'inactive' }];
+  const api = await mockApi({ deployments: list, statuses, files: { [SHA_C]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-page2') }, [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 1, r.out); // pm-test-page2 が消えている → 2 ページ目の成功版と比べた証拠
+    assert.match(r.out, /デプロイ 50（/);
+    assert.match(r.out, /「pm-test-page2」が消えました/);
+    assert.ok(api.seen.some((x) => /deployments\?.*page=2/.test(x)), '2 ページ目を読んでいない');
+  } finally { await api.close(); }
+});
+
+test('published（並び順）: API が古い順に返しても、全ページを読んで最新の成功を比較先にする（古い版と比べない）', async () => {
+  // 120 件・古い順（id 1..120）。すべて成功。最新は id 120（SHA_B：pm-test-latest を含む）
+  const list = manyDeployments(120);
+  /** @type {Record<string, any[]>} */ const statuses = {};
+  for (const d of list) statuses[d.id] = [{ state: 'success' }];
+  const api = await mockApi({ deployments: list, statuses, files: { [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-latest') }, [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 1, r.out); // 最新版にある pm-test-latest が無い → 失敗。古い版と比べていれば通ってしまう
+    assert.match(r.out, /デプロイ 120（/);
+    assert.match(r.out, /並べ直し/);
+  } finally { await api.close(); }
+});
+
+test('published（状態のページ送り）: 状態が 100 件を超えても、2 ページ目の success を見落とさない', async () => {
+  const many = [...Array.from({ length: 100 }, () => ({ state: 'in_progress' })), { state: 'success' }];
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: many }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.ok(api.seen.some((x) => /statuses\?.*page=2/.test(x)), '状態の 2 ページ目を読んでいない');
+  } finally { await api.close(); }
+});
+
+test('published（並び順の破綻）: ページ間で新旧が入れ違うなら、比較先を確定できないとして止める', async () => {
+  // 1 ページ目は新しい順だが、2 ページ目に 1 ページ目より新しいものが混ざる
+  const list = manyDeployments(150).reverse();
+  list[120] = { ...list[120], created_at: '2030-01-01T00:00:00Z' };
+  /** @type {Record<string, any[]>} */ const statuses = {};
+  for (const d of list) statuses[d.id] = [{ state: 'failure' }];
+  const api = await mockApi({ deployments: list, statuses });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /並び順が一定しません/);
   } finally { await api.close(); }
 });
 
