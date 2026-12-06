@@ -5,7 +5,9 @@
 #
 # r8: 公開前に、最後に公開に成功したデプロイのコミットのデータと比べ、公開済みのセットの ID が消えていないことを確かめる
 # （published:check。CDN キャッシュには頼らない）。npm audit（high 以上）も公開の停止条件に戻した。
-# 連続した push は concurrency（cancel-in-progress: false）で1件ずつ順に処理する（比較先が確定するため）。
+# concurrency（group: pages・cancel-in-progress: false）で、公開の実行が同時に動かないようにする（比較から配信までの間に、別の公開が割り込まない）。
+# すべての実行の順序や、待機中の実行の保持までは保証されない（待機は最新の1件だけ残る）。
+# 再実行するときは必ず「Re-run all jobs」（deploy ジョブだけの再実行は、公開版との比較を通らずに古い成果物を配信し得る）。
 #
 # 権限: トップレベルは contents: read のみ。build ジョブは比較のため deployments: read を加える。
 # pages: write と id-token: write は deploy ジョブだけに付け、そのジョブはチェックアウトもシェル実行もしない。
