@@ -43,7 +43,7 @@ const RUNTIME = 'tests/fixtures/runtime-baseline.json';
 test('baselines: 現在のリポジトリは、4つの基準ファイルがすべて記録と一致する', async () => {
   const r = await run(REPO_ROOT);
   assert.equal(r.code, 0, r.out);
-  for (const file of TRACKED) assert.match(r.out, new RegExp(`${file.replace(/[.]/g, '\\.')}: 記録と一致`));
+  for (const file of TRACKED) assert.ok(r.out.includes(`${file}: 記録と一致`), r.out); // 文字列の一致で確かめる（正規表現を組み立てない）
 });
 
 test('baselines: 記録を足さずに基準ファイルを更新すると失敗し、新しい SHA-256 を示す', async () => {
@@ -52,7 +52,8 @@ test('baselines: 記録を足さずに基準ファイルを更新すると失敗
     fs.appendFileSync(path.join(dir, RUNTIME), '\n');
     const r = await run(dir);
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, new RegExp(`${RUNTIME.replace(/[.]/g, '\\.')} が最後の記録（1 件目（.+））と一致しません`));
+    assert.ok(r.out.includes(`${RUNTIME} が最後の記録（1 件目（`), r.out);
+    assert.match(r.out, /が最後の記録（1 件目（2026-12-07・1\.01\.14））と一致しません/);
     assert.ok(r.out.includes(hashOf(path.join(dir, RUNTIME))), '新しい SHA-256 を示していない');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
