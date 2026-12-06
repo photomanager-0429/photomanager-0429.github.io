@@ -1,6 +1,7 @@
 // @ts-check
 // 公開版との比較（scripts/check-published.mjs）の試験。GitHub API の代わりに、手元の模擬サーバーを使う。
-// 実際の GitHub 上での動作は未検証（docs/phase0/UNVERIFIED.md U-31）。
+// 実際の GitHub 上での動作: 公開版との比較は PR #132 の CI と公開で成功（docs/phase0/UNVERIFIED.md U-31）。
+// 未公開の追加との比較（Phase 1A-2）・デプロイ状態の記録（1A-3）は、ここでの模擬 API の試験のみ（GitHub 上は未確認）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,11 +10,17 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
+import { entryHash, identityHash } from '../../scripts/check-published.mjs';
 
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-published.mjs');
 const SHA_A = 'a'.repeat(39) + '1';
 const SHA_B = 'b'.repeat(39) + '2';
 const SHA_C = 'c'.repeat(39) + '3';
+/** 現在のコミット（GITHUB_SHA） */
+const HEAD = 'd'.repeat(39) + '4';
+/** 範囲の途中のコミット */
+const MID1 = 'e'.repeat(39) + '5';
+const MID2 = 'f'.repeat(39) + '6';
 const readData = (/** @type {string} */ rel) => fs.readFileSync(path.join(REPO_ROOT, 'data', rel), 'utf8');
 const EVENTS = readData('events.json');
 const ADD = readData('events-add.json');
@@ -40,7 +47,10 @@ function copyTree() {
 
 /**
  * 模擬 GitHub API。
- * @param {{deployments?: any[], statuses?: Record<string, any[]>, files?: Record<string, Record<string, string>>, mode?: string}} spec
+ * compare を省略すると「公開中のコミットから 1 件先行（現在のコミットだけ）」として答える。
+ * contents/data（ディレクトリ一覧）は、files のそのコミットの data/ 以下の名前を返す（無ければ 404）。listing で上書きできる。
+ * @param {{deployments?: any[], statuses?: Record<string, any[]>, files?: Record<string, Record<string, string>>, mode?: string,
+ *   compare?: {status: string, commits: string[], total?: number}, listing?: Record<string, string[]>}} spec
  */
 async function mockApi(spec) {
   /** @type {string[]} */ const seen = [];
@@ -64,6 +74,17 @@ async function mockApi(spec) {
     if ((m = url.pathname.match(/^\/repos\/o\/r\/deployments\/(\d+)\/statuses$/))) {
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(slice((spec.statuses || {})[m[1]] || []))); return;
     }
+    if ((m = url.pathname.match(/^\/repos\/o\/r\/compare\/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$/))) {
+      const c = spec.compare || { status: 'ahead', commits: [m[2]] };
+      const body = { status: c.status, total_commits: c.total ?? c.commits.length, commits: slice(c.commits).map((sha) => ({ sha })) };
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); return;
+    }
+    if (url.pathname === '/repos/o/r/contents/data') {
+      const ref = String(url.searchParams.get('ref'));
+      const names = (spec.listing || {})[ref] || Object.keys((spec.files || {})[ref] || {}).filter((k) => k.startsWith('data/')).map((k) => k.slice(5));
+      if (!names.length) { res.writeHead(404); res.end('{}'); return; }
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(names.map((name) => ({ name, type: 'file' })))); return;
+    }
     if ((m = url.pathname.match(/^\/repos\/o\/r\/contents\/(.+)$/))) {
       const body = ((spec.files || {})[String(url.searchParams.get('ref'))] || {})[decodeURIComponent(m[1])];
       if (body === undefined) { res.writeHead(404); res.end('{}'); return; }
@@ -76,11 +97,14 @@ async function mockApi(spec) {
   return { url: `http://127.0.0.1:${address.port}`, seen, auth, close: () => new Promise((r) => server.close(() => r(null))) };
 }
 
-/** @param {string} api @param {string} root @returns {Promise<{code: number, out: string}>} */
-function runCheck(api, root) {
+/**
+ * @param {string} api @param {string} root @param {Record<string, string>} [extra] 追加・上書きする環境変数
+ * @returns {Promise<{code: number, out: string}>}
+ */
+function runCheck(api, root, extra = {}) {
   return new Promise((resolve) => {
     execFile(process.execPath, [SCRIPT, '--require', '--root', root], {
-      env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GH_TOKEN: 'test-token', GITHUB_API_URL: api, PM_API_RETRY_DELAY_MS: '1' },
+      env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: HEAD, GH_TOKEN: 'test-token', GITHUB_API_URL: api, PM_API_RETRY_DELAY_MS: '1', ...extra },
       timeout: 60000,
     }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, out: `${stdout}${stderr}` }));
   });
@@ -283,4 +307,374 @@ test('published: GitHub Actions の外で --require なしなら、スキップ�
   });
   assert.equal(/** @type {any} */ (r).code, 0);
   assert.match(/** @type {any} */ (r).out, /SKIP/);
+});
+
+// ---- Phase 1A-2: 未公開の追加との比較（範囲の比較）----
+
+/**
+ * 追加データに複数件足した文字列。ID は pm-test- で始まるものだけ。
+ * @param {string[]} ids @param {Record<string, number>} [sortBump] ID ごとに sort をずらす量
+ */
+function addIds(ids, sortBump = {}) {
+  const j = JSON.parse(ADD);
+  const last = j.events[j.events.length - 1];
+  let sort = Math.max(...j.events.map((/** @type {any} */ e) => e.sort));
+  for (const id of ids) {
+    assert.ok(id.startsWith('pm-test-'), '試験用IDは pm-test- で始める');
+    sort += 1;
+    j.events.push({ ...last, id, sort: sort + (sortBump[id] || 0), work: `${last.work}（${id}）`, officialName: `${last.officialName}（${id}）` });
+  }
+  return `${JSON.stringify(j, null, 2)}\n`;
+}
+
+/** 公開版（SHA_A）＝現行データ。範囲の途中のコミットの events-add.json を files に足して使う */
+const published = (/** @type {Record<string, Record<string, string>>} */ more = {}) => ({
+  deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok },
+  files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD }, ...more },
+});
+
+/** 作業ツリーの複製に、現在のデータとして events-add.json（と任意で訂正記録）を書く */
+function treeWith(/** @type {string} */ additions, /** @type {any} */ corrections = undefined) {
+  const dir = copyTree();
+  fs.writeFileSync(path.join(dir, 'data', 'events-add.json'), additions);
+  if (corrections !== undefined) fs.writeFileSync(path.join(dir, 'docs', 'data-corrections.json'), typeof corrections === 'string' ? corrections : JSON.stringify(corrections));
+  return dir;
+}
+
+/** 追加データの中の1行（試験で記録のハッシュを計算するため） */
+const entryOf = (/** @type {string} */ text, /** @type {string} */ id) => JSON.parse(text).events.find((/** @type {any} */ e) => e.id === id);
+
+/**
+ * 追加データに、衣装名（work・officialName）を指定した行を足す。sort は ID の順に「最大＋1」から振る（追加ツールと同じ決め方）。
+ * @param {{id: string, work: string}[]} rows
+ */
+function addRows(rows) {
+  const j = JSON.parse(ADD);
+  const last = j.events[j.events.length - 1];
+  let sort = Math.max(...j.events.map((/** @type {any} */ e) => e.sort));
+  for (const { id, work } of rows) {
+    assert.ok(id.startsWith('pm-test-'), '試験用IDは pm-test- で始める');
+    sort += 1;
+    j.events.push({ ...last, id, sort, work, officialName: `2026 December 生写真セット(${work})` });
+  }
+  return `${JSON.stringify(j, null, 2)}\n`;
+}
+
+test('range（R-21 の再現）: 未公開の追加 a の公開前に、a を含まない全文で b を追加すると止める', async () => {
+  // 公開版 → MID1（a を追加）→ HEAD（公開版＋b。a が消えた）
+  const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': addIds(['pm-test-a']) } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+  const dir = treeWith(addIds(['pm-test-b']));
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /未公開の追加との比較: まだ公開されていない追加「pm-test-a」（[^）]*（pm-test-a）・コミット eeeeeee で追加）が、現在のデータから消えました/);
+    assert.doesNotMatch(r.out, /「pm-test-b」.*消えました/);
+    assert.ok(api.seen.some((x) => x.includes(`/compare/${SHA_A}...${HEAD}`)), '公開中のコミットから現在までの範囲を問い合わせていない');
+    assert.ok(!api.seen.some((x) => x.includes(`ref=${HEAD}`)), '現在のコミットは手元のファイルを使う（API で取らない）');
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('range: a と b の両方を含めて貼り直せば通る（未公開の行の sort の修正は止めない）', async () => {
+  const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': addIds(['pm-test-a']) } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+  const dir = treeWith(addIds(['pm-test-a', 'pm-test-b'], { 'pm-test-a': 7 }));
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /範囲: 公開中のコミットから 2 件のコミット（events-add\.json を読んだ版 1 件・未公開の追加 1 件）/);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('range: 途中の実行が取り消されていても、範囲の全コミットを見るので、2 つ前の版で消えた追加も見つける', async () => {
+  // MID1（a を追加）→ MID2（a を失い c を追加）→ HEAD（c と d）。直前（MID2）と比べるだけでは a の消失を見逃す
+  const api = await mockApi({
+    ...published({ [MID1]: { 'data/events-add.json': addIds(['pm-test-a']) }, [MID2]: { 'data/events-add.json': addIds(['pm-test-c']) } }),
+    compare: { status: 'ahead', commits: [MID1, MID2, HEAD] },
+  });
+  const dir = treeWith(addIds(['pm-test-c', 'pm-test-d']));
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /「pm-test-a」（[^）]*（pm-test-a）・コミット eeeeeee で追加）が、現在のデータから消えました/);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('range: 取り下げ記録（公開中のコミット・消えた行の内容に結び付けたもの）があれば、未公開の行が無いことを認める', async () => {
+  const mid = addIds(['pm-test-a']);
+  const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': mid } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+  const dir = treeWith(addIds(['pm-test-b']), { withdraw: [{ id: 'pm-test-a', base: SHA_A, entry: entryHash(entryOf(mid, 'pm-test-a')), reason: '月を間違えたため取り下げ', date: '2026-12-07' }], identity: [] });
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /取り下げ記録により、未公開の追加「pm-test-a」が無いことを認めました（理由: 月を間違えたため取り下げ）/);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('range: 訂正記録の形式の誤り（理由なし・ひな形の理由のまま・日付・ハッシュ・壊れた JSON・配列なし）と、公開済みのセットの取り下げは失敗にする', async () => {
+  const w = (/** @type {any} */ o) => ({ withdraw: [{ id: 'pm-test-a', base: SHA_A, entry: 'a'.repeat(64), reason: '月を間違えたため', date: '2026-12-07', ...o }], identity: [] });
+  const cases = /** @type {[any, RegExp][]} */ ([
+    [w({ reason: '' }), /理由（reason・5文字以上）がありません/],
+    [w({ reason: '（理由）' }), /理由（reason・5文字以上）がありません/],
+    [w({ date: 'YYYY-MM-DD' }), /date が YYYY-MM-DD ではありません/],
+    [w({ base: 'main' }), /base（公開中のコミット）か entry（行のハッシュ）が不正です/],
+    [{ withdraw: [], identity: [{ id: 'pm-test-a', from: 'x', to: 'a'.repeat(64), reason: '名前の誤り', date: '2026-12-07' }] }, /from・to（衣装名のハッシュ）が不正です/],
+    ['{ "withdraw": [', /JSON として読めません/],
+    [{ withdraw: [] }, /withdraw と identity の配列がありません/],
+    [w({ id: JSON.parse(ADD).events[0].id }), /公開済みのセット「.+」は取り下げできません/],
+  ]);
+  for (const [record, pattern] of cases) {
+    const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': addIds(['pm-test-a']) } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+    const dir = treeWith(addIds(['pm-test-a']), record);
+    try {
+      const r = await runCheck(api.url, dir);
+      assert.equal(r.code, 1, `${pattern}: ${r.out}`);
+      assert.match(r.out, pattern);
+    } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('range: 現在のコミットが公開中より古い（behind）・履歴が分かれている（diverged）なら止める（古い版を公開しない）', async () => {
+  for (const [status, pattern] of /** @type {[string, RegExp][]} */ ([['behind', /公開中のコミット（aaaaaaa）より古いため、公開しません/], ['diverged', /公開中のコミット（aaaaaaa）を含んでいません/]])) {
+    const api = await mockApi({ ...published(), compare: { status, commits: [] } });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, 1, `${status}: ${r.out}`);
+      assert.match(r.out, pattern);
+    } finally { await api.close(); }
+  }
+});
+
+test('range: 現在のコミットが公開中のコミットと同じなら、範囲を問い合わせずに通す（最新の実行の出し直し）', async () => {
+  const api = await mockApi(published());
+  try {
+    const r = await runCheck(api.url, REPO_ROOT, { GITHUB_SHA: SHA_A });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /範囲: 現在のコミットは公開中のコミットと同じです/);
+    assert.ok(!api.seen.some((x) => x.includes('/compare/')), r.out);
+  } finally { await api.close(); }
+});
+
+test('range（ページ送り）: 範囲が 100 件を超えても全ページを読み、2 ページ目のコミットで消えた追加も見つける', async () => {
+  const commits = Array.from({ length: 150 }, (_, i) => (i + 1).toString(16).padStart(40, '0'));
+  commits.push(HEAD);
+  const lostAt = commits[130];
+  const api = await mockApi({ ...published({ [lostAt]: { 'data/events-add.json': addIds(['pm-test-page2']) } }), compare: { status: 'ahead', commits } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /「pm-test-page2」（[^）]*（pm-test-page2）・コミット 0000000 で追加）が、現在のデータから消えました/);
+    assert.ok(api.seen.some((x) => /compare\/.*page=2/.test(x)), '範囲の 2 ページ目を読んでいない');
+    assert.match(r.out, /コミット 0000000 に data\/events-add\.json がありません/); // 他のコミットは 404（警告して比較から外す）
+  } finally { await api.close(); }
+});
+
+test('range: 範囲のコミットを読み切れない（件数の食い違い）なら、実行不能（2）で止める', async () => {
+  const api = await mockApi({ ...published(), compare: { status: 'ahead', commits: [MID1, HEAD], total: 120 } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /コミット（120 件）を読み切れません（2 件）/);
+  } finally { await api.close(); }
+});
+
+test('range: 途中の版の events-add.json が壊れている・無い場合は、その版だけ外して警告する（公開が永久に止まらないように）', async () => {
+  const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': '{ "events": [' } }), compare: { status: 'ahead', commits: [MID1, MID2, HEAD] } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN {2}未公開の追加との比較: コミット eeeeeee の data\/events-add\.json は JSON として壊れています/);
+    assert.match(r.out, /WARN {2}未公開の追加との比較: コミット fffffff に data\/events-add\.json がありません/);
+  } finally { await api.close(); }
+});
+
+test('range: GITHUB_SHA が無い・形式が不正なら、実行不能（2）で止める', async () => {
+  const api = await mockApi(published());
+  try {
+    for (const sha of ['', 'main', 'D'.repeat(40)]) {
+      const r = await runCheck(api.url, REPO_ROOT, { GITHUB_SHA: sha });
+      assert.equal(r.code, 2, `${sha}: ${r.out}`);
+      assert.match(r.out, /GITHUB_SHA/);
+    }
+  } finally { await api.close(); }
+});
+
+test('range: 比較 API の応答の形式が想定外なら、実行不能（2）で止める', async () => {
+  const api = await mockApi({ ...published(), compare: { status: 'unknown-state', commits: [HEAD] } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /比較 API の状態が想定外です/);
+  } finally { await api.close(); }
+});
+
+// ---- Phase 1A-3: デプロイの状態の記録 ----
+
+test('deploy log: 新しいデプロイ最大 5 件の作成日時・コミット・状態をログに出し、比較先に印を付ける', async () => {
+  const list = manyDeployments(7);
+  /** @type {Record<string, any[]>} */ const statuses = {};
+  for (const d of list) statuses[d.id] = d.id === 7 ? [{ state: 'failure' }, { state: 'in_progress' }] : [{ state: 'inactive' }, { state: 'success' }];
+  statuses[6] = [{ state: 'success' }, { state: 'in_progress' }];
+  const api = await mockApi({ deployments: list, statuses, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /新しいデプロイ 5 件の状態:/);
+    assert.match(r.out, /デプロイ 7・作成 .*・コミット bbbbbbb・状態（API の返す順）: failure, in_progress/);
+    assert.match(r.out, /デプロイ 6（比較先）・作成 .*・状態（API の返す順）: success, in_progress/);
+    assert.match(r.out, /デプロイ 3・/);
+    assert.doesNotMatch(r.out, /デプロイ 2・/);
+  } finally { await api.close(); }
+});
+
+// ---- 第三者監査 P1-H01: 同じ ID の衣装の入れ替わり ----
+
+test('P1-H01（未公開・ID 衝突）: 別の端末で、未公開の衣装 A と同じ ID・同じ sort で衣装 B を作ると止める', async () => {
+  // 端末1: 公開版＋A（pm-test-x）をコミット。端末2: 同じ公開データから B を作り、同じ ID・同じ sort になった全文で上書き
+  const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': addRows([{ id: 'pm-test-x', work: '衣装A' }]) } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+  const dir = treeWith(addRows([{ id: 'pm-test-x', work: '衣装B' }]));
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /「pm-test-x」（未公開・コミット eeeeeee で追加）の衣装名が「衣装A」から「衣装B」に変わりました/);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('P1-H01（公開済み・古い公開データ）: 公開済みの衣装 A を、古い公開データから作った同じ ID・同じ sort の衣装 B で上書きすると止める', async () => {
+  // 公開版に A（pm-test-x）がある。古い公開データ（A を含まない）から作った全文は、A の代わりに同じ ID・同じ sort の B を持つ
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': addRows([{ id: 'pm-test-x', work: '衣装A' }]) } } });
+  const dir = treeWith(addRows([{ id: 'pm-test-x', work: '衣装B' }]));
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /「pm-test-x」（公開済み）の衣装名が「衣装A」から「衣装B」に変わりました/);
+    assert.doesNotMatch(r.out, /公開版との比較: イベント「pm-test-x」の/); // sort などの結びつきの項目は同じ（従来の検査では通っていた）
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('P1-H01: 名前の誤りを直すなど、変更前後の衣装名に結び付けた訂正記録があれば通す。別の変更には効かない', async () => {
+  const before = entryOf(addRows([{ id: 'pm-test-x', work: '衣装A' }]), 'pm-test-x');
+  const fixed = entryOf(addRows([{ id: 'pm-test-x', work: '衣装A（訂正）' }]), 'pm-test-x');
+  const record = { withdraw: [], identity: [{ id: 'pm-test-x', from: identityHash(before), to: identityHash(fixed), reason: '衣装名の誤字を直した', date: '2026-12-07' }] };
+  const files = { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': addRows([{ id: 'pm-test-x', work: '衣装A' }]) } };
+  for (const [work, code] of /** @type {[string, number][]} */ ([['衣装A（訂正）', 0], ['衣装B', 1]])) {
+    const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files });
+    const dir = treeWith(addRows([{ id: 'pm-test-x', work }]), record);
+    try {
+      const r = await runCheck(api.url, dir);
+      assert.equal(r.code, code, `${work}: ${r.out}`);
+      if (code === 0) assert.match(r.out, /訂正記録により、「pm-test-x」の衣装名の変更（「衣装A」→「衣装A（訂正）」）を認めました/);
+      else assert.match(r.out, /訂正記録 1 件のうち 1 件は、今回の比較の対象外です/);
+    } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('P1-H01: エラーには、意図した変更のときに追記する1件（理由と日付は空欄のひな形）を表示し、ひな形のままでは通らない', async () => {
+  const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': addRows([{ id: 'pm-test-x', work: '衣装A' }]) } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+  const dir = treeWith(addRows([{ id: 'pm-test-x', work: '衣装B' }]));
+  try {
+    const r = await runCheck(api.url, dir);
+    const m = r.out.match(/identity に次の1件を追加し、理由と日付を書いてください: (\{.*\})/);
+    assert.ok(m, r.out);
+    const line = JSON.parse(m[1]);
+    fs.writeFileSync(path.join(dir, 'docs', 'data-corrections.json'), JSON.stringify({ withdraw: [], identity: [line] }));
+    const again = await runCheck(api.url, dir);
+    assert.equal(again.code, 1, again.out);
+    assert.match(again.out, /理由（reason・5文字以上）がありません/);
+    fs.writeFileSync(path.join(dir, 'docs', 'data-corrections.json'), JSON.stringify({ withdraw: [], identity: [{ ...line, reason: '同じ衣装の名前の誤り', date: '2026-12-07' }] }));
+    const fixed = await runCheck(api.url, dir);
+    assert.equal(fixed.code, 0, fixed.out);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('P1-H01: 衣装名以外の表示項目（公式URL・追加日）の訂正は止めない', async () => {
+  const pub = addRows([{ id: 'pm-test-x', work: '衣装A' }]);
+  const j = JSON.parse(pub);
+  const e = j.events.find((/** @type {any} */ x) => x.id === 'pm-test-x');
+  e.addedDate = '2026-12-31';
+  delete e.officialUrl;
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': pub } } });
+  const dir = treeWith(`${JSON.stringify(j, null, 2)}\n`);
+  try {
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 0, r.out);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- 第三者監査 P1-M01: 古い取り下げ記録の再利用 ----
+
+test('P1-M01: 取り下げ記録は、別の公開中のコミット（過去の範囲）のものや、別の内容の行のものでは効かない', async () => {
+  const mid = addIds(['pm-test-a']);
+  const lost = entryOf(mid, 'pm-test-a');
+  const cases = /** @type {[string, any][]} */ ([
+    ['過去の範囲の記録（base が古い）', { id: 'pm-test-a', base: SHA_C, entry: entryHash(lost) }],
+    ['同じ ID を別の内容で再追加した後の消失', { id: 'pm-test-a', base: SHA_A, entry: entryHash({ ...lost, work: '前に取り下げた別の内容' }) }],
+  ]);
+  for (const [name, rec] of cases) {
+    const api = await mockApi({ ...published({ [MID1]: { 'data/events-add.json': mid } }), compare: { status: 'ahead', commits: [MID1, HEAD] } });
+    const dir = treeWith(addIds(['pm-test-b']), { withdraw: [{ ...rec, reason: '以前に取り下げた記録', date: '2026-11-01' }], identity: [] });
+    try {
+      const r = await runCheck(api.url, dir);
+      assert.equal(r.code, 1, `${name}: ${r.out}`);
+      assert.match(r.out, /「pm-test-a」.*現在のデータから消えました/, name);
+      assert.match(r.out, /訂正記録 1 件のうち 1 件は、今回の比較の対象外です/, name);
+    } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+// ---- 第三者監査 P1-M02: 途中のコミットの 404 ----
+
+test('P1-M02: 途中の版の 404 は、ディレクトリ一覧で不存在を確かめる。一覧にあるのに取得できなければ、実行不能（2）で止める', async () => {
+  const api = await mockApi({ ...published(), compare: { status: 'ahead', commits: [MID1, HEAD] }, listing: { [MID1]: ['events.json', 'events-add.json'] } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /コミット eeeeeee の data\/events-add\.json は一覧にあるのに取得できません（404）/);
+    assert.ok(api.seen.some((x) => x.startsWith(`GET /repos/o/r/contents/data?ref=${MID1}`)), '一覧を確かめていない');
+  } finally { await api.close(); }
+  const absent = await mockApi({ ...published(), compare: { status: 'ahead', commits: [MID1, HEAD] }, listing: { [MID1]: ['events.json'] } });
+  try {
+    const r = await runCheck(absent.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /コミット eeeeeee に data\/events-add\.json がありません（一覧で不存在を確認/);
+  } finally { await absent.close(); }
+});
+
+// ---- 第三者監査 P1-M03: 上限の手前の警告 ----
+
+test('P1-M03: 公開に成功していないコミットが 100 件を超えたら、上限（500 件）の手前で警告する', async () => {
+  const commits = Array.from({ length: 101 }, (_, i) => (i + 1).toString(16).padStart(40, '0'));
+  const api = await mockApi({ ...published(), compare: { status: 'ahead', commits: [...commits, HEAD] } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN {2}未公開の追加との比較: 公開に成功していないコミットが 102 件あります。500 件を超えると比較できなくなり/);
+  } finally { await api.close(); }
+});
+
+// ---- 第三者監査 P1-M05: 基準更新の記録は追記のみ ----
+
+test('P1-M05: 公開版の基準更新の記録が、現在の記録の先頭にそのまま残っていなければ失敗にする（書き換え・削除）', async () => {
+  const current = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'docs', 'baseline-changes.json'), 'utf8'));
+  const first = current.changes[0];
+  const cases = /** @type {[string, any, number, RegExp][]} */ ([
+    ['同じ', current, 0, /公開版の記録 1 件はそのまま残り、0 件が追記されています/],
+    ['公開済みの記録のハッシュを書き換え', { ...current, changes: [{ ...first, files: { ...first.files, 'tests/fixtures/runtime-baseline.json': 'f'.repeat(64) } }] }, 1, /公開済みの記録（1 件目）が書き換えられています/],
+    ['公開版の方が記録が多い（現在の記録で削除）', { ...current, changes: [first, { ...first, date: '2026-12-08', reason: '二件目の記録（試験用）' }] }, 1, /公開版の記録 2 件のうち、1 件が消えています/],
+  ]);
+  for (const [name, pub, code, pattern] of cases) {
+    const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD, 'docs/baseline-changes.json': JSON.stringify(pub) } } });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, code, `${name}: ${r.out}`);
+      assert.match(r.out, pattern, name);
+    } finally { await api.close(); }
+  }
+});
+
+test('P1-M05: 公開版に記録が無ければ、追記のみの確認は省略する（記録の起点）', async () => {
+  const api = await mockApi(published());
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /公開版に記録が無いため、確認を省略しました（記録の起点）/);
+  } finally { await api.close(); }
 });

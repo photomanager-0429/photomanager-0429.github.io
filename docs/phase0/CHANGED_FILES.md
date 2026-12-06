@@ -40,6 +40,11 @@
 ### テスト
 `tests/helpers/`（`app.mjs`・`static-server.mjs`・`png.mjs`）／`tests/e2e/`（7ファイル）／`tests/security/`（1）／`tests/static/`（1）／`tests/master/`（1）／`tests/scripts/`（1）／`tests/perf/`（1）／`tests/fixtures/`（基準4ファイル）
 
+### 2026-12-07 の更新分（Phase 1A-0・Phase 0 の締め）
+- `docs/phase0/{PHASE_GATE,UNVERIFIED,RESIDUAL_RISKS,TEST_RESULTS,CHANGED_FILES,AUDIT_TRACE}.md`・`docs/phase0/SHA256SUMS.txt`（GitHub 上での確認結果、持ち越し、Phase 1 の作業番号、R-21・R-22・U-33 を記録）
+- `HOW_TO_ADD_EVENT.md`（衣装を1つずつ追加する暫定運用）
+- 文書のみ。アプリ本体・スクリプト・テスト・ワークフローは r8.2 から変更なし
+
 ### 2026-12-06 の更新分（r8.2・PR #132 r8.1 の実コード監査への対応）
 - `scripts/check-published.mjs`（デプロイ一覧を全ページ読み切って並べ直す・公開版の追加データ 404 は止める）・`tests/scripts/published.test.mjs`
 - `docs/CI.md`・`docs/phase0/{AUDIT_TRACE,CHANGED_FILES,PHASE_GATE,RESIDUAL_RISKS,TEST_RESULTS,UNVERIFIED,SHA256SUMS}`・`docs/phase0/logs/*`

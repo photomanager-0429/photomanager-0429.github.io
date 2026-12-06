@@ -1,0 +1,16 @@
+{
+  "_説明": "基準ファイル（tests/fixtures の4つ）を更新したときの記録です。更新するたびに、changes の末尾に1件追記します（日付・版・理由・更新したファイルの新しい SHA-256）。記録と一致しない基準があると npm run check が失敗します（scripts/check-baselines.mjs）。理由の記載は必要条件で、変更が妥当かどうかは監査で確かめます。",
+  "changes": [
+    {
+      "date": "2026-12-07",
+      "version": "1.01.14",
+      "reason": "記録の起点。Phase 0 終了時点（r8.2・PR #132 のマージ後）の基準。受領した Ver.1.01.14 RC から作成し、Phase 0 の第三者監査を経たもの",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "7798527baaca500941ec5c24c717cb54cbc565adde13afc29bcd797d1115098f",
+        "tests/fixtures/master-baseline.json": "11fa518cc23c7d80a30ec0655d194d60558007d735edc729d2cc0f16f162b08c",
+        "tests/fixtures/security-baseline.json": "89859b564979b9f99bd90a57744520a3c1cb97ba25055ff05aa0b5ba8458c61a",
+        "tests/fixtures/typecheck-baseline.json": "62e954dae4261d23958ac1f7687dffbd4174e610aaaec93b86f1b59b697d8eb5"
+      }
+    }
+  ]
+}

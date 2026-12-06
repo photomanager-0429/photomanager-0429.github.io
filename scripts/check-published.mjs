@@ -14,15 +14,38 @@
  *     （公開用ワークフローは、checkout の ref 指定を禁止しているので、公開物はそのコミットと一致する）。
  *  3. 取得したデータから基準を作り、現在のデータと比べる（固定基準との比較は master:validate が別に行う＝二重保護）。
  *
+ * 未公開の追加との比較（Phase 1A-2。RESIDUAL_RISKS R-21）:
+ *  公開版との比較は、公開に成功したセットしか守れない。衣装を続けて追加すると、前の追加が公開される前に、
+ *  前の追加を含まない全文で上書きされることがある（追加ツールは公開中のデータから全文を作るため）。
+ *  また、公開の待機中の実行は新しい実行に置き換えられ、CI も古い実行を取り消すので、途中のコミットの検査は走らないことがある。
+ *  そこで、比較 API で「最後に公開に成功したコミット … 現在のコミット（GITHUB_SHA）」の範囲を取り、範囲内の各コミットの
+ *  data/events-add.json に一度でも現れた未公開の ID が、現在のデータ（events.json・events-add.json のどちらか）に残っていることを確かめる。
+ *  - 未公開の行の項目（sort など）の修正は止めない（まだ利用者のデータが結びついていないため。HOW_TO_ADD_EVENT.md の運用どおり）。
+ *  - ただし、同じ ID の衣装名（work・officialName）が基準の版から変わったら止める（P1-H01）。追加ツールは手元の公開データから
+ *    ID と sort を決めるので、別の端末や古い公開データからは、同じ ID・同じ sort で別の衣装ができる（公開済みのセットでも起きる）。
+ *    基準の版は、公開済みなら公開版、未公開なら範囲で最初に現れた版。
+ *  - 意図した取り下げ・衣装名の変更は docs/data-corrections.json に書く。取り下げは公開中のコミットと消える行の内容に、
+ *    衣装名の変更は変更前後の衣装名に結び付けるので、古い記録は別の事故を通さない（P1-M01）。公開済みのセットは取り下げられない（R-18）。
+ *  - 途中の版の 404 は、ディレクトリ一覧で不存在を確かめてから外す。一覧にあるのに取得できなければ止める（P1-M02）。
+ *  - 範囲が 100 件・デプロイが 4000 件を超えたら警告する（上限到達時の復旧手順は docs/CI.md。P1-M03）。
+ *
+ * 基準更新の記録（P1-M05）: 公開版の docs/baseline-changes.json の各件が、現在の記録の先頭に同じ内容で残っていること（追記のみ）。
+ *  - 範囲が「先行」でない（現在のコミットが公開中のコミットより古い・履歴が分かれている）ときは止める（古い版を公開しない）。
+ *  - 途中のコミットの events-add.json が無い・JSON として壊れている場合は、その版だけ比較から外して警告する
+ *    （止めると、その版が範囲から抜けるまで公開できなくなるため）。
+ *
+ * デプロイの状態の記録（Phase 1A-3。RESIDUAL_RISKS R-20）: 新しいデプロイ数件の状態をログに出す（比較先の選び方を実データで確かめる材料）。
+ *
  * 失敗時は止める（fail closed）: API の失敗・レート制限・公開成功の記録が無い・公開版のデータ（events.json・events-add.json）を
  * 取得できない場合は、終了コード 2 で失敗する。
- * 終了コード: 0=問題なし / 1=公開済みセットの変更・削除を検出 / 2=実行できない（公開は止まる）
+ * 終了コード: 0=問題なし / 1=公開済みセットの変更・削除、未公開の追加の消失、古いコミットを検出 / 2=実行できない（公開は止まる）
  *
- * 環境変数: GITHUB_REPOSITORY（owner/repo）・GH_TOKEN（読み取り専用の github.token）・GITHUB_API_URL（既定 https://api.github.com）
- *           PM_PAGES_ENVIRONMENT（既定 github-pages）・PM_API_RETRY_DELAY_MS（試験用）
+ * 環境変数: GITHUB_REPOSITORY（owner/repo）・GITHUB_SHA（現在のコミット。Actions が設定する）・GH_TOKEN（読み取り専用の github.token）
+ *           GITHUB_API_URL（既定 https://api.github.com）・PM_PAGES_ENVIRONMENT（既定 github-pages）・PM_API_RETRY_DELAY_MS（試験用）
  * --require が無く、GitHub Actions の外（GITHUB_REPOSITORY 未設定）なら、何もせずスキップする（ローカル実行用）。
  * Node 標準機能のみを使う（依存パッケージのコードが動く前に実行できる）。
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +54,21 @@ import { resolveRoot, report, EXIT } from './lib/paths.mjs';
 import { loadMasterData, makeBaseline, validateMasterData } from './lib/master-data.mjs';
 
 const LABEL = '公開版との比較';
+const RANGE_LABEL = '未公開の追加との比較';
 const MAX_DEPLOYMENTS = 100;
+/** 訂正記録（意図して未公開の行を取り下げる・衣装名を変えるときだけ書く） */
+export const CORRECTIONS_FILE = 'docs/data-corrections.json';
+/** 基準更新の記録（公開版の記録への追記だけであることを確かめる。P1-M05） */
+const BASELINE_RECORD = 'docs/baseline-changes.json';
+/** 範囲のコミットがこの件数を超えたら警告する（上限 500 件の手前。P1-M03） */
+const RANGE_WARN = 100;
+/** デプロイがこの件数を超えたら警告する（上限 5000 件の手前。P1-M03） */
+const DEPLOY_WARN = 4000;
+/** ログに状態を出す新しいデプロイの件数（1A-3） */
+const RECENT_LOG = 5;
+/** 比較範囲のコミットを何ページまで読むか（100件×5＝500件。超えたら止める） */
+const MAX_RANGE_PAGES = 5;
+const SHA_RE = /^[0-9a-f]{40}$/;
 
 class ApiError extends Error {}
 
@@ -96,18 +133,20 @@ async function readPage(request, base, page) {
 }
 
 /**
- * デプロイが「公開に成功した」状態を持つか（状態の一覧もページ単位で最後まで読む）。
+ * デプロイの状態の一覧を、ページ単位で最後まで読む（API が返す順のまま）。
  * success は、そのデプロイが一度公開に成功したことを表す。後のデプロイが成功すると inactive が付くが、
  * 新しい順に見て最初に success を持つデプロイが「いま配信されている版」なので、inactive は判定に使わない。
  * @param {(p: string, o?: any) => Promise<any>} request
  * @param {string} repo
  * @param {number|string} id
+ * @returns {Promise<string[]>}
  */
-async function hasSuccess(request, repo, id) {
+async function readStates(request, repo, id) {
+  /** @type {string[]} */ const states = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const statuses = await readPage(request, `/repos/${repo}/deployments/${id}/statuses?`, page);
-    if (statuses.some((s) => s && s.state === 'success')) return true;
-    if (statuses.length < MAX_DEPLOYMENTS) return false;
+    for (const s of statuses) states.push(String(s && s.state));
+    if (statuses.length < MAX_DEPLOYMENTS) return states;
   }
   throw new ApiError(`デプロイ ${id} の状態が多すぎて最後まで読めません`);
 }
@@ -140,20 +179,271 @@ export async function findLastSuccessfulDeployment(request, repo, environment) {
     byId.set(String(d.id), d); // ページの境目で重複して返っても1件として扱う
   }
   const sorted = [...byId.values()].sort((a, b) => created(b) - created(a) || Number(b.id) - Number(a.id));
+  /** @type {Map<string, string[]>} */ const states = new Map();
+  const statesOf = async (/** @type {any} */ d) => {
+    const key = String(d.id);
+    if (!states.has(key)) states.set(key, await readStates(request, repo, d.id));
+    return /** @type {string[]} */ (states.get(key));
+  };
   let checked = 0;
+  /** @type {any} */ let found = null;
   for (const d of sorted) {
     checked += 1;
-    if (await hasSuccess(request, repo, d.id)) {
-      if (!/^[0-9a-f]{40}$/.test(String(d.sha))) throw new ApiError(`デプロイ ${d.id} のコミットSHAが不正です`);
-      return { id: d.id, sha: String(d.sha), createdAt: String(d.created_at), checked, total: sorted.length };
+    if ((await statesOf(d)).includes('success')) { found = d; break; }
+  }
+  if (!found) return null;
+  if (!SHA_RE.test(String(found.sha))) throw new ApiError(`デプロイ ${found.id} のコミットSHAが不正です`);
+  // 1A-3: 新しいデプロイ数件の状態を記録する（比較先の選び方〔L-07〕を実データで確かめる材料）
+  /** @type {string[]} */ const recent = [];
+  for (const d of sorted.slice(0, RECENT_LOG)) {
+    const mark = d === found ? '（比較先）' : '';
+    recent.push(`  デプロイ ${d.id}${mark}・作成 ${d.created_at}・コミット ${String(d.sha).slice(0, 7)}・状態（API の返す順）: ${(await statesOf(d)).join(', ') || 'なし'}`);
+  }
+  return { id: found.id, sha: String(found.sha), createdAt: String(found.created_at), checked, total: sorted.length, recent };
+}
+
+/**
+ * 比較 API で「公開中のコミット...現在のコミット」の範囲を読む（ページ送りで最後まで）。
+ * @param {(p: string, o?: any) => Promise<any>} request
+ * @param {string} repo
+ * @param {string} base 公開中のコミット
+ * @param {string} head 現在のコミット
+ * @returns {Promise<{status: string, commits: string[]}>}
+ */
+export async function readRange(request, repo, base, head) {
+  if (base === head) return { status: 'identical', commits: [] };
+  /** @type {string[]} */ const shas = [];
+  let status = '';
+  let total = -1;
+  for (let page = 1; page <= MAX_RANGE_PAGES; page++) {
+    const r = await request(`/repos/${repo}/compare/${base}...${head}?per_page=100&page=${page}`);
+    if (!r || typeof r.status !== 'string' || !Array.isArray(r.commits) || !Number.isInteger(r.total_commits)) {
+      throw new ApiError('比較 API の応答の形式が想定外です');
+    }
+    if (page === 1) { status = r.status; total = r.total_commits; }
+    if (status !== 'ahead') return { status, commits: [] };
+    for (const c of r.commits) {
+      if (!c || !SHA_RE.test(String(c.sha))) throw new ApiError('比較 API が返したコミットSHAが不正です');
+      if (!shas.includes(String(c.sha))) shas.push(String(c.sha));
+    }
+    if (shas.length >= total || r.commits.length < 100) break;
+  }
+  if (shas.length !== total) {
+    throw new ApiError(`公開中のコミットから現在までのコミット（${total} 件）を読み切れません（${shas.length} 件）。比較できないので公開を止めます`);
+  }
+  return { status, commits: shas };
+}
+
+/** キーを並べ替えた JSON（同じ内容なら同じ文字列になる） */
+export function canonical(/** @type {unknown} */ value) {
+  /** @type {(v: any) => any} */
+  const sort = (v) => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object'
+    ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
+  return JSON.stringify(sort(value));
+}
+const sha256 = (/** @type {string} */ text) => crypto.createHash('sha256').update(text).digest('hex');
+/** 行の内容のハッシュ（取り下げ記録が「どの内容の行」を取り下げるかを示す） */
+export const entryHash = (/** @type {any} */ entry) => sha256(canonical(entry));
+/** 衣装の同一性（衣装名）のハッシュ。ID が同じでも、ここが変われば別の衣装とみなす（P1-H01） */
+export const identityHash = (/** @type {any} */ entry) => sha256(canonical({ work: entry && entry.work !== undefined ? entry.work : null, officialName: entry && entry.officialName !== undefined ? entry.officialName : null }));
+const nameOf = (/** @type {any} */ e) => String((e && (e.work || e.officialName)) || '（名前なし）');
+
+/**
+ * 訂正記録（docs/data-corrections.json）を読む。無ければ空。形式の誤りは検査の失敗として返す。
+ *  withdraw: まだ公開されていない行を意図して取り下げる。公開中のコミット（base）と、消える行の内容（entry）に結び付ける。
+ *            公開に成功して比較の起点が動くと、古い記録は効かなくなる（P1-M01）。
+ *  identity: 同じ ID の衣装名を意図して変える。変更前（from）と変更後（to）の衣装名のハッシュに結び付ける。
+ * @param {string} root
+ */
+export function readCorrections(root) {
+  /** @type {Map<string, string>} */ const withdraw = new Map();
+  /** @type {Map<string, string>} */ const identity = new Map();
+  /** @type {string[]} */ const errors = [];
+  /** @type {string[]} */ const withdrawIds = [];
+  const file = path.join(root, CORRECTIONS_FILE);
+  if (!fs.existsSync(file)) return { withdraw, identity, withdrawIds, errors };
+  /** @type {any} */ let json;
+  try {
+    json = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    errors.push(`${RANGE_LABEL}: ${CORRECTIONS_FILE} を JSON として読めません（${error instanceof Error ? error.message : String(error)}）`);
+    return { withdraw, identity, withdrawIds, errors };
+  }
+  if (!json || typeof json !== 'object' || !Array.isArray(json.withdraw) || !Array.isArray(json.identity)) {
+    errors.push(`${RANGE_LABEL}: ${CORRECTIONS_FILE} に withdraw と identity の配列がありません`);
+    return { withdraw, identity, withdrawIds, errors };
+  }
+  const H64 = /^[0-9a-f]{64}$/;
+  /** @param {any} w @param {string} where */
+  const common = (w, where) => {
+    if (!w || typeof w.id !== 'string' || !w.id.trim()) { errors.push(`${RANGE_LABEL}: ${where} に id がありません`); return false; }
+    if (typeof w.reason !== 'string' || w.reason.trim().length < 5 || w.reason.includes('（理由）')) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）に理由（reason・5文字以上）がありません`); return false; }
+    if (typeof w.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(w.date)) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の date が YYYY-MM-DD ではありません`); return false; }
+    return true;
+  };
+  json.withdraw.forEach((/** @type {any} */ w, /** @type {number} */ i) => {
+    const where = `${CORRECTIONS_FILE} の withdraw ${i + 1} 件目`;
+    if (!common(w, where)) return;
+    if (!SHA_RE.test(String(w.base)) || !H64.test(String(w.entry))) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の base（公開中のコミット）か entry（行のハッシュ）が不正です`); return; }
+    withdraw.set(`${w.id}|${w.base}|${w.entry}`, w.reason.trim());
+    withdrawIds.push(w.id);
+  });
+  json.identity.forEach((/** @type {any} */ w, /** @type {number} */ i) => {
+    const where = `${CORRECTIONS_FILE} の identity ${i + 1} 件目`;
+    if (!common(w, where)) return;
+    if (!H64.test(String(w.from)) || !H64.test(String(w.to))) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の from・to（衣装名のハッシュ）が不正です`); return; }
+    identity.set(`${w.id}|${w.from}|${w.to}`, w.reason.trim());
+  });
+  return { withdraw, identity, withdrawIds, errors };
+}
+
+/**
+ * 途中のコミットの events-add.json が 404 のとき、ディレクトリ一覧で本当に無いことを確かめる（P1-M02）。
+ * 一覧にファイルがあるのに取得できない（食い違い）なら、取得不能として止める。一覧も 404 なら data/ ごと無い（不存在）とみなす。
+ * @param {(p: string, o?: any) => Promise<any>} request @param {string} repo @param {string} sha
+ */
+async function confirmAbsent(request, repo, sha) {
+  const listing = await request(`/repos/${repo}/contents/data?ref=${encodeURIComponent(sha)}`, { allow404: true });
+  if (listing === null) return;
+  if (!Array.isArray(listing)) throw new ApiError(`コミット ${sha.slice(0, 7)} の data/ の一覧の形式が想定外です`);
+  if (listing.some((f) => f && f.name === 'events-add.json')) {
+    throw new ApiError(`コミット ${sha.slice(0, 7)} の data/events-add.json は一覧にあるのに取得できません（404）。比較できないので公開を止めます。時間をおいて再実行してください`);
+  }
+}
+
+/**
+ * 未公開の追加との比較（1A-2）と、衣装の同一性の確認（P1-H01）。
+ * @param {(p: string, o?: any) => Promise<any>} request
+ * @param {string} root
+ * @param {{repo: string, head: string}} cfg
+ * @param {string} publishedSha
+ * @param {any[]} publishedEntries 公開版のイベント（マスター＋追加）
+ */
+async function checkAdditions(request, root, cfg, publishedSha, publishedEntries) {
+  /** @type {string[]} */ const errors = [];
+  /** @type {string[]} */ const warnings = [];
+  /** @type {string[]} */ const info = [];
+  const range = await readRange(request, cfg.repo, publishedSha, cfg.head);
+  if (range.status === 'behind') {
+    errors.push(`${RANGE_LABEL}: このコミット（${cfg.head.slice(0, 7)}）は、公開中のコミット（${publishedSha.slice(0, 7)}）より古いため、公開しません。より新しい版がすでに公開されています（公開中の版はそのままで、問題はありません）。古い実行を再実行した場合は、最新の実行を使ってください`);
+    return { errors, warnings, info };
+  }
+  if (range.status === 'diverged') {
+    errors.push(`${RANGE_LABEL}: このコミット（${cfg.head.slice(0, 7)}）は、公開中のコミット（${publishedSha.slice(0, 7)}）を含んでいません（履歴が分かれています）。公開中の変更が消えるおそれがあるので止めます`);
+    return { errors, warnings, info };
+  }
+  if (range.status === 'identical') {
+    info.push('範囲: 現在のコミットは公開中のコミットと同じです');
+    return { errors, warnings, info };
+  }
+  if (range.status !== 'ahead') throw new ApiError(`比較 API の状態が想定外です（${range.status}）`);
+  if (range.commits.length > RANGE_WARN) {
+    warnings.push(`${RANGE_LABEL}: 公開に成功していないコミットが ${range.commits.length} 件あります。${MAX_RANGE_PAGES * 100} 件を超えると比較できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
+  }
+
+  /** @type {Map<string, any>} */ const published = new Map(publishedEntries.map((e) => [String(e && e.id), e]));
+  /** @type {Map<string, {sha: string, entry: any}>} 未公開の ID → 範囲で最初に現れた版 */ const first = new Map();
+  /** @type {Map<string, {sha: string, entry: any}>} 未公開の ID → 範囲で最後に現れた版 */ const last = new Map();
+  let versions = 0;
+  for (const sha of range.commits) { // 比較 API は古い順に返す
+    if (sha === cfg.head) continue; // 現在のコミットは手元のファイルを使う
+    const text = await request(`/repos/${cfg.repo}/contents/data/events-add.json?ref=${encodeURIComponent(sha)}`, { raw: true, allow404: true });
+    if (text === null) {
+      await confirmAbsent(request, cfg.repo, sha);
+      warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} に data/events-add.json がありません（一覧で不存在を確認。この版は比較から外しました）`);
+      continue;
+    }
+    /** @type {any} */ let json;
+    try { json = JSON.parse(text); } catch {
+      warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} の data/events-add.json は JSON として壊れています（この版は比較から外しました）`); continue;
+    }
+    if (!json || !Array.isArray(json.events)) { warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} の data/events-add.json に events の配列がありません（この版は比較から外しました）`); continue; }
+    versions += 1;
+    for (const e of json.events) {
+      if (!e || typeof e.id !== 'string' || published.has(e.id)) continue;
+      if (!first.has(e.id)) first.set(e.id, { sha, entry: e });
+      last.set(e.id, { sha, entry: e });
     }
   }
-  return null;
+  info.push(`範囲: 公開中のコミットから ${range.commits.length} 件のコミット（events-add.json を読んだ版 ${versions} 件・未公開の追加 ${first.size} 件）`);
+
+  /** @type {Map<string, any>} */ let current;
+  try {
+    const data = loadMasterData(root);
+    current = new Map([...data.events, ...data.additions].map((e) => [String(e && e.id), e]));
+  } catch (error) {
+    errors.push(`${RANGE_LABEL}: 現在のデータを読み込めないため比較できません（${error instanceof Error ? error.message : String(error)}）`);
+    return { errors, warnings, info };
+  }
+  const corrections = readCorrections(root);
+  errors.push(...corrections.errors);
+  for (const id of corrections.withdrawIds) {
+    if (published.has(id)) errors.push(`${RANGE_LABEL}: 公開済みのセット「${id}」は取り下げできません（${CORRECTIONS_FILE} の withdraw から外してください。公開済みのセットは消せません）`);
+  }
+  let used = 0;
+
+  // 未公開の行の消失（R-21）。取り下げ記録は、公開中のコミットと消えた行の内容に結び付ける（P1-M01）
+  for (const [id, seen] of first) {
+    if (current.has(id)) continue;
+    const lost = /** @type {{sha: string, entry: any}} */ (last.get(id));
+    const key = `${id}|${publishedSha}|${entryHash(lost.entry)}`;
+    const reason = corrections.withdraw.get(key);
+    if (reason !== undefined) { used += 1; info.push(`取り下げ記録により、未公開の追加「${id}」が無いことを認めました（理由: ${reason}）`); continue; }
+    const line = JSON.stringify({ id, base: publishedSha, entry: entryHash(lost.entry), reason: '（理由）', date: 'YYYY-MM-DD' });
+    errors.push(`${RANGE_LABEL}: まだ公開されていない追加「${id}」（${nameOf(lost.entry)}・コミット ${seen.sha.slice(0, 7)} で追加）が、現在のデータから消えました。続けて追加したときの上書きの可能性があります。追加ツールで「${nameOf(lost.entry)}」をもう一度入れてから、全文を貼り直してください。意図して取り下げる場合だけ、${CORRECTIONS_FILE} の withdraw に次の1件を追加し、理由と日付を書いてください: ${line}`);
+  }
+
+  // 同じ ID の衣装の入れ替わり（P1-H01）。基準の版は、公開済みなら公開版、未公開なら範囲で最初に現れた版
+  /** @type {[string, any, string][]} */ const references = [];
+  for (const [id, entry] of published) references.push([id, entry, '公開済み']);
+  for (const [id, seen] of first) references.push([id, seen.entry, `未公開・コミット ${seen.sha.slice(0, 7)} で追加`]);
+  for (const [id, before, where] of references) {
+    const now = current.get(id);
+    if (!now) continue; // 消失は上（未公開）と公開版との比較（公開済み）が扱う
+    const from = identityHash(before);
+    const to = identityHash(now);
+    if (from === to) continue;
+    const reason = corrections.identity.get(`${id}|${from}|${to}`);
+    if (reason !== undefined) { used += 1; info.push(`訂正記録により、「${id}」の衣装名の変更（「${nameOf(before)}」→「${nameOf(now)}」）を認めました（理由: ${reason}）`); continue; }
+    const line = JSON.stringify({ id, from, to, reason: '（理由）', date: 'YYYY-MM-DD' });
+    errors.push(`${RANGE_LABEL}: 「${id}」（${where}）の衣装名が「${nameOf(before)}」から「${nameOf(now)}」に変わりました。別の端末や古い公開データで同じ ID が作られ、別の衣装で上書きされた可能性があります。先に追加した「${nameOf(before)}」を同じ ID に戻し、新しい衣装には別の ID（2本目など）を付けてください。名前の誤りを直すなど意図した変更の場合だけ、${CORRECTIONS_FILE} の identity に次の1件を追加し、理由と日付を書いてください: ${line}`);
+  }
+  const total = corrections.withdraw.size + corrections.identity.size;
+  if (total > used) info.push(`訂正記録 ${total} 件のうち ${total - used} 件は、今回の比較の対象外です（過去の記録・別の範囲の記録は効きません）`);
+  return { errors, warnings, info };
+}
+
+/**
+ * 基準更新の記録（docs/baseline-changes.json）が、公開版の記録への追記だけであること（P1-M05）。
+ * 公開版の記録の各件が、現在の記録の先頭から同じ順・同じ内容で残っていなければ失敗にする。
+ * @param {string|null} publishedText 公開版の記録（無ければ null）
+ * @param {string} root
+ */
+export function checkRecordAppendOnly(publishedText, root) {
+  /** @type {string[]} */ const errors = [];
+  /** @type {string[]} */ const info = [];
+  const label = '基準更新の記録（追記のみ）';
+  if (publishedText === null) { info.push(`${label}: 公開版に記録が無いため、確認を省略しました（記録の起点）`); return { errors, info }; }
+  /** @type {any} */ let pub;
+  try { pub = JSON.parse(publishedText); } catch (error) {
+    throw new ApiError(`公開版の ${BASELINE_RECORD} を読めません（${error instanceof Error ? error.message : String(error)}）`);
+  }
+  /** @type {any} */ let now = null;
+  try { now = JSON.parse(fs.readFileSync(path.join(root, BASELINE_RECORD), 'utf8')); } catch { /* 下で失敗にする */ }
+  const before = pub && Array.isArray(pub.changes) ? pub.changes : [];
+  const after = now && Array.isArray(now.changes) ? now.changes : null;
+  if (!after) { errors.push(`${label}: 現在の ${BASELINE_RECORD} を読めません`); return { errors, info }; }
+  if (after.length < before.length) errors.push(`${label}: 公開版の記録 ${before.length} 件のうち、${before.length - after.length} 件が消えています。記録は末尾への追記だけにしてください`);
+  for (let i = 0; i < Math.min(before.length, after.length); i++) {
+    if (canonical(before[i]) !== canonical(after[i])) errors.push(`${label}: 公開済みの記録（${i + 1} 件目）が書き換えられています。記録は書き換えず、末尾に追記してください`);
+  }
+  if (!errors.length) info.push(`${label}: 公開版の記録 ${before.length} 件はそのまま残り、${after.length - before.length} 件が追記されています`);
+  return { errors, info };
 }
 
 /**
  * @param {string} root
- * @param {{repo: string, token: string, api: string, environment: string, retryDelayMs: number}} cfg
+ * @param {{repo: string, head: string, token: string, api: string, environment: string, retryDelayMs: number}} cfg
  */
 export async function checkPublished(root, cfg) {
   /** @type {string[]} */ const errors = [];
@@ -163,6 +453,8 @@ export async function checkPublished(root, cfg) {
   const deployment = await findLastSuccessfulDeployment(request, cfg.repo, cfg.environment);
   if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、公開に成功したデプロイの記録が見つかりません。比較できないので公開を止めます`);
   info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（全 ${deployment.total} 件を作成日時の新しい順に並べて ${deployment.checked} 件目）`);
+  info.push(`新しいデプロイ ${deployment.recent.length} 件の状態:`, ...deployment.recent);
+  if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * MAX_DEPLOYMENTS} 件を超えると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
 
   const ref = encodeURIComponent(deployment.sha);
   const events = await request(`/repos/${cfg.repo}/contents/data/events.json?ref=${ref}`, { raw: true, allow404: true });
@@ -194,6 +486,14 @@ export async function checkPublished(root, cfg) {
     warnings.push(...result.warnings.filter((m) => m.startsWith(`${LABEL}:`)));
     const others = result.errors.filter((m) => !m.startsWith(`${LABEL}:`)).length;
     if (others) info.push(`（マスターデータ自体の不備 ${others} 件は master:validate が報告します）`);
+    const range = await checkAdditions(request, root, cfg, deployment.sha, [...published.events, ...published.additions]);
+    errors.push(...range.errors);
+    warnings.push(...range.warnings);
+    info.push(...range.info);
+    const record = await request(`/repos/${cfg.repo}/contents/${BASELINE_RECORD}?ref=${ref}`, { raw: true, allow404: true });
+    const appendOnly = checkRecordAppendOnly(record, root);
+    errors.push(...appendOnly.errors);
+    info.push(...appendOnly.info);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -217,8 +517,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`ENV   GITHUB_REPOSITORY の形式が不正です: ${repo}`);
     process.exit(EXIT.ENV);
   }
+  const head = process.env.GITHUB_SHA || '';
+  if (!SHA_RE.test(head)) {
+    console.error(`ENV   ${LABEL}を実行できません: GITHUB_SHA（現在のコミット）がありません・形式が不正です（GitHub Actions の中で実行してください）`);
+    process.exit(EXIT.ENV);
+  }
   const cfg = {
     repo,
+    head,
     token: process.env.GH_TOKEN || '',
     api: process.env.GITHUB_API_URL || 'https://api.github.com',
     environment: process.env.PM_PAGES_ENVIRONMENT || 'github-pages',

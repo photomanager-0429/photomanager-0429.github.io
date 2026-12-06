@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "npm run version:check && npm run master:validate && npm run security:scan && npm run workflows:check && npm run runtime:verify",
+    "check": "npm run version:check && npm run master:validate && npm run security:scan && npm run workflows:check && npm run runtime:verify && npm run baselines:verify",
     "version:check": "node scripts/version.mjs check",
     "master:validate": "node scripts/validate-master-data.mjs",
     "master:baseline": "node scripts/validate-master-data.mjs --update-baseline",
@@ -16,6 +16,7 @@
     "workflows:check": "node scripts/check-workflows.mjs",
     "runtime:verify": "node scripts/verify-runtime.mjs",
     "runtime:baseline": "node scripts/verify-runtime.mjs --update-baseline",
+    "baselines:verify": "node scripts/check-baselines.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && node scripts/typecheck-runtime.mjs",
     "typecheck:baseline": "node scripts/typecheck-runtime.mjs --update-baseline",

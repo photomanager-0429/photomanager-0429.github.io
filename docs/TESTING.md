@@ -74,6 +74,7 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 
 既存 ID の保護は二重です（r8）。
 1. **公開版との比較（`npm run published:check`）**: GitHub のデプロイ履歴から「最後に公開に成功したデプロイ」のコミットを特定し、そのコミット時点の `events.json`・`events-add.json` と比べます。公開済みのセットの ID・sort・カテゴリ・ポジション・除外メンバーの変更や削除は、公開前に止まります。追加したセットも、公開に成功した時点から保護されます。CDN のキャッシュには頼りません。GitHub Actions の中でだけ動き（公開用ワークフローと CI の static ジョブ）、ローカルではスキップします。API の失敗・レート制限・公開成功の記録が無い場合は、公開を止めます（fail closed）。
+   - **未公開の追加との比較**（Phase 1A-2）: 最後に公開に成功したコミットから現在のコミットまでの全コミットの `events-add.json` に現れた未公開の ID が、現在のデータに残っていることを確かめます（続けて追加したときの上書きを止める）。同じ ID の衣装名の変更（別の端末・古い公開データからの ID 衝突）も止めます。意図した取り下げ・衣装名の変更は `docs/data-corrections.json`。現在のコミットが公開中より古い・履歴が分かれている場合も止めます。公開版の基準更新の記録が書き換えられていないこと（追記のみ）も確かめます。試験は `tests/scripts/published.test.mjs`（模擬 API）。
 2. **固定基準との比較（`master:validate`）**: 受領時の 260 件と、これまでに取り込んだ追加分（2026年12月時点で計 264 件）を、`tests/fixtures/master-baseline.json` で保護します。
 
 その他:
@@ -87,3 +88,6 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 `security-scan` / `typecheck-runtime` / `check-workflows` など `scripts/` の検査は次の規約です。
 - `0` = 合格 / `1` = 検査が問題を見つけた / `2` = **検査を実行できなかった**（依存パッケージ不足・tsc 異常終了など。`npm ci` を実行してください）
 - 負例テスト（わざと壊して失敗を確認する試験）は「0以外」ではなく `1` とメッセージで確認します。依存不足で「失敗したように見えるだけ」の誤合格を防ぐためです。
+
+## 基準更新の記録（Phase 1A-7）
+`npm run baselines:verify`（`npm run check` に含む）は、基準ファイル4つ（`tests/fixtures` のランタイム・マスター・セキュリティ・型）の SHA-256 が `docs/baseline-changes.json` の最後の記録と一致することを確かめます。記録のない基準更新は失敗します。試験は `tests/scripts/baselines.test.mjs`。
