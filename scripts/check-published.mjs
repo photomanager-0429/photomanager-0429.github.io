@@ -24,12 +24,16 @@
  *  - ただし、同じ ID の衣装名（work・officialName）が基準の版から変わったら止める（P1-H01）。追加ツールは手元の公開データから
  *    ID と sort を決めるので、別の端末や古い公開データからは、同じ ID・同じ sort で別の衣装ができる（公開済みのセットでも起きる）。
  *    基準の版は、公開済みなら公開版、未公開なら範囲で最初に現れた版。
- *  - 意図した取り下げ・衣装名の変更は docs/data-corrections.json に書く。取り下げは公開中のコミットと消える行の内容に、
- *    衣装名の変更は変更前後の衣装名に結び付けるので、古い記録は別の事故を通さない（P1-M01）。公開済みのセットは取り下げられない（R-18）。
+ *  - 意図した取り下げ・衣装名の変更は docs/data-corrections.json に書く。どの記録も、書いたときの公開中のコミット（base）の間だけ
+ *    有効で、公開に成功して比較の起点が進むと効かなくなり、検査にも影響しない（期限切れ。P1-M01）。取り下げはさらに「その行が
+ *    最後にあったコミット」に、衣装名の変更は変更前後の衣装名に結び付けるので、同じ内容の再追加の後の消失などは通さない。
+ *    公開済みのセットは取り下げられない（R-18）。
  *  - 途中の版の 404 は、ディレクトリ一覧で不存在を確かめてから外す。一覧にあるのに取得できなければ止める（P1-M02）。
  *  - 範囲が 100 件・デプロイが 4000 件を超えたら警告する（上限到達時の復旧手順は docs/CI.md。P1-M03）。
  *
  * 基準更新の記録（P1-M05）: 公開版の docs/baseline-changes.json の各件が、現在の記録の先頭に同じ内容で残っていること（追記のみ）。
+ *  公開版の記録の形式が想定外なら止める。404 のときは、docs/ の一覧で不存在を確かめ、さらに公開版に基準記録の検査
+ *  （scripts/check-baselines.mjs）が無い場合だけ「記録の起点（初回導入）」として確認を省く。検査があるのに記録が無ければ止める。
  *  - 範囲が「先行」でない（現在のコミットが公開中のコミットより古い・履歴が分かれている）ときは止める（古い版を公開しない）。
  *  - 途中のコミットの events-add.json が無い・JSON として壊れている場合は、その版だけ比較から外して警告する
  *    （止めると、その版が範囲から抜けるまで公開できなくなるため）。
@@ -242,36 +246,34 @@ export function canonical(/** @type {unknown} */ value) {
   return JSON.stringify(sort(value));
 }
 const sha256 = (/** @type {string} */ text) => crypto.createHash('sha256').update(text).digest('hex');
-/** 行の内容のハッシュ（取り下げ記録が「どの内容の行」を取り下げるかを示す） */
-export const entryHash = (/** @type {any} */ entry) => sha256(canonical(entry));
 /** 衣装の同一性（衣装名）のハッシュ。ID が同じでも、ここが変われば別の衣装とみなす（P1-H01） */
 export const identityHash = (/** @type {any} */ entry) => sha256(canonical({ work: entry && entry.work !== undefined ? entry.work : null, officialName: entry && entry.officialName !== undefined ? entry.officialName : null }));
 const nameOf = (/** @type {any} */ e) => String((e && (e.work || e.officialName)) || '（名前なし）');
 
 /**
  * 訂正記録（docs/data-corrections.json）を読む。無ければ空。形式の誤りは検査の失敗として返す。
- *  withdraw: まだ公開されていない行を意図して取り下げる。公開中のコミット（base）と、消える行の内容（entry）に結び付ける。
- *            公開に成功して比較の起点が動くと、古い記録は効かなくなる（P1-M01）。
- *  identity: 同じ ID の衣装名を意図して変える。変更前（from）と変更後（to）の衣装名のハッシュに結び付ける。
+ *  どの記録も base（書いたときの公開中のコミット）を持ち、base が今の公開中のコミットと同じ間だけ有効（P1-M01）。
+ *  withdraw: まだ公開されていない行を意図して取り下げる。commit（その行が最後にあったコミット）に結び付ける。
+ *  identity: 同じ ID の衣装名を意図して変える。from・to（変更前後の衣装名のハッシュ）に結び付ける。
  * @param {string} root
+ * @returns {{withdraw: {id: string, base: string, commit: string, reason: string}[], identity: {id: string, base: string, from: string, to: string, reason: string}[], errors: string[]}}
  */
 export function readCorrections(root) {
-  /** @type {Map<string, string>} */ const withdraw = new Map();
-  /** @type {Map<string, string>} */ const identity = new Map();
+  /** @type {{id: string, base: string, commit: string, reason: string}[]} */ const withdraw = [];
+  /** @type {{id: string, base: string, from: string, to: string, reason: string}[]} */ const identity = [];
   /** @type {string[]} */ const errors = [];
-  /** @type {string[]} */ const withdrawIds = [];
   const file = path.join(root, CORRECTIONS_FILE);
-  if (!fs.existsSync(file)) return { withdraw, identity, withdrawIds, errors };
+  if (!fs.existsSync(file)) return { withdraw, identity, errors };
   /** @type {any} */ let json;
   try {
     json = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
     errors.push(`${RANGE_LABEL}: ${CORRECTIONS_FILE} を JSON として読めません（${error instanceof Error ? error.message : String(error)}）`);
-    return { withdraw, identity, withdrawIds, errors };
+    return { withdraw, identity, errors };
   }
   if (!json || typeof json !== 'object' || !Array.isArray(json.withdraw) || !Array.isArray(json.identity)) {
     errors.push(`${RANGE_LABEL}: ${CORRECTIONS_FILE} に withdraw と identity の配列がありません`);
-    return { withdraw, identity, withdrawIds, errors };
+    return { withdraw, identity, errors };
   }
   const H64 = /^[0-9a-f]{64}$/;
   /** @param {any} w @param {string} where */
@@ -279,22 +281,22 @@ export function readCorrections(root) {
     if (!w || typeof w.id !== 'string' || !w.id.trim()) { errors.push(`${RANGE_LABEL}: ${where} に id がありません`); return false; }
     if (typeof w.reason !== 'string' || w.reason.trim().length < 5 || w.reason.includes('（理由）')) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）に理由（reason・5文字以上）がありません`); return false; }
     if (typeof w.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(w.date)) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の date が YYYY-MM-DD ではありません`); return false; }
+    if (!SHA_RE.test(String(w.base))) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の base（書いたときの公開中のコミット）が不正です`); return false; }
     return true;
   };
   json.withdraw.forEach((/** @type {any} */ w, /** @type {number} */ i) => {
     const where = `${CORRECTIONS_FILE} の withdraw ${i + 1} 件目`;
     if (!common(w, where)) return;
-    if (!SHA_RE.test(String(w.base)) || !H64.test(String(w.entry))) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の base（公開中のコミット）か entry（行のハッシュ）が不正です`); return; }
-    withdraw.set(`${w.id}|${w.base}|${w.entry}`, w.reason.trim());
-    withdrawIds.push(w.id);
+    if (!SHA_RE.test(String(w.commit))) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の commit（その行が最後にあったコミット）が不正です`); return; }
+    withdraw.push({ id: w.id, base: w.base, commit: w.commit, reason: w.reason.trim() });
   });
   json.identity.forEach((/** @type {any} */ w, /** @type {number} */ i) => {
     const where = `${CORRECTIONS_FILE} の identity ${i + 1} 件目`;
     if (!common(w, where)) return;
     if (!H64.test(String(w.from)) || !H64.test(String(w.to))) { errors.push(`${RANGE_LABEL}: ${where}（${w.id}）の from・to（衣装名のハッシュ）が不正です`); return; }
-    identity.set(`${w.id}|${w.from}|${w.to}`, w.reason.trim());
+    identity.push({ id: w.id, base: w.base, from: w.from, to: w.to, reason: w.reason.trim() });
   });
-  return { withdraw, identity, withdrawIds, errors };
+  return { withdraw, identity, errors };
 }
 
 /**
@@ -377,8 +379,12 @@ async function checkAdditions(request, root, cfg, publishedSha, publishedEntries
   }
   const corrections = readCorrections(root);
   errors.push(...corrections.errors);
-  for (const id of corrections.withdrawIds) {
-    if (published.has(id)) errors.push(`${RANGE_LABEL}: 公開済みのセット「${id}」は取り下げできません（${CORRECTIONS_FILE} の withdraw から外してください。公開済みのセットは消せません）`);
+  // 有効なのは、書いたときの公開中のコミットが今と同じ記録だけ。それ以外（期限切れ）は検査に影響させない（P1-M01）
+  const withdraws = corrections.withdraw.filter((w) => w.base === publishedSha);
+  const identities = corrections.identity.filter((w) => w.base === publishedSha);
+  const expired = corrections.withdraw.length + corrections.identity.length - withdraws.length - identities.length;
+  for (const w of withdraws) {
+    if (published.has(w.id)) errors.push(`${RANGE_LABEL}: 公開済みのセット「${w.id}」は取り下げできません（${CORRECTIONS_FILE} の withdraw から外してください。公開済みのセットは消せません）`);
   }
   let used = 0;
 
@@ -386,10 +392,10 @@ async function checkAdditions(request, root, cfg, publishedSha, publishedEntries
   for (const [id, seen] of first) {
     if (current.has(id)) continue;
     const lost = /** @type {{sha: string, entry: any}} */ (last.get(id));
-    const key = `${id}|${publishedSha}|${entryHash(lost.entry)}`;
-    const reason = corrections.withdraw.get(key);
-    if (reason !== undefined) { used += 1; info.push(`取り下げ記録により、未公開の追加「${id}」が無いことを認めました（理由: ${reason}）`); continue; }
-    const line = JSON.stringify({ id, base: publishedSha, entry: entryHash(lost.entry), reason: '（理由）', date: 'YYYY-MM-DD' });
+    // 取り下げ記録は「その行が最後にあったコミット」に結び付ける。取り下げた後に同じ内容で再追加して、また消えた場合は効かない
+    const match = withdraws.find((w) => w.id === id && w.commit === lost.sha);
+    if (match) { used += 1; info.push(`取り下げ記録により、未公開の追加「${id}」が無いことを認めました（理由: ${match.reason}）`); continue; }
+    const line = JSON.stringify({ id, base: publishedSha, commit: lost.sha, reason: '（理由）', date: 'YYYY-MM-DD' });
     errors.push(`${RANGE_LABEL}: まだ公開されていない追加「${id}」（${nameOf(lost.entry)}・コミット ${seen.sha.slice(0, 7)} で追加）が、現在のデータから消えました。続けて追加したときの上書きの可能性があります。追加ツールで「${nameOf(lost.entry)}」をもう一度入れてから、全文を貼り直してください。意図して取り下げる場合だけ、${CORRECTIONS_FILE} の withdraw に次の1件を追加し、理由と日付を書いてください: ${line}`);
   }
 
@@ -403,34 +409,65 @@ async function checkAdditions(request, root, cfg, publishedSha, publishedEntries
     const from = identityHash(before);
     const to = identityHash(now);
     if (from === to) continue;
-    const reason = corrections.identity.get(`${id}|${from}|${to}`);
-    if (reason !== undefined) { used += 1; info.push(`訂正記録により、「${id}」の衣装名の変更（「${nameOf(before)}」→「${nameOf(now)}」）を認めました（理由: ${reason}）`); continue; }
-    const line = JSON.stringify({ id, from, to, reason: '（理由）', date: 'YYYY-MM-DD' });
+    const match = identities.find((w) => w.id === id && w.from === from && w.to === to);
+    if (match) { used += 1; info.push(`訂正記録により、「${id}」の衣装名の変更（「${nameOf(before)}」→「${nameOf(now)}」）を認めました（理由: ${match.reason}）`); continue; }
+    const line = JSON.stringify({ id, base: publishedSha, from, to, reason: '（理由）', date: 'YYYY-MM-DD' });
     errors.push(`${RANGE_LABEL}: 「${id}」（${where}）の衣装名が「${nameOf(before)}」から「${nameOf(now)}」に変わりました。別の端末や古い公開データで同じ ID が作られ、別の衣装で上書きされた可能性があります。先に追加した「${nameOf(before)}」を同じ ID に戻し、新しい衣装には別の ID（2本目など）を付けてください。名前の誤りを直すなど意図した変更の場合だけ、${CORRECTIONS_FILE} の identity に次の1件を追加し、理由と日付を書いてください: ${line}`);
   }
-  const total = corrections.withdraw.size + corrections.identity.size;
-  if (total > used) info.push(`訂正記録 ${total} 件のうち ${total - used} 件は、今回の比較の対象外です（過去の記録・別の範囲の記録は効きません）`);
+  if (expired) info.push(`訂正記録のうち ${expired} 件は、書いたときの公開中のコミットが今と違うため使いません（期限切れ。消さなくても検査に影響しません）`);
+  const current_ = withdraws.length + identities.length;
+  if (current_ > used) info.push(`今の公開中のコミットに対する訂正記録 ${current_} 件のうち ${current_ - used} 件は、今回は使いませんでした`);
   return { errors, warnings, info };
+}
+
+/**
+ * 公開版の基準更新の記録を取得する。404 のときは、docs/ の一覧で不存在を確かめ、公開版に基準記録の検査
+ * （scripts/check-baselines.mjs）があるかも調べる（P1-M05）。一覧にあるのに取得できなければ止める。
+ * @param {(p: string, o?: any) => Promise<any>} request @param {string} repo @param {string} ref
+ * @returns {Promise<{text: string|null, checkerPublished: boolean}>}
+ */
+async function readPublishedRecord(request, repo, ref) {
+  const text = await request(`/repos/${repo}/contents/${BASELINE_RECORD}?ref=${ref}`, { raw: true, allow404: true });
+  if (text !== null) return { text, checkerPublished: true };
+  const listing = await request(`/repos/${repo}/contents/docs?ref=${ref}`, { allow404: true });
+  if (listing !== null) {
+    if (!Array.isArray(listing)) throw new ApiError('公開版の docs/ の一覧の形式が想定外です');
+    if (listing.some((f) => f && f.name === 'baseline-changes.json')) {
+      throw new ApiError(`公開版の ${BASELINE_RECORD} は一覧にあるのに取得できません（404）。追記のみの確認ができないので公開を止めます。時間をおいて再実行してください`);
+    }
+  }
+  const checker = await request(`/repos/${repo}/contents/scripts/check-baselines.mjs?ref=${ref}`, { raw: true, allow404: true });
+  return { text: null, checkerPublished: checker !== null };
 }
 
 /**
  * 基準更新の記録（docs/baseline-changes.json）が、公開版の記録への追記だけであること（P1-M05）。
  * 公開版の記録の各件が、現在の記録の先頭から同じ順・同じ内容で残っていなければ失敗にする。
- * @param {string|null} publishedText 公開版の記録（無ければ null）
+ * @param {{text: string|null, checkerPublished: boolean}} published 公開版の記録（readPublishedRecord の結果）
  * @param {string} root
  */
-export function checkRecordAppendOnly(publishedText, root) {
+export function checkRecordAppendOnly(published, root) {
   /** @type {string[]} */ const errors = [];
   /** @type {string[]} */ const info = [];
   const label = '基準更新の記録（追記のみ）';
-  if (publishedText === null) { info.push(`${label}: 公開版に記録が無いため、確認を省略しました（記録の起点）`); return { errors, info }; }
+  if (published.text === null) {
+    if (published.checkerPublished) {
+      errors.push(`${label}: 公開版には基準記録の検査（scripts/check-baselines.mjs）があるのに、${BASELINE_RECORD} がありません（一覧で不存在を確認）。記録が消された可能性があり、追記のみの確認ができないので止めます`);
+    } else {
+      info.push(`${label}: 公開版に記録も基準記録の検査も無いため、確認を省略しました（記録の起点・初回導入）`);
+    }
+    return { errors, info };
+  }
   /** @type {any} */ let pub;
-  try { pub = JSON.parse(publishedText); } catch (error) {
-    throw new ApiError(`公開版の ${BASELINE_RECORD} を読めません（${error instanceof Error ? error.message : String(error)}）`);
+  try { pub = JSON.parse(published.text); } catch (error) {
+    throw new ApiError(`公開版の ${BASELINE_RECORD} を JSON として読めません（${error instanceof Error ? error.message : String(error)}）。追記のみの確認ができないので公開を止めます`);
+  }
+  if (!pub || typeof pub !== 'object' || !Array.isArray(pub.changes)) {
+    throw new ApiError(`公開版の ${BASELINE_RECORD} に changes の配列がありません。追記のみの確認ができないので公開を止めます`);
   }
   /** @type {any} */ let now = null;
   try { now = JSON.parse(fs.readFileSync(path.join(root, BASELINE_RECORD), 'utf8')); } catch { /* 下で失敗にする */ }
-  const before = pub && Array.isArray(pub.changes) ? pub.changes : [];
+  const before = pub.changes;
   const after = now && Array.isArray(now.changes) ? now.changes : null;
   if (!after) { errors.push(`${label}: 現在の ${BASELINE_RECORD} を読めません`); return { errors, info }; }
   if (after.length < before.length) errors.push(`${label}: 公開版の記録 ${before.length} 件のうち、${before.length - after.length} 件が消えています。記録は末尾への追記だけにしてください`);
@@ -454,7 +491,7 @@ export async function checkPublished(root, cfg) {
   if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、公開に成功したデプロイの記録が見つかりません。比較できないので公開を止めます`);
   info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（全 ${deployment.total} 件を作成日時の新しい順に並べて ${deployment.checked} 件目）`);
   info.push(`新しいデプロイ ${deployment.recent.length} 件の状態:`, ...deployment.recent);
-  if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * MAX_DEPLOYMENTS} 件を超えると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
+  if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * MAX_DEPLOYMENTS} 件に達すると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
 
   const ref = encodeURIComponent(deployment.sha);
   const events = await request(`/repos/${cfg.repo}/contents/data/events.json?ref=${ref}`, { raw: true, allow404: true });
@@ -490,8 +527,7 @@ export async function checkPublished(root, cfg) {
     errors.push(...range.errors);
     warnings.push(...range.warnings);
     info.push(...range.info);
-    const record = await request(`/repos/${cfg.repo}/contents/${BASELINE_RECORD}?ref=${ref}`, { raw: true, allow404: true });
-    const appendOnly = checkRecordAppendOnly(record, root);
+    const appendOnly = checkRecordAppendOnly(await readPublishedRecord(request, cfg.repo, ref), root);
     errors.push(...appendOnly.errors);
     info.push(...appendOnly.info);
   } finally {
