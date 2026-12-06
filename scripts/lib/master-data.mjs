@@ -240,7 +240,9 @@ export function makeBaseline(data) {
 
 /**
  * @param {string} root
- * @param {{baseline?: Baseline | null}} [options]
+ * @param {{baseline?: Baseline | null, baselineLabel?: string, newAdditionNote?: string}} [options]
+ *   baselineLabel: メッセージの見出し（既定「基準比較」。公開版との比較では「公開版との比較」）
+ *   newAdditionNote: 比較先に無い追加イベントの警告に添える説明
  */
 export function validateMasterData(root, options = {}) {
   /** @type {string[]} */ const errors = [];
@@ -464,36 +466,45 @@ export function validateMasterData(root, options = {}) {
   // ---- 既存IDの意図しない変更（基準との比較）
   if (options.baseline) {
     const baseline = options.baseline;
+    const label = options.baselineLabel || '基準比較';
     const current = makeBaseline(data);
     for (const [id, expected] of Object.entries(baseline.events)) {
       const now = current.events[id];
       if (!now) {
-        fail(`基準比較: 既存のイベントID「${id}」が消えました（IDの変更・削除は保存データを孤立させる）`);
+        fail(`${label}: 既存のイベントID「${id}」が消えました（IDの変更・削除は保存データを孤立させる）`);
         continue;
       }
       for (const field of /** @type {const} */ (['sort', 'category', 'positions', 'excludeMemberIds'])) {
         if (JSON.stringify(now[field]) !== JSON.stringify(expected[field])) {
-          fail(`基準比較: イベント「${id}」の ${field} が変わりました（${JSON.stringify(expected[field])} → ${JSON.stringify(now[field])}）`);
+          fail(`${label}: イベント「${id}」の ${field} が変わりました（${JSON.stringify(expected[field])} → ${JSON.stringify(now[field])}）`);
         }
       }
     }
+    // 新しいセットの追加（events-add.json への追記）は、iPhone からの通常の運用なので通す。
+    // 既存IDの変更・削除は上でエラーにしているので、保存データの結びつきは守られる。
+    // マスター（events.json）への追加は運用外なのでエラーのまま。
     for (const id of Object.keys(current.events)) {
-      if (!(id in baseline.events)) fail(`基準比較: 基準に無いイベントID「${id}」があります。意図した追加なら npm run master:baseline で基準を更新してください`);
+      if (id in baseline.events) continue;
+      if (current.events[id].source === 'events-add.json') {
+        warn(`${label}: 基準に無い追加イベント「${id}」（events-add.json）。${options.newAdditionNote || '検査は通ります。公開に成功すると、以後は公開版との比較（published:check）で変更・削除が止まります'}`);
+      } else {
+        fail(`${label}: マスター（events.json）に基準に無いイベントID「${id}」があります。追加は events-add.json に行ってください。意図した変更なら npm run master:baseline で基準を更新してください`);
+      }
     }
     for (const [id, expected] of Object.entries(baseline.members)) {
       const now = current.members[id];
       if (!now) {
-        fail(`基準比較: 既存のメンバーID「${id}」が消えました`);
+        fail(`${label}: 既存のメンバーID「${id}」が消えました`);
         continue;
       }
       for (const field of /** @type {const} */ (['status', 'maxSort', 'includeEventIds', 'excludeEventIds'])) {
         if (JSON.stringify(now[field]) !== JSON.stringify(expected[field])) {
-          fail(`基準比較: メンバー「${id}」の ${field} が変わりました（${JSON.stringify(expected[field])} → ${JSON.stringify(now[field])}）`);
+          fail(`${label}: メンバー「${id}」の ${field} が変わりました（${JSON.stringify(expected[field])} → ${JSON.stringify(now[field])}）`);
         }
       }
     }
-    for (const id of Object.keys(current.members)) if (!(id in baseline.members)) fail(`基準比較: 基準に無いメンバーID「${id}」があります`);
-    if (JSON.stringify(current.positions) !== JSON.stringify(baseline.positions)) fail('基準比較: ポジションIDの構成が変わりました');
+    for (const id of Object.keys(current.members)) if (!(id in baseline.members)) fail(`${label}: 基準に無いメンバーID「${id}」があります`);
+    if (JSON.stringify(current.positions) !== JSON.stringify(baseline.positions)) fail(`${label}: ポジションIDの構成が変わりました`);
   }
 
   return { errors, warnings, data, expectations: computeExpectations(data), keyCount: keys.size };

@@ -17,6 +17,13 @@ import { collectPublicFiles } from './build-dist.mjs';
 
 export const DEFAULT_BASELINE = path.join(REPO_ROOT, 'tests', 'fixtures', 'runtime-baseline.json');
 
+/**
+ * 通常の運用で中身が変わる公開ファイル（iPhone の追加ツールで書き換える追加データ）。
+ * バイト単位の比較はせず、存在だけを確認する。中身は master:validate（形式・既存IDの保護）が検査する。
+ * アプリ本体（HTML・JS・CSS・Service Worker・マスター等）は従来どおりバイト単位で固定。
+ */
+export const CONTENT_MANAGED = Object.freeze(['data/events-add.json']);
+
 /** @param {string} file */
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -43,6 +50,7 @@ export function verifyRuntime(root, baselinePath = DEFAULT_BASELINE) {
   errors.push(...current.errors);
   for (const [rel, hash] of Object.entries(baseline.files)) {
     if (!(rel in current.hashes)) errors.push(`基準にあるファイルがありません: ${rel}`);
+    else if (CONTENT_MANAGED.includes(rel)) continue; // 中身は master:validate で検査
     else if (current.hashes[rel] !== hash) errors.push(`ランタイムファイルが基準と異なります: ${rel}`);
   }
   for (const rel of Object.keys(current.hashes)) {
@@ -69,6 +77,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`基準を更新しました: ${Object.keys(hashed.hashes).length}ファイル（${sourceLabel}）→ ${path.relative(process.cwd(), baselinePath)}`);
   } else {
     const result = verifyRuntime(resolveRoot(argv), baselinePath);
-    process.exitCode = report('ランタイムが基準と同一', result, [`基準の出所: ${result.baselineSource}`, `照合したファイル: ${result.checked}`]);
+    process.exitCode = report('ランタイムが基準と同一', result, [`基準の出所: ${result.baselineSource}`, `照合したファイル: ${result.checked}（うち ${CONTENT_MANAGED.join('・')} は存在のみ確認。中身は master:validate が検査）`]);
   }
 }

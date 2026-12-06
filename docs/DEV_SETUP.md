@@ -20,19 +20,9 @@ npm run browsers:install   # Playwright 用 Chromium を取得（E2E 等を動�
 npm test                   # 検査・単体・静的テスト・E2E・セキュリティ回帰を一括実行
 ```
 
-> **【重要・未検証】`package-lock.json` は Phase 0 の納品物に含まれていません。**
-> 作業環境から npm レジストリへ接続できず、`npm install` を実行できなかったためです。ロックファイルを手で作ることは、
-> 内容（整合性ハッシュ）を検証できないため行っていません。**最初に、接続できる環境で次を実行してコミットしてください。**
->
-> ```sh
-> npm install            # package-lock.json が生成される
-> git add package-lock.json && git commit -m "Add package-lock.json"
-> ```
->
-> `package.json` の依存は完全一致の版（`playwright 1.63.0`・`eslint 10.1.0`・`typescript 6.0.3`・`@types/node 26.6.3`）で固定済みです。
-> CI は `package-lock.json` が無いと失敗する設計にしてあります（`ci.yml` の「ロックファイルの存在確認」）。
-> また、上記の版が実在し互いに互換であることは、作業環境にあった同一版のツールで検証しましたが、
-> **`npm ci` の成功自体は【未検証】**です。
+> **`package-lock.json` はリポジトリにコミット済みです**（2026-12-01、利用者が生成。GitHub 上の CI で `npm ci --ignore-scripts` が成功）。
+> 納品 ZIP には含めていません。ZIP から作業する場合は、リポジトリの `package-lock.json` を同じ場所に置いてから `npm ci --ignore-scripts` を実行してください。
+> 依存を変えたときは `npm install` でロックを更新し、`package.json` と**同じ PR**でコミットします（CI は、ロックが無い・`package.json` と食い違う場合に失敗します）。
 
 ## 主なコマンド
 
@@ -42,6 +32,8 @@ npm test                   # 検査・単体・静的テスト・E2E・セキュ
 | `npm run lint` | ESLint | 不要 |
 | `npm run typecheck` | JSDoc 型チェック（開発用スクリプト・テストが対象） | 不要 |
 | `npm run build` | `dist/` に公開ファイルだけを複製（加工なし） | 不要 |
+| `npm run dist:verify` | 配信直前の dist 検証（許可リスト・ソースとのバイト一致・ランタイム基準・マスター検査） | 不要 |
+| `npm run published:check` | 公開版との比較（GitHub のデプロイ履歴で特定した、最後に公開に成功したコミットのデータと比較）。**GitHub Actions 専用**で、ローカルでは終了コード 2（実行不能）になります。ローカルで試す場合は `node scripts/check-published.mjs`（スキップ） | 不要 |
 | `npm run test:unit` | 既存の単体テスト23項目 | 不要 |
 | `npm run test:static` | マスターデータ・開発スクリプト・CSP 静的テスト | 不要 |
 | `npm run test:e2e` | E2E | 必要 |

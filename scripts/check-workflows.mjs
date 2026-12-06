@@ -1,35 +1,140 @@
 // @ts-check
 /**
- * GitHub Actions ワークフローの静的チェック（最小権限・危険パターン・必須の防御手順）。
+ * GitHub Actions ワークフローの静的チェック（許可リスト方式・r8）。
  *   node scripts/check-workflows.mjs [--root <dir>]
  *
  * YAML パーサ（依存ライブラリ）を使わず、インデントでジョブ・ステップを区切る簡易解析。
- * 「何かが書かれていれば通る」ではなく、許可リスト方式（想定外は失敗）とステップ単位の確認にしてある。
- * 実際の Actions 実行の代わりにはならない（docs/phase0/UNVERIFIED.md）。
+ * 解析しにくい書き方（アンカー・別名・引用符付きキー・重複キー・複数行の run・インラインの on: など）は
+ * それ自体を失敗にして、「解析できないから見逃す」を「解析できないから止める」に変えている（M-05）。
+ * 正式な YAML パーサへの移行は Phase 1 以降（docs/phase0/UNVERIFIED.md U-25）。
  *
- * 規則:
- *  - トップレベル permissions は `contents: read` だけ。ジョブ単位の permissions は、書くなら同じ内容だけ。
- *    唯一の例外: deploy-pages.yml の `deploy` ジョブだけは `pages: write` と `id-token: write`（ちょうどこの2つ）を許可する。
- *    そのジョブはチェックアウトもシェル実行もせず、actions/deploy-pages だけを使うこと。
- *  - deploy-pages.yml は push（main）だけで動き、`pull_request` では動かない。公開するのは dist だけ（upload path: dist）。
- *  - `write` / `write-all` / read-all は、どのキーでも失敗（security-events・attestations なども含む）。
- *  - pull_request_target・workflow_run は使わない。信頼できない入力の式展開・curl|sh も失敗。
- *  - すべての uses は完全なコミットSHAで固定（./ のローカルアクションは除く）。
- *  - すべての actions/checkout のステップに `persist-credentials: false`（ステップ単位）。
- *  - `npm ci` / `npm install` は `--ignore-scripts` を付ける（行単位）。
- *  - `npm ci` を使うワークフローは、`npm audit --audit-level=<low|moderate|high|critical>` のステップを持つ。
+ * 各ワークフローの「あるべき姿」を下の SPEC に完全に書き下し、実物と1項目ずつ照合する:
+ *  - ファイル（ci.yml・deploy-pages.yml だけ）、トップレベルのキー、トリガー、concurrency
+ *  - ジョブの集合（過不足なし）、ジョブの設定（runs-on・timeout-minutes・needs・permissions・environment）
+ *  - ステップの並び（欠落・重複・順序の入れ替え・追加をすべて検出）と、各ステップの設定
+ *    （Action は名前と完全なコミットSHAの組、with・env・if・continue-on-error・id の値まで固定）
+ *  - permissions: トップレベルは contents: read だけ。ジョブ単位は SPEC に書いたものと完全一致
+ *    （公開版との比較のための deployments: read、公開用の pages: write / id-token: write）
+ * あわせて、pull_request_target・workflow_run・secrets・信頼できない入力の式展開・curl|sh は一律で失敗。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveRoot, report } from './lib/paths.mjs';
 
-/** 引用符の中身を除いた行（メッセージ文中の "npm install" を命令と誤認しないため）。 @param {string} line */
-const unquote = (line) => line.replace(/"[^"]*"|'[^']*'/g, '""');
-/** 命令位置（行頭・run: の直後・; & | の直後）にある npm の呼び出し。 */
-const NPM_INSTALL = /(?:^|[;&|]\s*|(?:^|\s)run:\s*|^\s*-?\s*)npm\s+(?:ci|install|i)\b/m;
-const NPM_CI = /(?:^|[;&|]\s*|(?:^|\s)run:\s*|^\s*-?\s*)npm\s+ci\b/m;
+const CI_FILE = 'ci.yml';
+const DEPLOY_FILE = 'deploy-pages.yml';
+const DEPLOY_JOB = 'deploy';
+
+/** 許可する Action（名前 → 完全なコミットSHA）。版を上げるときはここと各ワークフローを同時に更新する。 */
+const ACTIONS = Object.freeze({
+  'actions/checkout': '11bd71901bbe5b1630ceea73d27597364c9af683', // v4.2.2
+  'actions/setup-node': '49933ea5288caeca8642d1e84afbd3f7d6820020', // v4.4.0
+  'actions/upload-artifact': 'ea165f8d65b6e75b540449e92b4886f43607fa02', // v4.6.2
+  'actions/upload-pages-artifact': '7b1f4a764d45c48632c6b24a0339c27f5614fb0b', // v4.0.0
+  'actions/deploy-pages': 'd6db90164ac5ed86f2b6aed7e0febac5b3c0c03e', // v4.0.5
+});
+/** ファイルごとに使ってよい Action。 */
+const ACTIONS_BY_FILE = Object.freeze({
+  [CI_FILE]: ['actions/checkout', 'actions/setup-node', 'actions/upload-artifact'],
+  [DEPLOY_FILE]: ['actions/checkout', 'actions/setup-node', 'actions/upload-pages-artifact', 'actions/deploy-pages'],
+});
+
+const LOCK_CHECK = 'test -f package-lock.json || (echo "package-lock.json がありません。ローカルで npm install を実行してコミットしてください" && exit 1)';
+const TOKEN_ENV = { GH_TOKEN: '${{ github.token }}' };
+const DIST_ENV = { PM_ROOT: 'dist' };
+
+/**
+ * @typedef {{sig: string, with?: Record<string, string>, deepWith?: boolean, env?: Record<string, string>, if?: string, coe?: string, id?: string}} StepSpec
+ * @typedef {{permissions?: Record<string, string>, needs?: string, environment?: Record<string, string>, steps: StepSpec[]}} JobSpec
+ * @typedef {{triggers: Record<string, string[]>, concurrency: Record<string, string>, jobs: Record<string, JobSpec>}} FileSpec
+ */
+const CHECKOUT = { sig: 'uses:actions/checkout', with: { 'persist-credentials': 'false' } };
+const SETUP_NODE = { sig: 'uses:actions/setup-node', with: { 'node-version-file': '.nvmrc' } };
+
+/** @type {Record<string, FileSpec>} */
+const SPEC = {
+  [CI_FILE]: {
+    triggers: { push: ['branches: [main]'], pull_request: [] },
+    concurrency: { group: 'ci-${{ github.ref }}', 'cancel-in-progress': 'true' },
+    jobs: {
+      static: {
+        permissions: { contents: 'read', deployments: 'read' },
+        steps: [
+          CHECKOUT, SETUP_NODE,
+          { sig: `run:${LOCK_CHECK}` },
+          { sig: 'run:npm run published:check', env: TOKEN_ENV },
+          { sig: 'run:npm ci --ignore-scripts' },
+          { sig: 'run:npm audit --audit-level=high' },
+          { sig: 'run:npm run check' },
+          { sig: 'run:npm run lint' },
+          { sig: 'run:npm run typecheck' },
+          { sig: 'run:npm run test:unit' },
+          { sig: 'run:npm run test:static' },
+          { sig: 'run:npm run build' },
+        ],
+      },
+      e2e: {
+        needs: 'static',
+        steps: [
+          CHECKOUT, SETUP_NODE,
+          { sig: 'run:test -f package-lock.json' },
+          { sig: 'run:npm ci --ignore-scripts' },
+          { sig: 'run:npm run browsers:install' },
+          { sig: 'run:npm run build' },
+          { sig: 'run:npm run test:e2e', env: DIST_ENV },
+          { sig: 'run:npm run test:security', env: DIST_ENV },
+          { sig: 'run:npm run test:perf', coe: 'true' },
+          { sig: 'uses:actions/upload-artifact', if: 'always()', with: { name: 'phase0-results', path: '|', 'if-no-files-found': 'ignore', 'retention-days': '14' }, deepWith: true },
+        ],
+      },
+    },
+  },
+  [DEPLOY_FILE]: {
+    triggers: { push: ['branches: [main]'] },
+    concurrency: { group: 'pages', 'cancel-in-progress': 'false' },
+    jobs: {
+      build: {
+        permissions: { contents: 'read', deployments: 'read' },
+        steps: [
+          CHECKOUT, SETUP_NODE,
+          { sig: 'run:npm run published:check', env: TOKEN_ENV },
+          { sig: 'run:npm ci --ignore-scripts' },
+          { sig: 'run:npm audit --audit-level=high' },
+          { sig: 'run:npm run check' },
+          { sig: 'run:npm run lint' },
+          { sig: 'run:npm run typecheck' },
+          { sig: 'run:npm run test:unit' },
+          { sig: 'run:npm run test:static' },
+          { sig: 'run:npm run build' },
+          { sig: 'run:npm run browsers:install' },
+          { sig: 'run:npm run test:e2e', env: DIST_ENV },
+          { sig: 'run:npm run test:security', env: DIST_ENV },
+          { sig: 'run:npm run dist:verify' },
+          { sig: 'uses:actions/upload-pages-artifact', with: { path: 'dist' } },
+        ],
+      },
+      [DEPLOY_JOB]: {
+        needs: 'build',
+        permissions: { pages: 'write', 'id-token': 'write' },
+        environment: { name: 'github-pages', url: '${{ steps.deployment.outputs.page_url }}' },
+        steps: [{ sig: 'uses:actions/deploy-pages', id: 'deployment' }],
+      },
+    },
+  },
+};
+
+/** ci.yml が必ず含むコマンド（並びの検査に加えて、欠落を分かりやすく報告するため）。 */
+const CI_REQUIRED = ['npm ci --ignore-scripts', 'npm audit --audit-level=high', 'npm run published:check', 'npm run check', 'npm run lint', 'npm run typecheck', 'npm run test:unit', 'npm run test:static', 'npm run build', 'npm run test:e2e', 'npm run test:security'];
+/** ci.yml で使ってよいコマンド。 */
+const CI_ALLOWED_RUNS = Object.values(SPEC[CI_FILE].jobs).flatMap((j) => j.steps.filter((s) => s.sig.startsWith('run:')).map((s) => s.sig.slice(4)));
+
+const TOP_KEYS = ['name', 'on', 'permissions', 'concurrency', 'jobs'];
+const JOB_KEYS = ['name', 'runs-on', 'timeout-minutes', 'needs', 'permissions', 'environment', 'steps'];
+const STEP_KEYS = ['name', 'id', 'uses', 'with', 'run', 'env', 'if', 'continue-on-error'];
+
 const indentOf = (/** @type {string} */ line) => line.length - line.trimStart().length;
+
 /**
  * 行末コメントを除去（引用符内の # は残す簡易処理）。
  * @param {string} line
@@ -46,32 +151,32 @@ function stripComment(line) {
 }
 
 /**
- * `permissions:` ブロックの中身（キー: 値）を取り出す。
+ * `key:` ブロックの直下（1段深いインデント）の「キー: 値」を取り出す。
  * @param {string[]} lines
  * @param {number} start
- * @returns {{entries: Record<string, string>, inline: string}}
+ * @returns {{entries: Record<string, string>, inline: string, end: number}}
  */
-function readPermissions(lines, start) {
-  const head = lines[start].trim();
-  const inline = head.replace(/^permissions:\s*/, '');
+function readBlock(lines, start) {
+  const inline = lines[start].trim().replace(/^[A-Za-z_-]+:\s*/, '');
   /** @type {Record<string, string>} */ const entries = {};
   const base = indentOf(lines[start]);
-  for (let i = start + 1; i < lines.length; i++) {
+  let child = -1;
+  let i = start + 1;
+  for (; i < lines.length; i++) {
     if (!lines[i].trim()) continue;
-    if (indentOf(lines[i]) <= base) break;
-    const m = lines[i].trim().match(/^([A-Za-z-]+):\s*(\S+)\s*$/);
+    const ind = indentOf(lines[i]);
+    if (ind <= base) break;
+    if (child < 0) child = ind;
+    if (ind !== child) continue; // さらに深い行（値の中身）は呼び出し側で扱う
+    const m = lines[i].trim().match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
     if (m) entries[m[1]] = m[2];
     else entries[`?${lines[i].trim()}`] = '?';
   }
-  return { entries, inline };
+  return { entries, inline, end: i };
 }
 
-/** 公開用ワークフロー（唯一 pages: write / id-token: write を許す）。 */
-const DEPLOY_FILE = 'deploy-pages.yml';
-const DEPLOY_JOB = 'deploy';
-
 /**
- * jobs 直下のジョブ（インデント2のキー）ごとに、行のまとまりを返す。
+ * jobs 直下のジョブごとに、行のまとまりを返す。
  * @param {string[]} lines
  * @returns {{name: string, start: number, end: number}[]}
  */
@@ -88,29 +193,101 @@ function splitJobs(lines) {
 }
 
 /**
- * steps 配列を、各ステップの行のまとまりに分ける。
- * @param {string[]} lines
+ * @typedef {{line: number, keys: Record<string, string>, nested: Record<string, Record<string, string>>, deep: Set<string>, bad: string[], uses: string, ref: string, run: string, sig: string}} Step
  */
-function splitSteps(lines) {
-  /** @type {{start: number, text: string}[]} */ const steps = [];
-  let stepIndent = -1;
-  /** @type {string[] | null} */ let current = null;
-  let startLine = 0;
-  const flush = () => { if (current) steps.push({ start: startLine, text: current.join('\n') }); current = null; };
-  for (let i = 0; i < lines.length; i++) {
+
+/**
+ * ジョブの steps を1ステップずつ解析する。
+ * @param {string[]} lines
+ * @param {number} start ジョブ見出しの行
+ * @param {number} end
+ * @returns {{steps: Step[], found: boolean}}
+ */
+function parseSteps(lines, start, end) {
+  const at = lines.slice(start, end).findIndex((l) => /^ {4}steps:\s*$/.test(l));
+  if (at < 0) return { steps: [], found: false };
+  /** @type {Step[]} */ const steps = [];
+  /** @type {Step | null} */ let step = null;
+  let current = '';
+  const itemIndent = 6;
+  const keyIndent = 8;
+  /** @param {Step} s @param {string} text */
+  const setKey = (s, text) => {
+    const m = text.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (!m) { s.bad.push(text); return ''; }
+    s.keys[m[1]] = m[2];
+    return m[1];
+  };
+  for (let i = start + at + 1; i < end; i++) {
     const line = lines[i];
-    if (/^\s*steps:\s*$/.test(line)) { flush(); stepIndent = -2; continue; }
-    if (stepIndent === -1) continue;
-    if (!line.trim()) { if (current) current.push(line); continue; }
+    if (!line.trim()) continue;
     const ind = indentOf(line);
-    if (stepIndent === -2) { if (/^\s*- /.test(line)) stepIndent = ind; else continue; }
-    if (ind < stepIndent) { flush(); stepIndent = -1; continue; }
-    if (ind === stepIndent && /^\s*- /.test(line)) { flush(); current = [line]; startLine = i + 1; continue; }
-    if (current) current.push(line);
+    if (ind < itemIndent) break;
+    if (ind === itemIndent && line.trim().startsWith('- ')) {
+      step = { line: i + 1, keys: {}, nested: {}, deep: new Set(), bad: [], uses: '', ref: '', run: '', sig: '' };
+      steps.push(step);
+      current = setKey(step, line.trim().slice(2));
+      continue;
+    }
+    if (!step) continue;
+    if (ind === keyIndent) { current = setKey(step, line.trim()); continue; }
+    if (ind > keyIndent && current) {
+      if (ind === keyIndent + 2) {
+        const m = line.trim().match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+        if (m) { (step.nested[current] ||= {})[m[1]] = m[2]; continue; }
+      }
+      step.deep.add(current);
+      continue;
+    }
+    step.bad.push(line.trim());
   }
-  flush();
-  return steps;
+  for (const s of steps) {
+    const usesValue = s.keys.uses || '';
+    const at2 = usesValue.lastIndexOf('@');
+    s.uses = at2 > 0 ? usesValue.slice(0, at2) : usesValue;
+    s.ref = at2 > 0 ? usesValue.slice(at2 + 1) : '';
+    s.run = s.keys.run || '';
+    s.sig = s.keys.uses !== undefined ? `uses:${s.uses}` : s.keys.run !== undefined ? `run:${s.run}` : '?';
+  }
+  return { steps, found: true };
 }
+
+/**
+ * 同じ階層での重複キーを探す（YAML では後勝ちになり、検査と実際の動作が食い違う原因になる）。
+ * @param {string[]} lines
+ * @returns {string[]}
+ */
+function findDuplicateKeys(lines) {
+  /** @type {{indent: number, keys: Set<string>}[]} */ const stack = [];
+  /** @type {string[]} */ const found = [];
+  for (const [i, line] of lines.entries()) {
+    if (!line.trim()) continue;
+    const ind = indentOf(line);
+    let content = line.trim();
+    let col = ind;
+    const isItem = content.startsWith('- ');
+    if (isItem) { content = content.slice(2).trimStart(); col = ind + 2; }
+    const m = content.match(/^([A-Za-z0-9_-]+)\s*:(?:\s|$)/);
+    if (!m) continue;
+    while (stack.length && stack[stack.length - 1].indent > col) stack.pop();
+    if (isItem) {
+      while (stack.length && stack[stack.length - 1].indent >= col) stack.pop();
+      stack.push({ indent: col, keys: new Set([m[1]]) });
+      continue;
+    }
+    const top = stack[stack.length - 1];
+    if (top && top.indent === col) {
+      if (top.keys.has(m[1])) found.push(`${i + 1}行目「${m[1]}」`);
+      top.keys.add(m[1]);
+    } else {
+      stack.push({ indent: col, keys: new Set([m[1]]) });
+    }
+  }
+  return found;
+}
+
+/** @param {Record<string, string>} a @param {Record<string, string>} b */
+const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** @param {string} root */
 export function checkWorkflows(root) {
@@ -121,85 +298,214 @@ export function checkWorkflows(root) {
   const files = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
   if (!files.length) errors.push('有効なワークフローが1つもありません');
   for (const file of files) {
+    /** @param {string} m */ const err = (m) => errors.push(`${file}: ${m}`);
+    const spec = SPEC[file];
+    if (!spec) { err(`許可されていないワークフローです（${CI_FILE} と ${DEPLOY_FILE} だけ。追加するときは scripts/check-workflows.mjs の許可リストも更新する）`); continue; }
     const raw = fs.readFileSync(path.join(dir, file), 'utf8');
     const lines = raw.split('\n').map(stripComment);
     const text = lines.join('\n');
-    /** @param {string} m */ const err = (m) => errors.push(`${file}: ${m}`);
+    const isDeploy = file === DEPLOY_FILE;
 
-    // --- permissions（許可リスト）
+    // --- 解析しにくい書き方は、それ自体を失敗にする
+    if (/(^|[\s:[,])[&*][A-Za-z0-9_-]+/m.test(text.replace(/"[^"]*"|'[^']*'/g, '""')) || /^\s*<<\s*:/m.test(text)) err('YAML のアンカー・別名・マージキー（& * <<）は使わないでください（検査で解析できない）');
+    if (/\t/.test(raw)) err('タブ文字は使わないでください（インデントの解析が狂う）');
+    for (const [i, line] of lines.entries()) {
+      if (/^\s*(?:-\s+)?["'][^"']*["']\s*:/.test(line)) err(`${i + 1}行目 引用符付きのキーは使わないでください（検査で解析できない）: ${line.trim()}`);
+      if (/^\s*(?:-\s+)?\?\s/.test(line)) err(`${i + 1}行目 複雑なキー（?）は使わないでください`);
+      if (/^\s*(?:-\s+)?[A-Za-z0-9_-]+\s*:\s*\{/.test(line)) err(`${i + 1}行目 フロー形式の対応表（{ }）は使わないでください: ${line.trim()}`);
+    }
+    for (const dup of findDuplicateKeys(lines)) err(`同じ階層に同じキーが重複しています: ${dup}（YAML では後の値が使われ、検査と実際の動作が食い違う）`);
+
+    // --- トップレベル
+    for (const line of lines) {
+      const m = line.match(/^([A-Za-z_-]+):/);
+      if (m && !TOP_KEYS.includes(m[1])) err(`トップレベルに許可されていないキー「${m[1]}」があります（${TOP_KEYS.join('・')} だけ）`);
+      if (/^\S/.test(line) && !m && line.trim()) err(`トップレベルに解析できない行があります: ${line.trim()}`);
+    }
+
+    // --- トリガー（許可リスト）
+    const onAt = lines.findIndex((l) => /^on:/.test(l));
+    if (onAt < 0) err('on: がありません');
+    else {
+      const on = readBlock(lines, onAt);
+      if (on.inline) err(`on: はブロックで書いてください（\`on: ${on.inline}\` は不可）`);
+      const allowed = Object.keys(spec.triggers);
+      const extra = Object.keys(on.entries).filter((t) => !allowed.includes(t));
+      if (extra.length) {
+        if (isDeploy) err(`公開用ワークフローは push（main）だけで動かしてください（他のトリガは不可: ${extra.join(', ')}）`);
+        else err(`CI のトリガーは push（main）と pull_request だけ許可します（不可: ${extra.join(', ')}）`);
+      }
+      for (const t of allowed) {
+        const at = lines.findIndex((l, i) => i > onAt && i < on.end && new RegExp(`^ {2}${t}:`).test(l));
+        if (at < 0) { err(`トリガー ${t} がありません`); continue; }
+        const sub = readBlock(lines, at);
+        const subLines = lines.slice(at + 1, sub.end).filter((l) => l.trim()).map((l) => l.trim());
+        if (t === 'push' && (sub.inline || subLines.join('|') !== spec.triggers.push.join('|'))) err('トリガは `push: branches: [main]` にしてください（ブランチは main だけ・他の条件は不可）');
+        if (t === 'pull_request' && (sub.inline || subLines.length)) err('pull_request に条件を付けないでください');
+      }
+    }
+
+    // --- concurrency（公開用は同時に動かさない＝比較から配信までの間に別の公開が割り込まない。公開版との比較の前提）
+    const concAt = lines.findIndex((l) => /^concurrency:/.test(l));
+    const conc = concAt < 0 ? null : readBlock(lines, concAt);
+    if (!conc || conc.inline || !sameMap(conc.entries, spec.concurrency)) {
+      err(`concurrency は ${JSON.stringify(spec.concurrency)} にしてください${isDeploy ? '（公開の実行を同時に動かさず、比較から配信までの間に別の公開が割り込まないようにするため）' : ''}（現状: ${conc ? JSON.stringify(conc.entries) : 'なし'}）`);
+    }
+
+    // --- permissions（トップレベル）
     const top = lines.findIndex((l) => /^permissions:/.test(l));
     if (top < 0) err('トップレベルの permissions: がありません（既定権限に依存してしまう）');
     else {
-      const p = readPermissions(lines, top);
+      const p = readBlock(lines, top);
       const keys = Object.keys(p.entries);
       if (p.inline) err(`permissions: は \`contents: read\` だけのブロックで書いてください（${p.inline} は不可）`);
       else if (keys.length !== 1 || p.entries.contents !== 'read') err(`トップレベルの permissions は \`contents: read\` だけ許可します（現状: ${JSON.stringify(p.entries)}）`);
     }
-    const jobs = splitJobs(lines);
-    const jobAt = (/** @type {number} */ i) => jobs.find((j) => i > j.start && i < j.end)?.name || '';
-    /** 例外として許可した permissions ブロックの行（write 検査から除く）。 @type {Set<number>} */ const allowedPermLines = new Set();
-    for (const [i, line] of lines.entries()) {
-      if (i === top || !/^\s+permissions:/.test(line)) continue;
-      const p = readPermissions(lines, i);
-      const keys = Object.keys(p.entries).sort();
-      const isDeployJob = file === DEPLOY_FILE && jobAt(i) === DEPLOY_JOB;
-      if (isDeployJob) {
-        if (p.inline || keys.join(',') !== 'id-token,pages' || p.entries.pages !== 'write' || p.entries['id-token'] !== 'write') err(`${DEPLOY_JOB} ジョブの permissions は pages: write と id-token: write のちょうど2つだけ許可します（${i + 1}行目: ${JSON.stringify(p.entries)} ${p.inline}）`);
-        else for (let k = i; k <= i + keys.length; k++) allowedPermLines.add(k);
-      } else if (p.inline || keys.some((k) => k !== 'contents' || p.entries[k] !== 'read')) {
-        err(`ジョブ単位の permissions は \`contents: read\` 以外を許可しません（${i + 1}行目: ${JSON.stringify(p.entries)} ${p.inline}）`);
-      }
-    }
-    const textNoAllowed = lines.map((l, i) => (allowedPermLines.has(i) ? '' : l)).join('\n');
-    if (/^\s*[A-Za-z-]+:\s*write\b/m.test(textNoAllowed) || /write-all/.test(text)) err('write 権限（write / write-all）が含まれています（許可されている例外以外）');
+    if (/write-all|read-all/.test(text)) err('write-all / read-all は使わないでください');
     if (/^\s*(?:pull_request_target|workflow_run)\s*:/m.test(text)) err('pull_request_target / workflow_run は使わない（信頼できないコードが特権で動く恐れ）');
     if (/\$\{\{\s*github\.event\.(?:issue|pull_request|comment|head_commit|review)[^}]*(?:title|body|message|ref|label)[^}]*\}\}/.test(text)) err('信頼できない入力（タイトル・本文等）をスクリプトへ展開しています（インジェクションの恐れ）');
-    if (/\bsecrets\.[A-Z_]+/.test(text)) warnings.push(`${file}: secrets を参照しています。必要性を確認してください`);
-    if (!/timeout-minutes:/.test(text)) warnings.push(`${file}: timeout-minutes がありません`);
+    if (/\bsecrets\.[A-Za-z_]+/.test(text)) err('secrets を参照しています（このリポジトリのワークフローはシークレットを使わない）');
     if (/\bcurl\b[^\n]*\|\s*(?:ba)?sh/.test(text)) err('curl | sh を実行しています');
 
-    // --- 公開用ワークフロー専用の規則
-    if (file === DEPLOY_FILE) {
-      const onBlock = lines.slice(lines.findIndex((l) => /^on:/.test(l)), lines.findIndex((l) => /^permissions:/.test(l)));
-      if (onBlock.some((l) => /\b(?:pull_request|pull_request_target|workflow_dispatch|schedule|issue_comment)\b/.test(l))) err('公開用ワークフローは push（main）だけで動かしてください（他のトリガは不可）');
-      if (!onBlock.some((l) => /branches:\s*\[\s*main\s*\]/.test(l))) err('公開用ワークフローのトリガは `push: branches: [main]` にしてください');
-      const dj = jobs.find((j) => j.name === DEPLOY_JOB);
-      const bj = jobs.find((j) => j.name === 'build');
-      if (!dj || !bj) err('公開用ワークフローには build ジョブと deploy ジョブが必要です');
-      else {
-        const dtext = lines.slice(dj.start, dj.end).join('\n');
-        const btext = lines.slice(bj.start, bj.end).join('\n');
-        if (/^\s*-?\s*run:/m.test(dtext) || /actions\/checkout/.test(dtext)) err('deploy ジョブ（書き込み権限あり）でシェル実行・チェックアウトをしてはいけません');
-        if (!/needs:\s*build/.test(dtext)) err('deploy ジョブは needs: build が必要です');
-        if (!/environment:[\s\S]*name:\s*github-pages/.test(dtext)) err('deploy ジョブは environment（name: github-pages）が必要です');
-        if (!/actions\/deploy-pages@/.test(dtext)) err('deploy ジョブは actions/deploy-pages を使ってください');
-        if (/permissions:/.test(btext)) err('build ジョブには permissions を追加しないでください（トップレベルの contents: read のみ）');
-        if (!/\bnpm run check\b/.test(btext)) err('公開前に npm run check を実行してください（build ジョブ）');
-        if (!/\bnpm run build\b/.test(btext)) err('build ジョブで npm run build（dist の生成）を実行してください');
-        if (!/actions\/upload-pages-artifact@[\s\S]*?path:\s*dist\s*$/m.test(btext)) err('公開するのは dist だけにしてください（upload-pages-artifact の path: dist）');
-      }
-    }
+    // --- ジョブ
+    const jobs = splitJobs(lines);
+    if (!jobs.length) err('jobs がありません');
+    const wantJobs = Object.keys(spec.jobs);
+    for (const job of jobs) if (!wantJobs.includes(job.name)) err(isDeploy ? `公開用ワークフローのジョブは build と deploy だけです（${job.name} は不可）` : `CI のジョブは ${wantJobs.join('・')} だけです（${job.name} は不可）`);
+    for (const name of wantJobs) if (!jobs.some((j) => j.name === name)) err(isDeploy ? '公開用ワークフローには build ジョブと deploy ジョブが必要です' : `ジョブ ${name} がありません`);
 
-    // --- ステップ単位
-    const steps = splitSteps(lines);
-    if (!steps.length) warnings.push(`${file}: steps を解析できませんでした`);
-    for (const step of steps) {
-      const uses = step.text.match(/^\s*-?\s*uses:\s*(\S+)/m) || step.text.match(/^\s+uses:\s*(\S+)/m);
-      if (uses) {
-        const ref = uses[1];
-        if (!ref.startsWith('./') && !/@[0-9a-f]{40}$/.test(ref)) err(`${step.start}行目 ${ref} は完全なコミットSHAで固定されていません`);
-        if (/@(?:(.)\1{39}|0123456789abcdef0123456789abcdef01234567)$/.test(ref)) err(`${step.start}行目 ${ref} は仮の値です（実在するコミットSHAに置き換えてください）`);
-        if (/^actions\/checkout@/.test(ref) && !/^\s*persist-credentials:\s*false\s*$/m.test(step.text)) err(`${step.start}行目 actions/checkout に persist-credentials: false がありません（ステップ単位で必須）`);
+    /** @type {Set<string>} */ const runsInFile = new Set();
+    for (const job of jobs) {
+      const jspec = spec.jobs[job.name];
+      const jobLines = lines.slice(job.start + 1, job.end);
+      for (const line of jobLines) {
+        const m = line.match(/^ {4}([A-Za-z_-]+):/);
+        if (m && !JOB_KEYS.includes(m[1])) err(`ジョブ ${job.name} に許可されていない設定「${m[1]}」があります（${JOB_KEYS.join('・')} だけ）`);
+        if (/^ {4}\S/.test(line) && !m) err(`ジョブ ${job.name} に解析できない行があります: ${line.trim()}`);
       }
-      for (const line of step.text.split('\n')) {
-        if (NPM_INSTALL.test(unquote(line)) && !/--ignore-scripts/.test(line)) err(`${step.start}行目付近 npm のインストールに --ignore-scripts がありません: ${line.trim()}`);
+      if (!jobLines.some((l) => /^ {4}timeout-minutes:\s*\d+\s*$/.test(l))) err(`ジョブ ${job.name} に timeout-minutes がありません`);
+      if (!jobLines.some((l) => /^ {4}runs-on:\s*ubuntu-latest\s*$/.test(l))) err(`ジョブ ${job.name} の runs-on は ubuntu-latest にしてください`);
+      if (!jspec) continue;
+
+      // needs
+      const needsLine = jobLines.find((l) => /^ {4}needs:/.test(l));
+      const needs = needsLine ? needsLine.replace(/^ {4}needs:\s*/, '').trim() : '';
+      if (needs !== (jspec.needs || '')) err(job.name === DEPLOY_JOB ? 'deploy ジョブは needs: build が必要です' : `ジョブ ${job.name} の needs は ${jspec.needs || 'なし'} にしてください（現状: ${needs || 'なし'}）`);
+
+      // permissions（ジョブ単位。SPEC と完全一致。書かないジョブは書かない）
+      const pIndex = lines.findIndex((l, i) => i > job.start && i < job.end && /^ {4}permissions:/.test(l));
+      const want = jspec.permissions;
+      if (pIndex < 0) {
+        if (want && job.name === DEPLOY_JOB) err(`${DEPLOY_JOB} ジョブの permissions は pages: write と id-token: write のちょうど2つが必要です（ありません）`);
+        else if (want) err(`ジョブ ${job.name} の permissions は ${JSON.stringify(want)} にしてください（ありません）`);
+      } else {
+        const p = readBlock(lines, pIndex);
+        if (!want) err(job.name === 'build' ? 'build ジョブには permissions を追加しないでください（トップレベルの contents: read のみ）' : `ジョブ単位の permissions は書かないでください（${job.name}: ${JSON.stringify(p.entries)}）`);
+        else if (p.inline || !sameMap(p.entries, want)) {
+          if (job.name === DEPLOY_JOB) err(`${DEPLOY_JOB} ジョブの permissions は pages: write と id-token: write のちょうど2つだけ許可します（現状: ${JSON.stringify(p.entries)} ${p.inline}）`);
+          else err(`ジョブ単位の permissions は ${JSON.stringify(want)} 以外を許可しません（${job.name}: ${JSON.stringify(p.entries)} ${p.inline}）。contents: read と deployments: read 以外は不可`);
+        }
+      }
+
+      // environment
+      const eIndex = lines.findIndex((l, i) => i > job.start && i < job.end && /^ {4}environment:/.test(l));
+      if (jspec.environment) {
+        const e = eIndex < 0 ? null : readBlock(lines, eIndex);
+        if (!e || e.inline || !sameMap(e.entries, jspec.environment)) err('deploy ジョブは environment（name: github-pages・url: 配信先）が必要です（変更不可）');
+      } else if (eIndex >= 0) err(`ジョブ ${job.name} に environment は付けないでください`);
+
+      // steps
+      const { steps, found } = parseSteps(lines, job.start, job.end);
+      if (!found || !steps.length) { err(`ジョブ ${job.name} の steps を解析できませんでした`); continue; }
+      for (const step of steps) {
+        const where = `${step.line}行目（${job.name}）`;
+        for (const b of step.bad) err(`${where} 解析できない行があります: ${b}`);
+        for (const key of Object.keys(step.keys)) if (!STEP_KEYS.includes(key)) err(`${where} ステップに許可されていない設定「${key}」があります（${STEP_KEYS.join('・')} だけ）`);
+        const hasUses = step.keys.uses !== undefined;
+        const hasRun = step.keys.run !== undefined;
+        if (hasUses === hasRun) { err(`${where} ステップには uses か run のどちらか1つが必要です`); continue; }
+        if (hasUses) {
+          const full = step.keys.uses;
+          if (!full.startsWith('./') && !/@[0-9a-f]{40}$/.test(full)) err(`${where} ${full} は完全なコミットSHAで固定されていません`);
+          if (/@(?:(.)\1{39}|0123456789abcdef0123456789abcdef01234567)$/.test(full)) err(`${where} ${full} は仮の値です（実在するコミットSHAに置き換えてください）`);
+          const allowedHere = /** @type {Record<string, string[]>} */ (ACTIONS_BY_FILE)[file] || [];
+          const known = /** @type {Record<string, string>} */ (ACTIONS)[step.uses];
+          if (!allowedHere.includes(step.uses)) err(`${where} 許可されていない Action です: ${step.uses}（${file} で使えるのは ${allowedHere.join('・')}）`);
+          else if (known !== step.ref) err(`${where} ${step.uses} のSHAが許可リストと異なります（許可: ${known}）`);
+          if (step.uses === 'actions/checkout' && step.nested.with?.['persist-credentials'] !== 'false') err(`${where} actions/checkout に persist-credentials: false がありません（ステップ単位で必須）`);
+        }
+        if (hasRun) {
+          const cmd = step.run;
+          if (!cmd || /^[|>][+-]?\d*$/.test(cmd) || step.deep.has('run')) { err(`${where} 複数行の run（| や >）は使わないでください（1行のコマンドだけ）`); continue; }
+          if (/\bnpm\s+(?:ci|install|i)\b/.test(cmd.replace(/"[^"]*"|'[^']*'/g, '""')) && !/--ignore-scripts/.test(cmd)) err(`${where} npm のインストールに --ignore-scripts がありません: ${cmd}`);
+          if (!isDeploy && !CI_ALLOWED_RUNS.includes(cmd)) err(`${where} 許可されていないコマンドです: ${cmd}`);
+          runsInFile.add(cmd);
+        }
+      }
+
+      // ステップの並び（欠落・重複・順序・追加）と各ステップの設定
+      const sigs = steps.map((s) => s.sig);
+      const wantSigs = jspec.steps.map((s) => s.sig);
+      if (isDeploy && job.name === 'build') {
+        if (!sigs.includes('run:npm run check')) err('公開前に npm run check を実行してください（build ジョブ）');
+        if (!sigs.includes('run:npm run build')) err('build ジョブで npm run build（dist の生成）を実行してください');
+      }
+      if (isDeploy && job.name === DEPLOY_JOB) {
+        if (steps.some((s) => s.keys.run !== undefined || s.uses === 'actions/checkout')) err('deploy ジョブ（書き込み権限あり）でシェル実行・チェックアウトをしてはいけません');
+      }
+      if (JSON.stringify(sigs) !== JSON.stringify(wantSigs)) {
+        err(`${job.name} ジョブの手順が決められた並びと一致しません（検査の省略・重複・追加の手順・順番の入れ替えは不可）\n      期待: ${wantSigs.join(' → ')}\n      実際: ${sigs.join(' → ')}`);
+      }
+      const n = Math.min(steps.length, jspec.steps.length);
+      for (let k = 0; k < n; k++) {
+        const step = steps[k];
+        const want2 = jspec.steps[k];
+        if (step.sig !== want2.sig) continue; // 並びの不一致は上で報告済み
+        const where = `${step.line}行目（${job.name}）`;
+        // with: Action ごとに入力を固定
+        const w = step.nested.with || {};
+        const wantWith = want2.with || {};
+        if (step.keys.with !== undefined && !want2.with) err(`${where} ${step.uses || step.run} に with は付けないでください（入力の変更は不可）`);
+        else if (want2.with && (!sameMap(w, wantWith) || Boolean(step.deep.has('with')) !== Boolean(want2.deepWith))) {
+          if (step.uses === 'actions/upload-pages-artifact') err(`${where} 公開するのは dist だけにしてください（upload-pages-artifact の path: dist 以外の指定は不可）`);
+          else if (step.uses === 'actions/checkout') err(`${where} actions/checkout の入力は persist-credentials: false だけにしてください（ref・repository・path などは不可。現状: ${JSON.stringify(w)}）`);
+          else err(`${where} ${step.uses} の入力（with）が許可されたものと違います（許可: ${JSON.stringify(wantWith)}・現状: ${JSON.stringify(w)}）`);
+        }
+        // env
+        const env = step.nested.env || {};
+        if (step.keys.env !== undefined || want2.env) {
+          if (!want2.env) err(`${where} env は付けないでください（許可は E2E・セキュリティ回帰の PM_ROOT: dist と、公開版との比較の GH_TOKEN だけ。現状: ${JSON.stringify(env)}）`);
+          else if (step.keys.env || !sameMap(env, want2.env)) {
+            if (want2.env.PM_ROOT) err(`${where} ${step.run} には env: PM_ROOT: dist が必要です（公開物を対象にテストする。それ以外の env は不可。現状: ${JSON.stringify(env)}）`);
+            else err(`${where} ${step.run} の env は ${JSON.stringify(want2.env)} だけにしてください（現状: ${JSON.stringify(env)}）`);
+          }
+        }
+        // if / continue-on-error / id
+        if (step.keys.if !== undefined || want2.if) {
+          if (step.keys.if !== want2.if) err(`${where} if: は使えません（許可は ${CI_FILE} の成果物保存ステップの always() だけ。検査の飛ばし防止）`);
+        }
+        if (step.keys['continue-on-error'] !== undefined || want2.coe) {
+          if (step.keys['continue-on-error'] !== want2.coe) err(`${where} continue-on-error は使えません（許可は ${CI_FILE} の性能測定ステップだけ。失敗の握りつぶし防止）`);
+        }
+        if ((step.keys.id ?? '') !== (want2.id ?? '')) err(`${where} id は ${want2.id || '付けない'} にしてください`);
+      }
+      // 並びに合わない（余分・位置違いの）ステップの if / continue-on-error / env も、個別に報告する
+      for (const [k, step] of steps.entries()) {
+        if (k < n && step.sig === jspec.steps[k].sig) continue; // 上で照合済み
+        const where = `${step.line}行目（${job.name}）`;
+        if (step.keys.if !== undefined) err(`${where} if: は使えません（許可は ${CI_FILE} の成果物保存ステップの always() だけ。検査の飛ばし防止）`);
+        if (step.keys['continue-on-error'] !== undefined) err(`${where} continue-on-error は使えません（許可は ${CI_FILE} の性能測定ステップだけ。失敗の握りつぶし防止）`);
+        if (step.keys.env !== undefined) err(`${where} env は付けないでください（並びに合わないステップ）`);
       }
     }
-    const code = lines.map(unquote).join('\n');
-    if (NPM_CI.test(code) && !/\bnpm\s+audit\s+--audit-level=(?:low|moderate|high|critical)\b/.test(text)) err('npm ci を使うのに npm audit --audit-level=… のステップがありません');
-    if (!NPM_CI.test(code) && NPM_INSTALL.test(code)) warnings.push(`${file}: npm ci ではなく npm install を使っています（ロックファイル検証のため npm ci を推奨）`);
+    if (!isDeploy) {
+      if (!runsInFile.has('npm audit --audit-level=high')) err('npm ci を使うのに npm audit --audit-level=… のステップがありません');
+      for (const cmd of CI_REQUIRED) if (!runsInFile.has(cmd)) err(`CI に必須の手順がありません: ${cmd}（検査の省略防止）`);
+    }
   }
-  return { errors, warnings, files: files.length };
+  if (!files.includes(CI_FILE)) errors.push(`${CI_FILE} がありません`);
+  if (!files.includes(DEPLOY_FILE)) warnings.push(`${DEPLOY_FILE} がありません（公開しない構成）`);
+  return { errors: [...new Set(errors)], warnings, files: files.length };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
