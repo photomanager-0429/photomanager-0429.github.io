@@ -70,11 +70,16 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 
 
 ## イベントを追加したとき（`tools/add-event.html` → `data/events-add.json`）
-新しいセットを足すと、CI の「マスターデータ」検査が**「基準に無いイベントID」**で失敗します。これは、既存IDや保存キーの意図しない変更を見つけるための仕組みです（バグではありません）。追加が意図したものなら、次の手順で基準を更新してください。
+**基準ファイルの更新は不要です**（r7 以降）。`events-add.json` への追記は、検査で「基準に無い追加イベント」という**警告**になるだけで、CI と公開は通ります。
 
-1. `npm run master:validate` で、エラーが「基準に無いイベントID」だけであることを確認する（ほかのエラーは直す）。
-2. `npm run master:baseline`（マスターの基準）と `npm run runtime:baseline`（公開ファイルのSHA-256）を実行する。
-3. `npm run check` が通ることを確認し、`tests/fixtures/master-baseline.json` と `runtime-baseline.json` を、データの変更と**同じPR**にコミットする。
+既存 ID の保護は二重です（r8）。
+1. **公開版との比較（`npm run published:check`）**: GitHub のデプロイ履歴から「最後に公開に成功したデプロイ」のコミットを特定し、そのコミット時点の `events.json`・`events-add.json` と比べます。公開済みのセットの ID・sort・カテゴリ・ポジション・除外メンバーの変更や削除は、公開前に止まります。追加したセットも、公開に成功した時点から保護されます。CDN のキャッシュには頼りません。GitHub Actions の中でだけ動き（公開用ワークフローと CI の static ジョブ）、ローカルではスキップします。API の失敗・レート制限・公開成功の記録が無い場合は、公開を止めます（fail closed）。
+2. **固定基準との比較（`master:validate`）**: 受領時の 260 件と、これまでに取り込んだ追加分（2026年12月時点で計 264 件）を、`tests/fixtures/master-baseline.json` で保護します。
+
+その他:
+- エラーのまま: マスター（`data/events.json`）への追加（追加は `events-add.json` で行う運用）、アプリ本体（HTML・JS・CSS・Service Worker など）の変更。
+- `runtime:verify` は、`data/events-add.json` の中身を比較しません（存在だけ確認）。中身は上の2つの検査が担当します。
+- 一度公開したセットを、どうしても削除・変更する必要がある場合は、保存データへの影響を確認した上で、検査の仕組みそのものを変更する必要があります（通常の運用では行いません）。
 
 テストの数値（件数・合計）は、受領時の260セットの値だけを固定しています。追加分は、基準ファイルと、別の書き方の独立計算との一致で確認します。
 

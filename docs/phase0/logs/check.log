@@ -39,5 +39,5 @@ OK    ワークフロー検査: エラー0件・警告0件
 > node scripts/verify-runtime.mjs
 
 基準の出所: PhotoManager_v1_01_14_RC_security.zip（受領した原本）＋ data/events-add.json（2026-12-01 に main から取得した追加イベント4件）
-照合したファイル: 21
+照合したファイル: 21（うち data/events-add.json は存在のみ確認。中身は master:validate が検査）
 OK    ランタイムが基準と同一: エラー0件・警告0件

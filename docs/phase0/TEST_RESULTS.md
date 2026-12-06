@@ -9,22 +9,24 @@
 | ブラウザ | Chromium 158.0.8127.36（ヘッドレス、Playwright 1.63.0） |
 | 依存の版 | `playwright 1.63.0` / `eslint 10.1.0` / `typescript 6.0.3` / `@types/node 26.6.3`（`package.json` の固定値と実使用の版は一致を確認） |
 | 実行方法 | 作業ディレクトリで `npm run <スクリプト>`。`node_modules` は作業環境の既存インストールへのリンク（`npm ci` は未実行。`DEV_SETUP.md` 参照） |
-| 実行日 | 2026-12-01（r5 の再実行。`test-perf.log` のみ r4 時点のまま） |
+| 実行日 | 2026-12-06（r8 で全件を再実行。`test-perf.log` のみ r4 時点のまま） |
 | ログ | `docs/phase0/logs/*.log`（下表の各コマンドの標準出力・標準エラーをそのまま保存） |
 
-**実機・他ブラウザ・GitHub Actions 上での結果ではありません**（`UNVERIFIED.md`）。
+**以下はこの作業環境での結果で、実機・他ブラウザの結果ではありません**（`UNVERIFIED.md`）。GitHub 上の CI は r6.1 時点で緑（利用者が確認）。r7・r8 の CI・公開用ワークフローは GitHub 上で未実行（U-29・U-31）。
 
 ## 2. 結果一覧
 
 | コマンド | 対象 | 結果 | ログ |
 |---|---|---|---|
-| `npm run check` | 版数整合・マスター・セキュリティスキャン・ワークフロー・ランタイム基準 | **成功**（エラー0。警告: マスター2、ワークフロー5＝action のSHA未固定） | `check.log` |
+| `npm run check` | 版数整合・マスター・セキュリティスキャン・ワークフロー・ランタイム基準 | **成功**（エラー0。警告: マスター2＝受領時点からの既存データ） | `check.log` |
 | `npm run lint` | ESLint（全体） | **成功**（エラー0・警告5。既存コード由来 KI-003） | `lint.log` |
 | `npm run typecheck` | 開発用コードの型チェック＋ランタイムの型指摘ラチェット | **成功**（開発用コード: エラー0／ランタイム: 指摘263件が基準と一致） | `typecheck.log` |
 | `npm run test:unit` | 既存の単体テスト | **23/23 成功**（原本のまま。VM と模擬IDBであり実ブラウザではない） | `test-unit.log` |
-| `npm run test:static` | マスター24・開発スクリプト29・静的（CSP6＋ロック2）| **59成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。`package-lock.json` が無い環境では CI 以外スキップ。CI では必須） | `test-static.log` |
-| `npm run build` | `dist/` 生成 | **成功**（20ファイル・568,567バイト・元ファイルとバイト同一） | `build.log` |
-| `npm run test:e2e`（ソース） | E2E | **49件中 48成功・0失敗・1 todo**（既知の不具合 KI-001）。約60秒（ソース・`dist` とも。2026-11-30 の更新後に再実行） | `test-e2e.log` |
+| `npm run test:static` | マスター26・開発スクリプト46（公開版との比較10を含む）・静的（CSP6＋ロック2） | **78成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。作業環境にロックが無いため。CI では必須で、GitHub 上では成功） | `test-static.log` |
+| `npm run build` | `dist/` 生成 | **成功**（21ファイル・570,584バイト・元ファイルとバイト同一） | `build.log` |
+| `npm run published:check` | 公開版との比較（r8） | **GitHub Actions 専用**。作業環境では実際の GitHub API に接続できないため、模擬 API で試験（静的テストに含む10件）と、下の 6 節の通し再現で確認 | — |
+| `npm run dist:verify` | 配信直前の dist 検証（r7） | **成功**（21ファイル。許可リスト・ソースとのバイト一致・ランタイム基準・マスター検査） | `dist-verify.log` |
+| `npm run test:e2e`（ソース） | E2E | **49件中 48成功・0失敗・1 todo**（既知の不具合 KI-001）。約60秒 | `test-e2e.log` |
 | `npm run test:security`（ソース） | ブラウザ上のセキュリティ回帰 | **9件中 8成功・0失敗・1 todo**（KI-004）。約27秒 | `test-security.log` |
 | `PM_ROOT=dist npm run test:e2e` | **公開物（dist/）に対する** E2E | **48成功・0失敗・1 todo**（49件中） | `test-e2e-dist.log` |
 | `PM_ROOT=dist npm run test:security` | **公開物に対する**セキュリティ回帰 | **8成功・0失敗・1 todo** | `test-security-dist.log` |
@@ -74,20 +76,35 @@
 
 「全カード」は約250セットのカードが描画で安定するまでの時間。最初に計測した版は Playwright のクリック待機を含んでおり（中央値 約430 ms）過大だったため、ページ内計測に改めました。
 
-## 6. 納品 ZIP からの再検証
+## 6. 衣装追加の通し再現（r7・r8）
 
-納品 ZIP を別ディレクトリへ展開し直し（`node_modules` は作業環境のインストールへリンク）、次を再実行して同じ結果を確認しました。
+作業ツリーの複製に、追加ツールと同じ形で `events-add.json` へ1件（`2026-12`・sort 265）を追記し、**公開用ワークフローと同じ手順を同じ順で**実行しました。公開版との比較は、現在の 264 件を「最後に公開に成功したデータ」として返す模擬 API を使いました。
 
-- `docs/phase0/SHA256SUMS.txt` との照合（全ファイル一致）、公開ファイル21件（`tools/README.md` を含む）の原本とのバイト比較（差分0）
-- `npm run check` / `lint` / `typecheck` / `test:unit` / `test:static`（44/44）/ `build`
-- `PM_ROOT=dist` の E2E（47成功・0失敗・1 todo）とセキュリティ回帰（8成功・0失敗・1 todo）、ソース向け E2E（同）
+| 手順 | 結果 |
+|---|---|
+| `published:check` | 成功（比較先のデプロイ・コミットを表示。警告「基準に無い追加イベント「2026-12」」のみ） |
+| `check` / `lint` / `typecheck` / `test:unit` / `test:static` / `build` | すべて成功（終了コード 0） |
+| `PM_ROOT=dist` の `test:e2e` / `test:security` | 48成功・0失敗・1 todo ／ 成功 |
+| `dist:verify` | 成功（追加したセットが dist に含まれる） |
+
+続けて、**公開版が 265 件（`2026-12` を含む）になった後に、`2026-12` を削除したコミット**を想定して実行しました（第三者監査の指摘の例）。
+
+| 手順 | 結果 |
+|---|---|
+| `published:check` | **失敗**（「公開版との比較: 既存のイベントID「2026-12」が消えました」）→ 公開されない |
+| （参考）固定基準だけの `check` | 成功（固定基準は 264 件のため、これだけでは検出できない＝公開版との比較が必要な理由） |
+
+**この再現で見つけて直した当方の欠陥**: r8 で追加した試験が、試験用の ID に `2026-12`（実際の 2026 年 12 月のセットと同じ ID）を使っていました。実際にそのセットを追加すると試験が失敗し、公開が止まるところでした。試験用 ID を、実データと衝突しない `pm-test-` で始まるものに変え、`2026-12` を追加した状態で静的テストが通ることを確認しました。
+
+r6.1 までは、同じ追加で `check` が「基準に無いイベントID」エラーになり、公開が止まっていました（r7 で修正）。
 
 ## 7. 再現手順
 ```sh
-npm ci && npm run browsers:install   # ※ロックファイル生成後
+npm ci --ignore-scripts && npm run browsers:install
 npm run check && npm run lint && npm run typecheck
 npm run test:unit && npm run test:static
-npm run build
+npm run build && npm run dist:verify
+# 公開版との比較は GitHub Actions 専用（npm run published:check）
 npm run test:e2e && npm run test:security
 PM_ROOT=dist npm run test:e2e && PM_ROOT=dist npm run test:security
 npm run test:perf

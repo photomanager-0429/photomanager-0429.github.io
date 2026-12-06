@@ -44,12 +44,16 @@ test('現行のマスターデータはエラー0件（基準との比較を含�
   assert.deepEqual(result.errors, []);
 });
 
-test('基準: メンバー12名・ポジション構成が固定。イベント数は現在のマスター＋追加データと一致する（増減は意図したときだけ基準を更新）', () => {
+test('基準: メンバー12名・ポジション構成が固定。マスターの件数は基準と一致し、基準のイベントはすべて残っている（追加データの追記は基準更新なしで可）', () => {
   assert.ok(baseline);
   assert.equal(Object.keys(baseline.members).length, 12);
   assert.deepEqual(baseline.positions, ['yori', 'chuu', 'hiki']);
   const data = loadMasterData(root);
-  assert.equal(Object.keys(baseline.events).length, data.events.length + data.additions.length, '基準とデータのイベント数が違う（基準の更新漏れ）');
+  // マスター（events.json）は基準と同じ件数。追加データ（events-add.json）は、基準の分を含んでいればよい（iPhone からの追加は基準更新なしで通す）
+  const ids = new Set([...data.events, ...data.additions].map((e) => e.id));
+  for (const id of Object.keys(baseline.events)) assert.ok(ids.has(id), `基準のイベント「${id}」がデータに無い`);
+  const masterInBaseline = Object.values(baseline.events).filter((e) => e.source === 'events.json').length;
+  assert.equal(data.events.length, masterInBaseline, 'マスター（events.json）の件数が基準と違う');
 });
 
 test('参加資格: 卒業メンバーは maxSort 以前のセットのみ対象。includeEventIds / excludeEventIds / excludeMemberIds が優先される', () => {
@@ -177,9 +181,26 @@ test('検出: 既存IDの意図しない変更・削除（基準との比較）'
   const r4 = mutated((d) => editJson(d, 'members.json', (j) => { const m = membersOf(j).find((/** @type {any} */ x) => x.status === 'graduated'); m.maxSort -= 1; }));
   assert.ok(hasError(r4, /maxSort が変わりました/));
 });
-test('検出: 基準に無い新規IDは「更新の要否を確認」させる', () => {
-  const r = mutated((d) => editJson(d, 'events.json', (j) => { const l = eventsOf(j); l.push({ ...l[l.length - 1], id: 'brand-new-event', sort: l[l.length - 1].sort + 1 }); }));
-  assert.ok(hasError(r, /基準に無いイベントID「brand-new-event」/));
+test('検出: マスター（events.json）への基準に無い新規IDはエラー（追加は events-add.json で行う運用）', () => {
+  const r = mutated((d) => editJson(d, 'events.json', (j) => { const l = eventsOf(j); l.push({ ...l[l.length - 1], id: 'brand-new-event', sort: 9000 }); }));
+  assert.ok(hasError(r, /マスター（events.json）に基準に無いイベントID「brand-new-event」/));
+});
+test('運用: iPhone の追加ツールと同じ形で events-add.json に1件追記しても、エラーにならない（警告のみ）', () => {
+  const r = mutated((d) => editJson(d, 'events-add.json', (j) => {
+    const l = eventsOf(j);
+    const last = l[l.length - 1];
+    l.push({ ...last, id: 'pm-test-added-set', sort: Math.max(...l.map((/** @type {any} */ e) => e.sort)) + 1, work: `${last.work}（追加試験）`, officialName: `${last.officialName}（追加試験）` });
+  }));
+  assert.deepEqual(r.errors, [], r.errors.join('\n'));
+  assert.ok(r.warnings.some((w) => /基準に無い追加イベント「pm-test-added-set」/.test(w)), r.warnings.join('\n'));
+});
+test('保護: 基準に入っている追加データ（events-add.json）のID変更・sort 変更・削除はエラー', () => {
+  const r1 = mutated((d) => editJson(d, 'events-add.json', (j) => { eventsOf(j)[0].id = 'renamed-added'; }));
+  assert.ok(hasError(r1, /既存のイベントID「.+」が消えました/));
+  const r2 = mutated((d) => editJson(d, 'events-add.json', (j) => { eventsOf(j)[0].sort += 1000; }));
+  assert.ok(hasError(r2, /sort が変わりました/));
+  const r3 = mutated((d) => editJson(d, 'events-add.json', (j) => { eventsOf(j).splice(0, 1); }));
+  assert.ok(hasError(r3, /既存のイベントID「.+」が消えました/));
 });
 test('検出: 追加データ(events-add.json)の上限超過と不正なID長', () => {
   const r = mutated((d) => {

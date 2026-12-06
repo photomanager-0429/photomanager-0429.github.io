@@ -1,0 +1,208 @@
+// @ts-check
+// 公開版との比較（scripts/check-published.mjs）の試験。GitHub API の代わりに、手元の模擬サーバーを使う。
+// 実際の GitHub 上での動作は未検証（docs/phase0/UNVERIFIED.md U-31）。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { execFile } from 'node:child_process';
+import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
+
+const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-published.mjs');
+const SHA_A = 'a'.repeat(39) + '1';
+const SHA_B = 'b'.repeat(39) + '2';
+const SHA_C = 'c'.repeat(39) + '3';
+const readData = (/** @type {string} */ rel) => fs.readFileSync(path.join(REPO_ROOT, 'data', rel), 'utf8');
+const EVENTS = readData('events.json');
+const ADD = readData('events-add.json');
+
+/**
+ * 追加データに1件足した文字列（公開版 265 件目などに使う）。
+ * ID は実データと衝突しない「pm-test-」で始まるものだけを使う（実際の衣装追加でテストが壊れないように）。
+ * @param {string} id @param {number} [sortDelta]
+ */
+function addWith(id, sortDelta = 1) {
+  assert.ok(id.startsWith('pm-test-'), '試験用IDは pm-test- で始める');
+  const j = JSON.parse(ADD);
+  const last = j.events[j.events.length - 1];
+  j.events.push({ ...last, id, sort: Math.max(...j.events.map((/** @type {any} */ e) => e.sort)) + sortDelta, work: `${last.work}（${id}）`, officialName: `${last.officialName}（${id}）` });
+  return `${JSON.stringify(j, null, 2)}\n`;
+}
+
+/** 作業ツリーの複製（node_modules 等を除く） */
+function copyTree() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-pub-'));
+  fs.cpSync(REPO_ROOT, dir, { recursive: true, filter: (src) => !/[\\/](node_modules|dist|build|\.git|test-results)([\\/]|$)/.test(src.slice(REPO_ROOT.length)) });
+  return dir;
+}
+
+/**
+ * 模擬 GitHub API。
+ * @param {{deployments?: any[], statuses?: Record<string, any[]>, files?: Record<string, Record<string, string>>, mode?: string}} spec
+ */
+async function mockApi(spec) {
+  /** @type {string[]} */ const seen = [];
+  /** @type {string[]} */ const auth = [];
+  const server = http.createServer((req, res) => {
+    seen.push(`${req.method} ${req.url}`);
+    auth.push(String(req.headers.authorization || ''));
+    const url = new URL(String(req.url), 'http://x');
+    if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
+    if (spec.mode === 'error500') { res.writeHead(500); res.end('{}'); return; }
+    if (spec.mode === 'ratelimit') { res.writeHead(403, { 'x-ratelimit-remaining': '0' }); res.end('{}'); return; }
+    if (spec.mode === 'forbidden') { res.writeHead(403, { 'x-ratelimit-remaining': '50' }); res.end('{}'); return; }
+    let m;
+    if (url.pathname === '/repos/o/r/deployments') {
+      assert.equal(url.searchParams.get('environment'), 'github-pages');
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(spec.deployments || [])); return;
+    }
+    if ((m = url.pathname.match(/^\/repos\/o\/r\/deployments\/(\d+)\/statuses$/))) {
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify((spec.statuses || {})[m[1]] || [])); return;
+    }
+    if ((m = url.pathname.match(/^\/repos\/o\/r\/contents\/(.+)$/))) {
+      const body = ((spec.files || {})[String(url.searchParams.get('ref'))] || {})[decodeURIComponent(m[1])];
+      if (body === undefined) { res.writeHead(404); res.end('{}'); return; }
+      res.writeHead(200, { 'content-type': 'text/plain' }); res.end(body); return;
+    }
+    res.writeHead(404); res.end('{}');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)));
+  const address = /** @type {import('node:net').AddressInfo} */ (server.address());
+  return { url: `http://127.0.0.1:${address.port}`, seen, auth, close: () => new Promise((r) => server.close(() => r(null))) };
+}
+
+/** @param {string} api @param {string} root @returns {Promise<{code: number, out: string}>} */
+function runCheck(api, root) {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [SCRIPT, '--require', '--root', root], {
+      env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GH_TOKEN: 'test-token', GITHUB_API_URL: api, PM_API_RETRY_DELAY_MS: '1' },
+      timeout: 60000,
+    }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, out: `${stdout}${stderr}` }));
+  });
+}
+
+const dep = (/** @type {number} */ id, /** @type {string} */ sha, /** @type {string} */ at) => ({ id, sha, created_at: at, environment: 'github-pages' });
+const ok = [{ state: 'in_progress' }, { state: 'success' }];
+
+test('published: 公開版と同じなら合格。読み取りの GET だけで、トークンを付けて問い合わせる', async () => {
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, new RegExp(`コミット ${SHA_A}`));
+    assert.ok(api.seen.every((s) => s.startsWith('GET ')), api.seen.join('\n'));
+    assert.ok(api.auth.every((a) => a === 'Bearer test-token'));
+  } finally { await api.close(); }
+});
+
+test('published（第三者監査の例）: 固定基準 264 件・公開版 265 件で、265 件目を削除すると失敗する', async () => {
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-published') } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT); // 現在のツリーには pm-test-published が無い（実データと衝突しない試験用ID）
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /公開版との比較: 既存のイベントID「pm-test-published」が消えました/);
+  } finally { await api.close(); }
+});
+
+test('published: 公開済みの追加セットの sort 変更を検出する', async () => {
+  const dir = copyTree();
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-published') } } });
+  try {
+    fs.writeFileSync(path.join(dir, 'data', 'events-add.json'), addWith('pm-test-published', 5));
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /公開版との比較: イベント「pm-test-published」の sort が変わりました/);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('published: まだ公開されていない追加は警告だけで通る（iPhone からの追加）', async () => {
+  const dir = copyTree();
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    fs.writeFileSync(path.join(dir, 'data', 'events-add.json'), addWith('pm-test-published'));
+    const r = await runCheck(api.url, dir);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN {2}公開版との比較: 基準に無い追加イベント「pm-test-published」/);
+  } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('published: 最新のデプロイが失敗していれば、その前の「公開に成功した」デプロイと比べる', async () => {
+  // 新しい順: 3（失敗・X を含む）→ 2（成功・Y を含む）→ 1（成功・古い）
+  const files = {
+    [SHA_C]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-x-failed') },
+    [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-y-published') },
+    [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD },
+  };
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(3, SHA_C, '2026-12-03T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: { 3: [{ state: 'in_progress' }, { state: 'failure' }], 2: [{ state: 'success' }, { state: 'inactive' }], 1: [{ state: 'success' }, { state: 'inactive' }] },
+    files,
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT); // y-published が無い → 失敗（x-failed は公開されていないので問題にしない）
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /「pm-test-y-published」が消えました/);
+    assert.doesNotMatch(r.out, /pm-test-x-failed/);
+    assert.match(r.out, new RegExp(`コミット ${SHA_B}`));
+  } finally { await api.close(); }
+});
+
+test('published: 公開に成功した記録が無ければ、実行不能（2）で止める（初回・環境の削除など）', async () => {
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: [{ state: 'failure' }] } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /公開に成功したデプロイの記録が見つかりません/);
+  } finally { await api.close(); }
+  const empty = await mockApi({ deployments: [] });
+  try {
+    const r = await runCheck(empty.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+  } finally { await empty.close(); }
+});
+
+test('published: API の障害（再試行後も 5xx）・レート制限・権限不足は、すべて実行不能（2）で止める', async () => {
+  for (const [mode, pattern] of /** @type {[string, RegExp][]} */ ([['error500', /HTTP 500.*3回試行/], ['ratelimit', /レート制限/], ['forbidden', /HTTP 403.*権限/]])) {
+    const api = await mockApi({ mode });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, 2, `${mode}: ${r.out}`);
+      assert.match(r.out, pattern, mode);
+      assert.match(r.out, /公開を止めます/);
+    } finally { await api.close(); }
+  }
+});
+
+test('published: 公開版に events-add.json が無い（追加データ導入前の公開）なら、追加はすべて未公開として扱う', async () => {
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /公開版: マスター \d+ 件＋追加 0 件/);
+  } finally { await api.close(); }
+});
+
+test('published: 公開版に events.json が無い・JSON が壊れているなら、実行不能（2）で止める', async () => {
+  const a = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(a.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+  } finally { await a.close(); }
+  const b = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': '{ broken', 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(b.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /公開版のデータを読み込めません/);
+  } finally { await b.close(); }
+});
+
+test('published: GitHub Actions の外で --require なしなら、スキップ（ローカル実行用）', async () => {
+  const r = await new Promise((resolve) => {
+    const env = { ...process.env }; delete env.GITHUB_REPOSITORY;
+    execFile(process.execPath, [SCRIPT], { env }, (error, stdout) => resolve({ code: error ? Number(error.code ?? 1) : 0, out: stdout }));
+  });
+  assert.equal(/** @type {any} */ (r).code, 0);
+  assert.match(/** @type {any} */ (r).out, /SKIP/);
+});
