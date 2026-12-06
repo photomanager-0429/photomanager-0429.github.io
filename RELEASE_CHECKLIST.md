@@ -18,11 +18,12 @@
 - [ ] 【手動】`CHANGELOG.md` に変更内容を書いた（リリース日付つき）
 - [ ] 【自動】`npm run runtime:baseline` を、**意図した変更の内容を確認した上で**実行して基準を更新した
   - 基準を更新した場合は、PR に「どのファイルのどこを変えたか」を必ず書く（`docs/phase0/AUDIT_TRACE.md` の形式）
+  - 【自動】基準ファイル（`tests/fixtures` の4つ）を更新したら、`docs/baseline-changes.json` の末尾に、日付・版・理由・新しい SHA-256 を1件追記した（無いと `npm run check` が失敗し、新しい SHA-256 を表示する）。理由の記載は必要条件で、妥当かどうかは監査で確かめる
 - [ ] 【自動】マスターデータ（`data/*.json`）を変えた場合、`npm run master:validate` が通る。IDを追加したときだけ `npm run master:baseline` で基準を更新した（既存IDの変更・削除は基準比較でエラーになる）
 
 ## B. 自動検査（マージ前・公開前）
 
-- [ ] 【自動】`npm run check`（版数整合・マスター検証・セキュリティ静的スキャン・ワークフロー検査・ランタイム基準比較）
+- [ ] 【自動】`npm run check`（版数整合・マスター検証・セキュリティ静的スキャン・ワークフロー検査・ランタイム基準比較・基準更新の記録）
 - [ ] 【自動】`npm run lint` / `npm run typecheck`
 - [ ] 【自動】`npm run test:unit`（既存23項目）と `npm run test:static`
 - [ ] 【自動】`npm run build` の後、`PM_ROOT=dist npm run test:e2e` と `PM_ROOT=dist npm run test:security`（**公開物そのもの**に対するテスト）
@@ -35,7 +36,7 @@
   - 注: Phase 0 以降は `.github/workflows/ci.yml` が**意図して**存在する。旧チェックリストの「`.github/workflows` が存在しないこと」は読み替える（内容が `docs/CI.md` の想定と同じか確認）
 - [ ] 【手動】CodeQL と Secret scanning の結果を確認した
 - [ ] 【手動】`dist/` の中身が公開用ファイルだけ（`dist-manifest.json` の一覧と一致）であることを確認した
-- [ ] 【手動】公開方式を確認した。現在は「main の /root を Pages が直接配信」のため、`tests/` `scripts/` `docs/` なども公開URLから取得できる（`docs/phase0/RESIDUAL_RISKS.md` R-03）
+- [ ] 【手動】公開方式を確認した。現在は、検査を通した `dist/` だけを GitHub Actions で配信する（`docs/CI.md`。`docs/phase0/RESIDUAL_RISKS.md` R-03 は解消済み）
 
 ## D. 公開後（本番URL）
 
@@ -46,3 +47,19 @@
 - [ ] 【手動】GitHub 設定（Enforce HTTPS・CodeQL・Secret Protection・Push protection・Private vulnerability reporting・main Ruleset・別 Pages サイトが無いこと）
 
 すべて確認できた時点で、公開版として告知できます。
+
+## E. リリースごとの記録（Phase 1 以降）
+
+アプリ本体を変えるリリースごとに、次の表を PR の説明（または監査依頼）に貼って埋めます。1つでも埋まらない場合は公開しません。
+
+| 項目 | 記入 |
+|---|---|
+| 版（`data/config.json`） | 例: 1.01.15 |
+| 変更の内容と理由 | |
+| 基準の更新（`docs/baseline-changes.json` の追記） | 更新したファイルと理由。無ければ「なし」 |
+| E2E（Chromium・ソースと dist） | 成功・失敗・todo の件数 |
+| E2E（WebKit） | 1A-5 の完了後に記入 |
+| 第三者監査（公開前） | 点数・条件・指摘への対応 |
+| 公開（Actions の Deploy） | 実行番号・コミット・結果 |
+| iPhone 実機（公開後。Safari とホーム画面の PWA） | 更新バナー・データの保持・オフライン（`docs/phase0/DEVICE_CHECKS.md` と、1A-1 の比較基準との照合） |
+| ロールバックの準備 | 戻す先の版と手順（1A-6 の完了後は、その手順で） |

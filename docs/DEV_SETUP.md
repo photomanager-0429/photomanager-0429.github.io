@@ -28,12 +28,12 @@ npm test                   # 検査・単体・静的テスト・E2E・セキュ
 
 | コマンド | 内容 | ブラウザ |
 |---|---|---|
-| `npm run check` | 版数整合・マスター検証・セキュリティ静的スキャン・ワークフロー検査・ランタイム基準比較 | 不要 |
+| `npm run check` | 版数整合・マスター検証・セキュリティ静的スキャン・ワークフロー検査・ランタイム基準比較・基準更新の記録 | 不要 |
 | `npm run lint` | ESLint | 不要 |
 | `npm run typecheck` | JSDoc 型チェック（開発用スクリプト・テストが対象） | 不要 |
 | `npm run build` | `dist/` に公開ファイルだけを複製（加工なし） | 不要 |
 | `npm run dist:verify` | 配信直前の dist 検証（許可リスト・ソースとのバイト一致・ランタイム基準・マスター検査） | 不要 |
-| `npm run published:check` | 公開版との比較（GitHub のデプロイ履歴で特定した、最後に公開に成功したコミットのデータと比較）。**GitHub Actions 専用**で、ローカルでは終了コード 2（実行不能）になります。ローカルで試す場合は `node scripts/check-published.mjs`（スキップ） | 不要 |
+| `npm run published:check` | 公開版との比較（GitHub のデプロイ履歴で特定した、最後に公開に成功したコミットのデータと比較）と、未公開の追加との比較（そのコミットから現在までの全コミットと比較）。**GitHub Actions 専用**で、ローカルでは終了コード 2（実行不能）になります。ローカルで試す場合は `node scripts/check-published.mjs`（スキップ） | 不要 |
 | `npm run test:unit` | 既存の単体テスト23項目 | 不要 |
 | `npm run test:static` | マスターデータ・開発スクリプト・CSP 静的テスト | 不要 |
 | `npm run test:e2e` | E2E | 必要 |
@@ -85,4 +85,9 @@ node scripts/version.mjs write 1.01.15
 - `tests/fixtures/master-baseline.json` … 既存のイベントID・メンバーIDと、保存キーや参加資格に影響する項目。IDの変更・削除はエラー。追加したときだけ `npm run master:baseline`。
 - `tests/fixtures/security-baseline.json` … `innerHTML` 等の出力箇所の分類別件数。**増えるとエラー、減ると更新を促す**（ラチェット）。
 
-基準ファイルを更新して「テストを通す」ことは、緩和ではなく**変更の承認**です。更新するコミットでは、理由を CHANGELOG と `docs/phase0/AUDIT_TRACE.md` に残してください。
+- `tests/fixtures/typecheck-baseline.json` … ランタイムの型の指摘（ラチェット）。TypeScript の版を上げたときなどに `npm run typecheck:baseline` で更新する。
+
+基準ファイルを更新して「テストを通す」ことは、緩和ではなく**変更の承認**です。
+
+- 4つの基準ファイルのどれかを更新したら、`docs/baseline-changes.json` の `changes` の末尾に1件追記します（日付・版・理由〔10文字以上〕・更新したファイルの新しい SHA-256）。記録と一致しないと `npm run check`（`npm run baselines:verify`）が失敗し、新しい SHA-256 を表示します（Phase 1A-7）。
+- 理由の記載は必要条件です。変更が妥当かどうかは、PR の説明と監査で確かめます。
