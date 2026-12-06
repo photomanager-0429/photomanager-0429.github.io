@@ -1,104 +1,115 @@
 // @ts-check
-/**
- * 基準ファイルの更新記録の検査（Phase 1A-7。docs/phase0/RESIDUAL_RISKS.md R-11）。
- *   node scripts/check-baselines.mjs [--root <dir>]
- *
- * 基準ファイル（tests/fixtures/ の4つ）を更新すると、検査はその変更を「正しい状態」として受け入れる。
- * つまり、基準の更新は変更の承認にあたる。そこで、更新のたびに docs/baseline-changes.json に
- * 日付・版・理由と、更新後の SHA-256 を書くことを必須にする。記録と一致しない基準（記録のない更新）は失敗にする。
- *
- * 理由の記載は必要条件にすぎない。変更が妥当かどうかは、監査で別に確かめる。
- * 終了コード: 0=問題なし / 1=記録の不備・記録のない更新 / 2=実行できない
- * Node 標準機能のみを使う。
- */
+// 基準更新の記録の検査（scripts/check-baselines.mjs・Phase 1A-7）の試験。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { resolveRoot, report, EXIT } from './lib/paths.mjs';
+import { execFile } from 'node:child_process';
+import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
+import { TRACKED, RECORD_FILE } from '../../scripts/check-baselines.mjs';
 
-const LABEL = '基準更新の記録';
-export const RECORD_FILE = 'docs/baseline-changes.json';
-/** 記録の対象（更新すると検査の合格基準が変わるファイル） */
-export const TRACKED = Object.freeze([
-  'tests/fixtures/runtime-baseline.json',
-  'tests/fixtures/master-baseline.json',
-  'tests/fixtures/security-baseline.json',
-  'tests/fixtures/typecheck-baseline.json',
-]);
-const MIN_REASON = 10;
+const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-baselines.mjs');
 
-/** @param {string} file */
-const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-
-/**
- * @param {string} root
- * @returns {{errors: string[], warnings: string[], info: string[]}}
- */
-export function checkBaselines(root) {
-  /** @type {string[]} */ const errors = [];
-  /** @type {string[]} */ const warnings = [];
-  /** @type {string[]} */ const info = [];
-  const recordPath = path.join(root, RECORD_FILE);
-  if (!fs.existsSync(recordPath)) {
-    errors.push(`${LABEL}: ${RECORD_FILE} がありません`);
-    return { errors, warnings, info };
+/** 基準ファイルと記録だけを持つ一時ディレクトリ */
+function tree() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-base-'));
+  for (const rel of [...TRACKED, RECORD_FILE]) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(dir, rel));
   }
-  /** @type {any} */ let record;
-  try {
-    record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
-  } catch (error) {
-    errors.push(`${LABEL}: ${RECORD_FILE} を JSON として読めません（${error instanceof Error ? error.message : String(error)}）`);
-    return { errors, warnings, info };
-  }
-  if (!record || typeof record !== 'object' || !Array.isArray(record.changes) || record.changes.length === 0) {
-    errors.push(`${LABEL}: ${RECORD_FILE} に changes の配列（1件以上）がありません`);
-    return { errors, warnings, info };
-  }
+  return dir;
+}
 
-  /** @type {Map<string, {hash: string, where: string}>} 基準ファイル → 最後に記録された値 */
-  const latest = new Map();
-  record.changes.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
-    const where = `${i + 1} 件目`;
-    if (!c || typeof c !== 'object') { errors.push(`${LABEL}: ${where}がオブジェクトではありません`); return; }
-    if (typeof c.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) errors.push(`${LABEL}: ${where}の date が YYYY-MM-DD ではありません`);
-    if (typeof c.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(c.version)) errors.push(`${LABEL}: ${where}の version が「1.01.15」の形ではありません`);
-    if (typeof c.reason !== 'string' || c.reason.trim().length < MIN_REASON) errors.push(`${LABEL}: ${where}の reason（理由・${MIN_REASON}文字以上）がありません`);
-    if (!c.files || typeof c.files !== 'object' || Array.isArray(c.files) || Object.keys(c.files).length === 0) {
-      errors.push(`${LABEL}: ${where}に files（基準ファイルと SHA-256 の組）がありません`);
-      return;
-    }
-    for (const [file, hash] of Object.entries(c.files)) {
-      if (!TRACKED.includes(file)) { errors.push(`${LABEL}: ${where}の「${file}」は記録の対象外です（対象: ${TRACKED.join('・')}）`); continue; }
-      if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) { errors.push(`${LABEL}: ${where}の「${file}」の SHA-256 が不正です（小文字の16進64文字）`); continue; }
-      latest.set(file, { hash, where: `${where}（${c.date}・${c.version}）` });
-    }
+/** @param {string} dir @returns {Promise<{code: number, out: string}>} */
+function run(dir) {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [SCRIPT, '--root', dir], { timeout: 30000 }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, out: `${stdout}${stderr}` }));
   });
-
-  for (const file of TRACKED) {
-    const abs = path.join(root, file);
-    if (!fs.existsSync(abs)) { errors.push(`${LABEL}: 基準ファイル ${file} がありません`); continue; }
-    const now = sha256(abs);
-    const last = latest.get(file);
-    if (!last) {
-      errors.push(`${LABEL}: ${file} の記録がありません。${RECORD_FILE} に日付・版・理由と SHA-256（${now}）を追記してください`);
-      continue;
-    }
-    if (last.hash !== now) {
-      errors.push(`${LABEL}: ${file} が最後の記録（${last.where}）と一致しません。基準を更新したなら、${RECORD_FILE} に日付・版・理由と、新しい SHA-256（${now}）を追記してください。更新していないなら、基準ファイルが意図せず変わっています`);
-      continue;
-    }
-    info.push(`${file}: 記録と一致（${last.where}）`);
-  }
-  return { errors, warnings, info };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** @param {string} dir @param {(record: any) => void} change */
+function editRecord(dir, change) {
+  const file = path.join(dir, RECORD_FILE);
+  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+  change(record);
+  fs.writeFileSync(file, JSON.stringify(record, null, 2));
+}
+
+const hashOf = (/** @type {string} */ file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const RUNTIME = 'tests/fixtures/runtime-baseline.json';
+
+test('baselines: 現在のリポジトリは、4つの基準ファイルがすべて記録と一致する', async () => {
+  const r = await run(REPO_ROOT);
+  assert.equal(r.code, 0, r.out);
+  for (const file of TRACKED) assert.ok(r.out.includes(`${file}: 記録と一致`), r.out); // 文字列の一致で確かめる（正規表現を組み立てない）
+});
+
+test('baselines: 記録を足さずに基準ファイルを更新すると失敗し、新しい SHA-256 を示す', async () => {
+  const dir = tree();
   try {
-    const result = checkBaselines(resolveRoot());
-    process.exitCode = report(LABEL, result, result.info);
-  } catch (error) {
-    console.error(`ENV   ${LABEL}の検査を実行できません: ${error instanceof Error ? error.message : String(error)}`);
-    process.exit(EXIT.ENV);
+    fs.appendFileSync(path.join(dir, RUNTIME), '\n');
+    const r = await run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.ok(r.out.includes(`${RUNTIME} が最後の記録（1 件目（`), r.out);
+    assert.match(r.out, /が最後の記録（1 件目（2026-12-07・1\.01\.14））と一致しません/);
+    assert.ok(r.out.includes(hashOf(path.join(dir, RUNTIME))), '新しい SHA-256 を示していない');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('baselines: 理由つきの記録を末尾に足せば通る（最後の記録で判定する）', async () => {
+  const dir = tree();
+  try {
+    fs.appendFileSync(path.join(dir, RUNTIME), '\n');
+    const hash = hashOf(path.join(dir, RUNTIME));
+    editRecord(dir, (rec) => rec.changes.push({ date: '2026-12-20', version: '1.01.15', reason: 'KI-004 の修正でアプリ本体を変更したため', files: { [RUNTIME]: hash } }));
+    const r = await run(dir);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /記録と一致（2 件目（2026-12-20・1\.01\.15））/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('baselines: 記録の形式の誤り（理由が短い・日付・版・ハッシュ・対象外のファイル・files なし）は失敗にする', async () => {
+  const good = (/** @type {string} */ dir) => ({ date: '2026-12-20', version: '1.01.15', reason: 'KI-004 の修正でアプリ本体を変更したため', files: { [RUNTIME]: hashOf(path.join(dir, RUNTIME)) } });
+  const cases = /** @type {[(dir: string) => any, RegExp][]} */ ([
+    [(dir) => ({ ...good(dir), reason: '修正' }), /reason（理由・10文字以上）がありません/],
+    [(dir) => ({ ...good(dir), date: '2026/12/20' }), /date が YYYY-MM-DD ではありません/],
+    [(dir) => ({ ...good(dir), version: 'v1.01.15' }), /version が「1\.01\.15」の形ではありません/],
+    [(dir) => ({ ...good(dir), files: { [RUNTIME]: hashOf(path.join(dir, RUNTIME)).toUpperCase() } }), /SHA-256 が不正です/],
+    [(dir) => ({ ...good(dir), files: { 'data/events.json': 'a'.repeat(64) } }), /「data\/events\.json」は記録の対象外です/],
+    [(dir) => ({ ...good(dir), files: {} }), /files（基準ファイルと SHA-256 の組）がありません/],
+  ]);
+  for (const [entry, pattern] of cases) {
+    const dir = tree();
+    try {
+      editRecord(dir, (rec) => rec.changes.push(entry(dir)));
+      const r = await run(dir);
+      assert.equal(r.code, 1, `${pattern}: ${r.out}`);
+      assert.match(r.out, pattern);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
-}
+});
+
+test('baselines: 記録ファイルが無い・壊れている・空なら失敗にする', async () => {
+  for (const [content, pattern] of /** @type {[string | null, RegExp][]} */ ([[null, /がありません/], ['{ "changes": [', /JSON として読めません/], ['{ "changes": [] }', /changes の配列（1件以上）がありません/]])) {
+    const dir = tree();
+    try {
+      const file = path.join(dir, RECORD_FILE);
+      if (content === null) fs.rmSync(file); else fs.writeFileSync(file, content);
+      const r = await run(dir);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, pattern);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('baselines: 一度も記録されていない基準ファイルは失敗にする', async () => {
+  const dir = tree();
+  try {
+    editRecord(dir, (rec) => { delete rec.changes[0].files['tests/fixtures/typecheck-baseline.json']; });
+    const r = await run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /typecheck-baseline\.json の記録がありません/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
