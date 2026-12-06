@@ -149,7 +149,7 @@ test('published: 最新のデプロイが失敗していれば、その前の「
     assert.match(r.out, /「pm-test-y-published」が消えました/);
     assert.doesNotMatch(r.out, /pm-test-x-failed/);
     assert.match(r.out, new RegExp(`コミット ${SHA_B}`));
-    assert.match(r.out, /並べ直し|新しい順/);
+    assert.match(r.out, /作成日時の新しい順に並べて/);
   } finally { await api.close(); }
 });
 
@@ -183,7 +183,7 @@ test('published（並び順）: API が古い順に返しても、全ページ�
     const r = await runCheck(api.url, REPO_ROOT);
     assert.equal(r.code, 1, r.out); // 最新版にある pm-test-latest が無い → 失敗。古い版と比べていれば通ってしまう
     assert.match(r.out, /デプロイ 120（/);
-    assert.match(r.out, /並べ直し/);
+    assert.match(r.out, /全 120 件を作成日時の新しい順に並べて 1 件目/);
   } finally { await api.close(); }
 });
 
@@ -197,17 +197,32 @@ test('published（状態のページ送り）: 状態が 100 件を超えても�
   } finally { await api.close(); }
 });
 
-test('published（並び順の破綻）: ページ間で新旧が入れ違うなら、比較先を確定できないとして止める', async () => {
-  // 1 ページ目は新しい順だが、2 ページ目に 1 ページ目より新しいものが混ざる
-  const list = manyDeployments(150).reverse();
-  list[120] = { ...list[120], created_at: '2030-01-01T00:00:00Z' };
+test('published（M-09）: 1 ページ目に成功があっても、2 ページ目により新しい成功があればそちらを比較先にする（並び順に依存しない）', async () => {
+  // 1 ページ目（100 件）は新しい順に見えるが、2 ページ目に、それより新しい成功デプロイ（SHA_B・pm-test-newer を含む）が混ざる
+  const list = manyDeployments(150).reverse().map((d) => ({ ...d, sha: SHA_A }));
+  list[120] = { ...list[120], id: 999, sha: SHA_B, created_at: '2030-01-01T00:00:00Z' };
   /** @type {Record<string, any[]>} */ const statuses = {};
-  for (const d of list) statuses[d.id] = [{ state: 'failure' }];
-  const api = await mockApi({ deployments: list, statuses });
+  for (const d of list) statuses[d.id] = [{ state: 'success' }];
+  const api = await mockApi({ deployments: list, statuses, files: { [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-newer') }, [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
   try {
     const r = await runCheck(api.url, REPO_ROOT);
-    assert.equal(r.code, 2, r.out);
-    assert.match(r.out, /並び順が一定しません/);
+    assert.equal(r.code, 1, r.out); // 最新の成功版にある pm-test-newer が無い → 失敗。1 ページ目で止まっていれば通ってしまう
+    assert.match(r.out, /デプロイ 999（/);
+    assert.match(r.out, /全 150 件を作成日時の新しい順に並べて 1 件目/);
+    assert.ok(api.seen.some((x) => /deployments\?.*page=2/.test(x)), '2 ページ目を読んでいない');
+  } finally { await api.close(); }
+});
+
+test('published: ページの境目で同じデプロイが重複して返っても、1 件として扱う', async () => {
+  const list = manyDeployments(100).reverse();
+  const withDup = [...list, list[99], ...manyDeployments(0)];
+  /** @type {Record<string, any[]>} */ const statuses = {};
+  for (const d of list) statuses[d.id] = d.id === 100 ? [{ state: 'success' }] : [{ state: 'failure' }];
+  const api = await mockApi({ deployments: withDup, statuses, files: { [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /全 100 件を/);
   } finally { await api.close(); }
 });
 
@@ -237,12 +252,13 @@ test('published: API の障害（再試行後も 5xx）・レート制限・権�
   }
 });
 
-test('published: 公開版に events-add.json が無い（追加データ導入前の公開）なら、追加はすべて未公開として扱う', async () => {
+test('published（M-08）: 公開版の events-add.json を取得できない（404）なら、追加 0 件とみなさず実行不能（2）で止める', async () => {
   const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS } } });
   try {
     const r = await runCheck(api.url, REPO_ROOT);
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /公開版: マスター \d+ 件＋追加 0 件/);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /events-add\.json を取得できません（404）/);
+    assert.match(r.out, /公開を止めます/);
   } finally { await api.close(); }
 });
 

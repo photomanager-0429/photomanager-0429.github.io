@@ -9,12 +9,13 @@
  * 比較先の決め方（CDN キャッシュに頼らない）:
  *  1. GitHub の Deployments API で、環境 github-pages のデプロイを作成日時の新しい順に見て、
  *     「success」の状態を持つ最初のデプロイ（＝最後に公開に成功したデプロイ）を選ぶ。
- *     一覧・状態ともページ単位で読み、API が返す並び順は前提にしない（r8.1）。
+ *     一覧はすべてのページを読み切ってから並べ直す（API が返す並び順に依存しない。r8.2）。状態もページ単位で最後まで読む。
  *  2. そのデプロイのコミット SHA に固定して、data/events.json と data/events-add.json を取得する
  *     （公開用ワークフローは、checkout の ref 指定を禁止しているので、公開物はそのコミットと一致する）。
  *  3. 取得したデータから基準を作り、現在のデータと比べる（固定基準との比較は master:validate が別に行う＝二重保護）。
  *
- * 失敗時は止める（fail closed）: API の失敗・レート制限・公開成功の記録が無い場合は、終了コード 2 で失敗する。
+ * 失敗時は止める（fail closed）: API の失敗・レート制限・公開成功の記録が無い・公開版のデータ（events.json・events-add.json）を
+ * 取得できない場合は、終了コード 2 で失敗する。
  * 終了コード: 0=問題なし / 1=公開済みセットの変更・削除を検出 / 2=実行できない（公開は止まる）
  *
  * 環境変数: GITHUB_REPOSITORY（owner/repo）・GH_TOKEN（読み取り専用の github.token）・GITHUB_API_URL（既定 https://api.github.com）
@@ -116,65 +117,38 @@ const created = (d) => Date.parse(String(d && d.created_at));
 
 /**
  * 最後に公開に成功したデプロイを探す。
- * API が返す並び順を前提にしない: 1ページ目の並びが新しい順なら、新しいページから順に見て最初の成功で止める。
- * 古い順（またはどちらとも言えない）なら、全ページを読んでから作成日時で並べ直す。
+ * API が返す並び順には依存しない（r8.2・第三者監査 M-09）: デプロイ一覧を毎回すべてのページで読み切り、
+ * 作成日時の新しい順に並べ直してから、success の状態を持つ最初のデプロイを選ぶ。
+ * 一覧の取得は件数÷100 回（このリポジトリでは数回）、状態の取得は新しい方から成功が見つかるまで。
+ * 作成日時と公開成功の時刻の順序が食い違う場合の扱い（第三者監査 L-07）は Phase 1 で見直す（RESIDUAL_RISKS R-20）。
  * @param {(p: string, o?: any) => Promise<any>} request
  * @param {string} repo
  * @param {string} environment
  */
 export async function findLastSuccessfulDeployment(request, repo, environment) {
   const base = `/repos/${repo}/deployments?environment=${encodeURIComponent(environment)}`;
-  const first = await readPage(request, base, 1);
-  for (const d of first) {
-    if (!Number.isFinite(created(d))) throw new ApiError(`デプロイ ${d && d.id} の作成日時が不正です`);
-  }
-  const descending = first.every((d, i) => i === 0 || created(first[i - 1]) >= created(d)) && (first.length < 2 || created(first[0]) > created(first[first.length - 1]));
-  /** @type {Set<string>} */ const seen = new Set();
-  let checked = 0;
-  /** @param {any[]} list */
-  const scan = async (list) => {
-    const sorted = [...list].sort((a, b) => created(b) - created(a) || Number(b.id) - Number(a.id));
-    for (const d of sorted) {
-      if (seen.has(String(d.id))) continue;
-      seen.add(String(d.id));
-      checked += 1;
-      if (await hasSuccess(request, repo, d.id)) return d;
-    }
-    return null;
-  };
-  /** @param {any} d */
-  const done = (d) => {
-    if (!/^[0-9a-f]{40}$/.test(String(d.sha))) throw new ApiError(`デプロイ ${d.id} のコミットSHAが不正です`);
-    return { id: d.id, sha: String(d.sha), createdAt: String(d.created_at), checked, order: descending ? '新しい順' : '並べ直し' };
-  };
-  if (descending) {
-    // 新しい順: ページ内でも作成日時で並べ直してから、最初に成功を持つものを採用。見つからなければ次のページへ
-    let list = first;
-    let oldest = Math.min(...first.map(created));
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      if (page > 1) {
-        list = await readPage(request, base, page);
-        // 次のページに前のページより新しいデプロイがあれば、並び順の前提が崩れている（比較先を誤らないよう止める）
-        if (list.some((d) => !Number.isFinite(created(d)) || created(d) > oldest)) throw new ApiError('デプロイ一覧のページ間の並び順が一定しません。比較先を確定できないので公開を止めます');
-        if (list.length) oldest = Math.min(oldest, ...list.map(created));
-      }
-      const found = await scan(list);
-      if (found) return done(found);
-      if (list.length < MAX_DEPLOYMENTS) return null;
-    }
-    throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * MAX_DEPLOYMENTS} 件超）`);
-  }
-  // 古い順など: 全ページを読んでから並べ直す
-  const candidates = [...first];
-  for (let page = 2; first.length === MAX_DEPLOYMENTS; page++) {
-    if (page > MAX_PAGES) throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * MAX_DEPLOYMENTS} 件超）`);
+  /** @type {any[]} */ const all = [];
+  for (let page = 1; ; page++) {
+    if (page > MAX_PAGES) throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * MAX_DEPLOYMENTS} 件超）。比較先を確定できないので公開を止めます`);
     const list = await readPage(request, base, page);
-    for (const d of list) if (!Number.isFinite(created(d))) throw new ApiError(`デプロイ ${d && d.id} の作成日時が不正です`);
-    candidates.push(...list);
+    all.push(...list);
     if (list.length < MAX_DEPLOYMENTS) break;
   }
-  const found = await scan(candidates);
-  return found ? done(found) : null;
+  /** @type {Map<string, any>} */ const byId = new Map();
+  for (const d of all) {
+    if (!d || !Number.isFinite(created(d))) throw new ApiError(`デプロイ ${d && d.id} の作成日時が不正です`);
+    byId.set(String(d.id), d); // ページの境目で重複して返っても1件として扱う
+  }
+  const sorted = [...byId.values()].sort((a, b) => created(b) - created(a) || Number(b.id) - Number(a.id));
+  let checked = 0;
+  for (const d of sorted) {
+    checked += 1;
+    if (await hasSuccess(request, repo, d.id)) {
+      if (!/^[0-9a-f]{40}$/.test(String(d.sha))) throw new ApiError(`デプロイ ${d.id} のコミットSHAが不正です`);
+      return { id: d.id, sha: String(d.sha), createdAt: String(d.created_at), checked, total: sorted.length };
+    }
+  }
+  return null;
 }
 
 /**
@@ -188,20 +162,22 @@ export async function checkPublished(root, cfg) {
   const request = client(cfg);
   const deployment = await findLastSuccessfulDeployment(request, cfg.repo, cfg.environment);
   if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、公開に成功したデプロイの記録が見つかりません。比較できないので公開を止めます`);
-  info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（${deployment.order}で ${deployment.checked} 件目）`);
+  info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（全 ${deployment.total} 件を作成日時の新しい順に並べて ${deployment.checked} 件目）`);
 
   const ref = encodeURIComponent(deployment.sha);
   const events = await request(`/repos/${cfg.repo}/contents/data/events.json?ref=${ref}`, { raw: true, allow404: true });
   if (events === null) throw new ApiError(`公開版（${deployment.sha}）に data/events.json がありません`);
+  // 追加データが無い（404）場合も止める（第三者監査 M-08）。公開版は追加データを使っており、
+  // 取得の失敗を「追加 0 件」と扱うと、公開済みの追加セットが比較から漏れるため。
   const additions = await request(`/repos/${cfg.repo}/contents/data/events-add.json?ref=${ref}`, { raw: true, allow404: true });
+  if (additions === null) throw new ApiError(`公開版（${deployment.sha}）の data/events-add.json を取得できません（404）。公開済みの追加セットと比較できないので公開を止めます`);
 
   // 公開版のデータで、現在のツリーの data/ を置き換えた一時ディレクトリを作り、そこから基準を作る
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-published-'));
   try {
     fs.cpSync(path.join(root, 'data'), path.join(tmp, 'data'), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'data', 'events.json'), events);
-    if (additions === null) fs.rmSync(path.join(tmp, 'data', 'events-add.json'), { force: true });
-    else fs.writeFileSync(path.join(tmp, 'data', 'events-add.json'), additions);
+    fs.writeFileSync(path.join(tmp, 'data', 'events-add.json'), additions);
     /** @type {ReturnType<typeof loadMasterData>} */ let published;
     try {
       published = loadMasterData(tmp);

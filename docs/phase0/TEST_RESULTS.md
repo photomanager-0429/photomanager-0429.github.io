@@ -22,9 +22,9 @@
 | `npm run lint` | ESLint（全体） | **成功**（エラー0・警告5。既存コード由来 KI-003） | `lint.log` |
 | `npm run typecheck` | 開発用コードの型チェック＋ランタイムの型指摘ラチェット | **成功**（開発用コード: エラー0／ランタイム: 指摘263件が基準と一致） | `typecheck.log` |
 | `npm run test:unit` | 既存の単体テスト | **23/23 成功**（原本のまま。VM と模擬IDBであり実ブラウザではない） | `test-unit.log` |
-| `npm run test:static` | マスター26・開発スクリプト50（公開版との比較14を含む）・静的（CSP6＋ロック2） | **82成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。作業環境にロックが無いため。CI では必須で、GitHub 上では成功） | `test-static.log` |
+| `npm run test:static` | マスター26・開発スクリプト51（公開版との比較15を含む）・静的（CSP6＋ロック2） | **83成功・0失敗・2スキップ**（スキップ2件はロックファイルのテスト。作業環境にロックが無いため。CI では必須で、GitHub 上では成功） | `test-static.log` |
 | `npm run build` | `dist/` 生成 | **成功**（21ファイル・570,584バイト・元ファイルとバイト同一） | `build.log` |
-| `npm run published:check` | 公開版との比較（r8） | **GitHub Actions 専用**。模擬 API で試験（静的テストに含む14件）と、下の 6 節の通し再現。**実際の API では PR #132 の CI で成功**（比較先 3c1fb7f7…・エラー0・警告0） | — |
+| `npm run published:check` | 公開版との比較（r8） | **GitHub Actions 専用**。模擬 API で試験（静的テストに含む15件）と、下の 6 節の通し再現。**実際の API では PR #132 の CI で成功**（比較先 3c1fb7f7…・エラー0・警告0） | — |
 | `npm run dist:verify` | 配信直前の dist 検証（r7） | **成功**（21ファイル。許可リスト・ソースとのバイト一致・ランタイム基準・マスター検査） | `dist-verify.log` |
 | `npm run test:e2e`（ソース） | E2E | **49件中 48成功・0失敗・1 todo**（既知の不具合 KI-001）。約60秒 | `test-e2e.log` |
 | `npm run test:security`（ソース） | ブラウザ上のセキュリティ回帰 | **9件中 8成功・0失敗・1 todo**（KI-004）。約27秒 | `test-security.log` |
