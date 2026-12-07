@@ -10,11 +10,14 @@
  *
  * 各ワークフローの「あるべき姿」を下の SPEC に完全に書き下し、実物と1項目ずつ照合する:
  *  - ファイル（ci.yml・deploy-pages.yml だけ）、トップレベルのキー、トリガー、concurrency
- *  - ジョブの集合（過不足なし）、ジョブの設定（runs-on・timeout-minutes・needs・permissions・environment）
+ *  - ジョブの集合（過不足なし）、ジョブの設定（runs-on・timeout-minutes・needs・permissions・environment・outputs）
  *  - ステップの並び（欠落・重複・順序の入れ替え・追加をすべて検出）と、各ステップの設定
  *    （Action は名前と完全なコミットSHAの組、with・env・if・continue-on-error・id の値まで固定）
  *  - permissions: トップレベルは contents: read だけ。ジョブ単位は SPEC に書いたものと完全一致
- *    （公開版との比較のための deployments: read、公開用の pages: write / id-token: write）
+ *    （公開版との比較のための deployments: read、公開物の照合のための actions: read、公開用の pages: write / id-token: write）
+ *  - 公開用ワークフロー（Phase 1A-4）: build（依存なしで公開物を作り、要約を出力）・test（同じ公開物を照合して検査）・
+ *    deploy（配信直前の公開版との比較と公開物の照合だけを実行して配信）の3ジョブ。deploy で動かしてよいコマンドは
+ *    npm run published:check・npm run artifact:check だけ
  * あわせて、pull_request_target・workflow_run・secrets・信頼できない入力の式展開・curl|sh は一律で失敗。
  */
 import fs from 'node:fs';
@@ -43,10 +46,14 @@ const ACTIONS_BY_FILE = Object.freeze({
 const LOCK_CHECK = 'test -f package-lock.json || (echo "package-lock.json がありません。ローカルで npm install を実行してコミットしてください" && exit 1)';
 const TOKEN_ENV = { GH_TOKEN: '${{ github.token }}' };
 const DIST_ENV = { PM_ROOT: 'dist' };
+const DIGEST_ENV = { PM_EXPECTED_DIGEST: '${{ needs.build.outputs.digest }}' };
+const ARTIFACT_ENV = { GH_TOKEN: '${{ github.token }}', PM_EXPECTED_ARTIFACT_ID: '${{ needs.build.outputs.artifact_id }}' };
+/** deploy ジョブ（書き込み権限あり）で実行してよいコマンド（依存のない自前スクリプトだけ） */
+const DEPLOY_RUNS = ['npm run published:check', 'npm run artifact:check'];
 
 /**
  * @typedef {{sig: string, with?: Record<string, string>, deepWith?: boolean, env?: Record<string, string>, if?: string, coe?: string, id?: string}} StepSpec
- * @typedef {{permissions?: Record<string, string>, needs?: string, environment?: Record<string, string>, steps: StepSpec[]}} JobSpec
+ * @typedef {{permissions?: Record<string, string>, needs?: string, environment?: Record<string, string>, outputs?: Record<string, string>, steps: StepSpec[]}} JobSpec
  * @typedef {{triggers: Record<string, string[]>, concurrency: Record<string, string>, jobs: Record<string, JobSpec>}} FileSpec
  */
 const CHECKOUT = { sig: 'uses:actions/checkout', with: { 'persist-credentials': 'false' } };
@@ -80,9 +87,10 @@ const SPEC = {
           CHECKOUT, SETUP_NODE,
           { sig: 'run:test -f package-lock.json' },
           { sig: 'run:npm ci --ignore-scripts' },
-          { sig: 'run:npm run browsers:install' },
+          { sig: 'run:npm run browsers:install:ci' },
           { sig: 'run:npm run build' },
           { sig: 'run:npm run test:e2e', env: DIST_ENV },
+          { sig: 'run:npm run test:e2e:webkit', env: DIST_ENV },
           { sig: 'run:npm run test:security', env: DIST_ENV },
           { sig: 'run:npm run test:perf', coe: 'true' },
           { sig: 'uses:actions/upload-artifact', if: 'always()', with: { name: 'phase0-results', path: '|', 'if-no-files-found': 'ignore', 'retention-days': '14' }, deepWith: true },
@@ -94,11 +102,24 @@ const SPEC = {
     triggers: { push: ['branches: [main]'] },
     concurrency: { group: 'pages', 'cancel-in-progress': 'false' },
     jobs: {
+      // build: 依存パッケージを入れずに公開物を作り、検証・要約・登録する（第三者のコードは動かない。R-16）
       build: {
         permissions: { contents: 'read', deployments: 'read' },
+        outputs: { digest: '${{ steps.digest.outputs.digest }}', artifact_id: '${{ steps.upload.outputs.artifact_id }}' },
         steps: [
           CHECKOUT, SETUP_NODE,
           { sig: 'run:npm run published:check', env: TOKEN_ENV },
+          { sig: 'run:npm run build' },
+          { sig: 'run:npm run dist:verify' },
+          { sig: 'run:npm run dist:digest -- --output', id: 'digest' },
+          { sig: 'uses:actions/upload-pages-artifact', with: { path: 'dist' }, id: 'upload' },
+        ],
+      },
+      // test: 依存を入れて検査・テストする。公開物は build のものと要約で照合する（トークン・追加の権限なし）
+      test: {
+        needs: 'build',
+        steps: [
+          CHECKOUT, SETUP_NODE,
           { sig: 'run:npm ci --ignore-scripts' },
           { sig: 'run:npm audit --audit-level=high' },
           { sig: 'run:npm run check' },
@@ -107,30 +128,39 @@ const SPEC = {
           { sig: 'run:npm run test:unit' },
           { sig: 'run:npm run test:static' },
           { sig: 'run:npm run build' },
-          { sig: 'run:npm run browsers:install' },
+          { sig: 'run:npm run dist:digest -- --expect', env: DIGEST_ENV },
+          { sig: 'run:npm run browsers:install:ci' },
           { sig: 'run:npm run test:e2e', env: DIST_ENV },
+          { sig: 'run:npm run test:e2e:webkit', env: DIST_ENV },
           { sig: 'run:npm run test:security', env: DIST_ENV },
           { sig: 'run:npm run dist:verify' },
-          { sig: 'uses:actions/upload-pages-artifact', with: { path: 'dist' } },
+          { sig: 'run:npm run dist:digest -- --expect', env: DIGEST_ENV },
         ],
       },
+      // deploy: 配信直前に公開版との比較（公開中より古いコミットを止める。deploy だけの再実行でも動く。M-07）
+      //         → 配信する公開物の照合（build が登録した ID が最新で残っていること。test での置き換えを止める）→ 配信
       [DEPLOY_JOB]: {
-        needs: 'build',
-        permissions: { pages: 'write', 'id-token': 'write' },
+        needs: '[build, test]',
+        permissions: { contents: 'read', deployments: 'read', actions: 'read', pages: 'write', 'id-token': 'write' },
         environment: { name: 'github-pages', url: '${{ steps.deployment.outputs.page_url }}' },
-        steps: [{ sig: 'uses:actions/deploy-pages', id: 'deployment' }],
+        steps: [
+          CHECKOUT, SETUP_NODE,
+          { sig: 'run:npm run published:check', env: TOKEN_ENV },
+          { sig: 'run:npm run artifact:check', env: ARTIFACT_ENV },
+          { sig: 'uses:actions/deploy-pages', id: 'deployment' },
+        ],
       },
     },
   },
 };
 
 /** ci.yml が必ず含むコマンド（並びの検査に加えて、欠落を分かりやすく報告するため）。 */
-const CI_REQUIRED = ['npm ci --ignore-scripts', 'npm audit --audit-level=high', 'npm run published:check', 'npm run check', 'npm run lint', 'npm run typecheck', 'npm run test:unit', 'npm run test:static', 'npm run build', 'npm run test:e2e', 'npm run test:security'];
+const CI_REQUIRED = ['npm ci --ignore-scripts', 'npm audit --audit-level=high', 'npm run published:check', 'npm run check', 'npm run lint', 'npm run typecheck', 'npm run test:unit', 'npm run test:static', 'npm run build', 'npm run test:e2e', 'npm run test:e2e:webkit', 'npm run test:security'];
 /** ci.yml で使ってよいコマンド。 */
 const CI_ALLOWED_RUNS = Object.values(SPEC[CI_FILE].jobs).flatMap((j) => j.steps.filter((s) => s.sig.startsWith('run:')).map((s) => s.sig.slice(4)));
 
 const TOP_KEYS = ['name', 'on', 'permissions', 'concurrency', 'jobs'];
-const JOB_KEYS = ['name', 'runs-on', 'timeout-minutes', 'needs', 'permissions', 'environment', 'steps'];
+const JOB_KEYS = ['name', 'runs-on', 'timeout-minutes', 'needs', 'permissions', 'environment', 'outputs', 'steps'];
 const STEP_KEYS = ['name', 'id', 'uses', 'with', 'run', 'env', 'if', 'continue-on-error'];
 
 const indentOf = (/** @type {string} */ line) => line.length - line.trimStart().length;
@@ -371,8 +401,8 @@ export function checkWorkflows(root) {
     const jobs = splitJobs(lines);
     if (!jobs.length) err('jobs がありません');
     const wantJobs = Object.keys(spec.jobs);
-    for (const job of jobs) if (!wantJobs.includes(job.name)) err(isDeploy ? `公開用ワークフローのジョブは build と deploy だけです（${job.name} は不可）` : `CI のジョブは ${wantJobs.join('・')} だけです（${job.name} は不可）`);
-    for (const name of wantJobs) if (!jobs.some((j) => j.name === name)) err(isDeploy ? '公開用ワークフローには build ジョブと deploy ジョブが必要です' : `ジョブ ${name} がありません`);
+    for (const job of jobs) if (!wantJobs.includes(job.name)) err(isDeploy ? `公開用ワークフローのジョブは build・test・deploy だけです（${job.name} は不可）` : `CI のジョブは ${wantJobs.join('・')} だけです（${job.name} は不可）`);
+    for (const name of wantJobs) if (!jobs.some((j) => j.name === name)) err(isDeploy ? `公開用ワークフローには build・test・deploy の3ジョブが必要です（${name} がありません）` : `ジョブ ${name} がありません`);
 
     /** @type {Set<string>} */ const runsInFile = new Set();
     for (const job of jobs) {
@@ -390,19 +420,19 @@ export function checkWorkflows(root) {
       // needs
       const needsLine = jobLines.find((l) => /^ {4}needs:/.test(l));
       const needs = needsLine ? needsLine.replace(/^ {4}needs:\s*/, '').trim() : '';
-      if (needs !== (jspec.needs || '')) err(job.name === DEPLOY_JOB ? 'deploy ジョブは needs: build が必要です' : `ジョブ ${job.name} の needs は ${jspec.needs || 'なし'} にしてください（現状: ${needs || 'なし'}）`);
+      if (needs !== (jspec.needs || '')) err(job.name === DEPLOY_JOB && isDeploy ? `deploy ジョブは needs: ${jspec.needs} が必要です（検査・テストに通ったものだけを配信する。現状: ${needs || 'なし'}）` : `ジョブ ${job.name} の needs は ${jspec.needs || 'なし'} にしてください（現状: ${needs || 'なし'}）`);
 
       // permissions（ジョブ単位。SPEC と完全一致。書かないジョブは書かない）
       const pIndex = lines.findIndex((l, i) => i > job.start && i < job.end && /^ {4}permissions:/.test(l));
       const want = jspec.permissions;
       if (pIndex < 0) {
-        if (want && job.name === DEPLOY_JOB) err(`${DEPLOY_JOB} ジョブの permissions は pages: write と id-token: write のちょうど2つが必要です（ありません）`);
+        if (want && job.name === DEPLOY_JOB) err(`${DEPLOY_JOB} ジョブの permissions は contents: read・deployments: read・actions: read・pages: write・id-token: write のちょうど5つが必要です（ありません）`);
         else if (want) err(`ジョブ ${job.name} の permissions は ${JSON.stringify(want)} にしてください（ありません）`);
       } else {
         const p = readBlock(lines, pIndex);
-        if (!want) err(job.name === 'build' ? 'build ジョブには permissions を追加しないでください（トップレベルの contents: read のみ）' : `ジョブ単位の permissions は書かないでください（${job.name}: ${JSON.stringify(p.entries)}）`);
+        if (!want) err(`ジョブ単位の permissions は書かないでください（${job.name}: ${JSON.stringify(p.entries)}。トップレベルの contents: read だけで動かす）`);
         else if (p.inline || !sameMap(p.entries, want)) {
-          if (job.name === DEPLOY_JOB) err(`${DEPLOY_JOB} ジョブの permissions は pages: write と id-token: write のちょうど2つだけ許可します（現状: ${JSON.stringify(p.entries)} ${p.inline}）`);
+          if (job.name === DEPLOY_JOB) err(`${DEPLOY_JOB} ジョブの permissions は contents: read・deployments: read・actions: read・pages: write・id-token: write のちょうど5つだけ許可します（現状: ${JSON.stringify(p.entries)} ${p.inline}）`);
           else err(`ジョブ単位の permissions は ${JSON.stringify(want)} 以外を許可しません（${job.name}: ${JSON.stringify(p.entries)} ${p.inline}）。contents: read と deployments: read 以外は不可`);
         }
       }
@@ -413,6 +443,13 @@ export function checkWorkflows(root) {
         const e = eIndex < 0 ? null : readBlock(lines, eIndex);
         if (!e || e.inline || !sameMap(e.entries, jspec.environment)) err('deploy ジョブは environment（name: github-pages・url: 配信先）が必要です（変更不可）');
       } else if (eIndex >= 0) err(`ジョブ ${job.name} に environment は付けないでください`);
+
+      // outputs（ジョブの出力。SPEC と完全一致。公開物の要約を build から test へ渡すためだけに使う）
+      const oIndex = lines.findIndex((l, i) => i > job.start && i < job.end && /^ {4}outputs:/.test(l));
+      if (jspec.outputs) {
+        const o = oIndex < 0 ? null : readBlock(lines, oIndex);
+        if (!o || o.inline || !sameMap(o.entries, jspec.outputs)) err(`ジョブ ${job.name} の outputs は ${JSON.stringify(jspec.outputs)} にしてください（公開物の要約の受け渡し。現状: ${o ? JSON.stringify(o.entries) : 'なし'}）`);
+      } else if (oIndex >= 0) err(`ジョブ ${job.name} に outputs は付けないでください`);
 
       // steps
       const { steps, found } = parseSteps(lines, job.start, job.end);
@@ -447,11 +484,14 @@ export function checkWorkflows(root) {
       const sigs = steps.map((s) => s.sig);
       const wantSigs = jspec.steps.map((s) => s.sig);
       if (isDeploy && job.name === 'build') {
-        if (!sigs.includes('run:npm run check')) err('公開前に npm run check を実行してください（build ジョブ）');
         if (!sigs.includes('run:npm run build')) err('build ジョブで npm run build（dist の生成）を実行してください');
+        if (steps.some((s) => /\bnpm\s+(?:ci|install|i)\b/.test(s.run))) err('build ジョブで依存パッケージを入れてはいけません（公開物は第三者のコードが動く前に作る。R-16）');
+      }
+      if (isDeploy && job.name === 'test') {
+        if (!sigs.includes('run:npm run check')) err('公開前に npm run check を実行してください（test ジョブ）');
       }
       if (isDeploy && job.name === DEPLOY_JOB) {
-        if (steps.some((s) => s.keys.run !== undefined || s.uses === 'actions/checkout')) err('deploy ジョブ（書き込み権限あり）でシェル実行・チェックアウトをしてはいけません');
+        for (const s of steps) if (s.keys.run !== undefined && !DEPLOY_RUNS.includes(s.run)) err(`deploy ジョブ（書き込み権限あり）で実行してよいコマンドは ${DEPLOY_RUNS.join('・')} だけです（${s.run} は不可。依存のインストール・他のコマンドは動かさない）`);
       }
       if (JSON.stringify(sigs) !== JSON.stringify(wantSigs)) {
         err(`${job.name} ジョブの手順が決められた並びと一致しません（検査の省略・重複・追加の手順・順番の入れ替えは不可）\n      期待: ${wantSigs.join(' → ')}\n      実際: ${sigs.join(' → ')}`);
@@ -474,7 +514,7 @@ export function checkWorkflows(root) {
         // env
         const env = step.nested.env || {};
         if (step.keys.env !== undefined || want2.env) {
-          if (!want2.env) err(`${where} env は付けないでください（許可は E2E・セキュリティ回帰の PM_ROOT: dist と、公開版との比較の GH_TOKEN だけ。現状: ${JSON.stringify(env)}）`);
+          if (!want2.env) err(`${where} env は付けないでください（許可は E2E・セキュリティ回帰の PM_ROOT: dist、公開版との比較の GH_TOKEN、公開物の照合の PM_EXPECTED_DIGEST だけ。現状: ${JSON.stringify(env)}）`);
           else if (step.keys.env || !sameMap(env, want2.env)) {
             if (want2.env.PM_ROOT) err(`${where} ${step.run} には env: PM_ROOT: dist が必要です（公開物を対象にテストする。それ以外の env は不可。現状: ${JSON.stringify(env)}）`);
             else err(`${where} ${step.run} の env は ${JSON.stringify(want2.env)} だけにしてください（現状: ${JSON.stringify(env)}）`);

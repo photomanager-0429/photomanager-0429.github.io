@@ -113,7 +113,8 @@ function runCheck(api, root, extra = {}) {
 }
 
 const dep = (/** @type {number} */ id, /** @type {string} */ sha, /** @type {string} */ at) => ({ id, sha, created_at: at, environment: 'github-pages' });
-const ok = [{ state: 'in_progress' }, { state: 'success' }];
+/** 配信中のデプロイの状態（新しい順。実際の API と同じ並び） */
+const ok = [{ state: 'success' }, { state: 'in_progress' }];
 
 test('published: 公開版と同じなら合格。読み取りの GET だけで、トークンを付けて問い合わせる', async () => {
   const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
@@ -166,7 +167,7 @@ test('published: 最新のデプロイが失敗していれば、その前の「
   };
   const api = await mockApi({
     deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(3, SHA_C, '2026-12-03T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
-    statuses: { 3: [{ state: 'in_progress' }, { state: 'failure' }], 2: [{ state: 'success' }, { state: 'inactive' }], 1: [{ state: 'success' }, { state: 'inactive' }] },
+    statuses: { 3: [{ state: 'failure' }, { state: 'in_progress' }], 2: [{ state: 'success' }, { state: 'in_progress' }], 1: [{ state: 'inactive' }, { state: 'success' }] },
     files,
   });
   try {
@@ -213,8 +214,10 @@ test('published（並び順）: API が古い順に返しても、全ページ�
   } finally { await api.close(); }
 });
 
-test('published（状態のページ送り）: 状態が 100 件を超えても、2 ページ目の success を見落とさない', async () => {
-  const many = [...Array.from({ length: 100 }, () => ({ state: 'in_progress' })), { state: 'success' }];
+test('published（状態のページ送り・並べ直し）: 状態が 100 件を超え、最新の success が 2 ページ目にあっても、作成日時で並べ直して見落とさない', async () => {
+  // API が古い順に返す想定（1 ページ目は古い in_progress だけ、2 ページ目に最新の success）
+  const at = (/** @type {number} */ i) => new Date(Date.UTC(2026, 11, 1) + i * 1000).toISOString();
+  const many = [...Array.from({ length: 100 }, (_, i) => ({ state: 'in_progress', id: i + 1, created_at: at(i) })), { state: 'success', id: 101, created_at: at(100) }];
   const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: many }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
   try {
     const r = await runCheck(api.url, REPO_ROOT);
@@ -257,7 +260,7 @@ test('published: 公開に成功した記録が無ければ、実行不能（2�
   try {
     const r = await runCheck(api.url, REPO_ROOT);
     assert.equal(r.code, 2, r.out);
-    assert.match(r.out, /公開に成功したデプロイの記録が見つかりません/);
+    assert.match(r.out, /最新の状態が success のデプロイ（配信中の版）が見つかりません/);
   } finally { await api.close(); }
   const empty = await mockApi({ deployments: [] });
   try {
@@ -521,8 +524,8 @@ test('deploy log: 新しいデプロイ最大 5 件の作成日時・コミッ�
     const r = await runCheck(api.url, REPO_ROOT);
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /新しいデプロイ 5 件の状態:/);
-    assert.match(r.out, /デプロイ 7・作成 .*・コミット bbbbbbb・状態（API の返す順）: failure, in_progress/);
-    assert.match(r.out, /デプロイ 6（比較先）・作成 .*・状態（API の返す順）: success, in_progress/);
+    assert.match(r.out, /デプロイ 7・作成 .*・コミット bbbbbbb・状態（新しい順）: failure, in_progress/);
+    assert.match(r.out, /デプロイ 6（比較先）・作成 .*・状態（新しい順）: success, in_progress/);
     assert.match(r.out, /デプロイ 3・/);
     assert.doesNotMatch(r.out, /デプロイ 2・/);
   } finally { await api.close(); }
@@ -764,5 +767,63 @@ test('P1-M05: 公開版に記録も基準記録の検査も無ければ（初回
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /公開版に記録も基準記録の検査も無いため、確認を省略しました（記録の起点・初回導入）/);
     assert.ok(api.seen.some((x) => x.startsWith(`GET /repos/o/r/contents/docs?ref=${SHA_A}`)), 'docs/ の一覧を確かめていない');
+  } finally { await api.close(); }
+});
+
+// ---- 第2回 1A-4・L-07: 配信中のデプロイ＝最新の状態が success ----
+
+test('L-07: 作成日時が新しくても、最新の状態が inactive のデプロイ（後から別のデプロイが成功した）は比較先にしない', async () => {
+  // B（後に作成）が先に成功し、A（先に作成）が後から成功して配信中になった。B には inactive が付いている
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: { 2: [{ state: 'inactive' }, { state: 'success' }, { state: 'in_progress' }], 1: [{ state: 'success' }, { state: 'in_progress' }] },
+    files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD }, [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-b-inactive') } },
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT); // B と比べると pm-test-b-inactive の消失で失敗するはず
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, new RegExp(`比較先: デプロイ 1（.*コミット ${SHA_A}`));
+    assert.match(r.out, /最新の状態が success でないため比較先にしなかったデプロイ: デプロイ 2（最新の状態: inactive）/);
+  } finally { await api.close(); }
+});
+
+test('L-07: 状態は API の返す順に頼らず、作成日時で並べ直して最新を決める', async () => {
+  // API は success を先に返すが、作成日時では inactive の方が新しい（＝配信中ではない）
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: {
+      2: [{ state: 'success', id: 20, created_at: '2026-12-02T00:01:00Z' }, { state: 'inactive', id: 21, created_at: '2026-12-03T00:00:00Z' }],
+      1: [{ state: 'success', id: 10, created_at: '2026-12-03T00:00:05Z' }],
+    },
+    files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD }, [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': addWith('pm-test-b-inactive') } },
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, new RegExp(`比較先: デプロイ 1（`));
+    assert.match(r.out, /デプロイ 2・作成 .*・状態（新しい順）: inactive, success/);
+  } finally { await api.close(); }
+});
+
+test('L-07: 実行中の自分のデプロイ（waiting・queued・in_progress）は飛ばし、その前の配信中の版と比べる', async () => {
+  // deploy ジョブの実行中は、そのジョブの environment のデプロイが最新として存在する
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, HEAD, '2026-12-02T00:00:00Z')],
+    statuses: { 2: [{ state: 'in_progress' }, { state: 'queued' }, { state: 'waiting' }], 1: ok },
+    files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } },
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /比較先: デプロイ 1（/);
+  } finally { await api.close(); }
+});
+
+test('L-07: 最新の状態が success のデプロイが1つも無ければ（すべて inactive など）、実行不能（2）で止める', async () => {
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: [{ state: 'inactive' }, { state: 'success' }] } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /最新の状態が success のデプロイ（配信中の版）が見つかりません/);
   } finally { await api.close(); }
 });

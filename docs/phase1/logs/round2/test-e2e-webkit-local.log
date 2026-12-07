@@ -1,0 +1,493 @@
+✖ 生写真の登録: ＋で枚数が増え、保存領域の正しいキーに書かれる (30.164474ms)
+✖ 削除（−）と取り消し: 1枚減らし、↶取り消すで元の枚数と保存値に戻る (0.517788ms)
+✖ 0枚から−を押しても負の値にならず、保存領域に不正値を作らない (0.054038ms)
+✖ 連続タップ: 20回連打しても表示と保存値が一致し、取りこぼし・二重計上がない (0.063784ms)
+✖ 連続した−→取り消しを繰り返しても枚数が増減しすぎない (0.034855ms)
+✖ バックアップ生成→全削除→復元で、所持・直筆・欲しい・メモが完全に戻る (0.061953ms)
+✖ 復元前の状態が履歴（自動バックアップ）に残る (0.029825ms)
+✖ 不正バックアップの拒否: JSON構文エラー (0.026491ms)
+✖ 不正バックアップの拒否: 別アプリのバックアップ (0.130875ms)
+✖ 不正バックアップの拒否: 未知の backupVersion (0.093232ms)
+✖ 不正バックアップの拒否: 未来の schemaVersion (0.07129ms)
+✖ 不正バックアップの拒否: exportedAt が無い (0.028455ms)
+✖ 不正バックアップの拒否: data が無い (0.021059ms)
+✖ 不正バックアップの拒否: counts が配列 (0.020434ms)
+✖ 不正バックアップの拒否: 不正なキー（区切り不足） (0.021739ms)
+✖ 不正バックアップの拒否: 負の枚数 (0.040876ms)
+✖ 不正バックアップの拒否: 小数の枚数 (0.021603ms)
+✖ 不正バックアップの拒否: 安全整数を超える枚数 (0.019816ms)
+✖ 不正バックアップの拒否: 安全整数ちょうど+1の枚数 (0.021467ms)
+✖ 不正バックアップの拒否: 文字列の真偽値（直筆） (0.019133ms)
+✖ 不正バックアップの拒否: プロトタイプ汚染キー __proto__ (0.018244ms)
+✖ 不正バックアップの拒否: 拡張子が .json 以外 (0.02068ms)
+✖ 不正バックアップの拒否: 5MB超 (0.018595ms)
+✖ 不正バックアップの拒否: 空ファイル (0.018605ms)
+✖ 互換性: 旧形式（backupVersion 1）のバックアップを受け付ける（構築した固定データ） (0.01886ms)
+✖ 互換性: 現在のマスターに無いセットのキーは消さずに保持される (0.018224ms)
+✖ /home/claude/work/tests/e2e/collection.test.mjs (0.10428ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 0
+ℹ fail 27
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 327.720396
+
+✖ failing tests:
+
+test at tests/e2e/collection.test.mjs:53:1
+✖ 生写真の登録: ＋で枚数が増え、保存領域の正しいキーに書かれる (30.164474ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/collection.test.mjs:67:1
+✖ 削除（−）と取り消し: 1枚減らし、↶取り消すで元の枚数と保存値に戻る (0.517788ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/collection.test.mjs:87:1
+✖ 0枚から−を押しても負の値にならず、保存領域に不正値を作らない (0.054038ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/collection.test.mjs:103:1
+✖ 連続タップ: 20回連打しても表示と保存値が一致し、取りこぼし・二重計上がない (0.063784ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/collection.test.mjs:124:1
+✖ 連続した−→取り消しを繰り返しても枚数が増減しすぎない (0.034855ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:40:1
+✖ バックアップ生成→全削除→復元で、所持・直筆・欲しい・メモが完全に戻る (0.061953ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:95:1
+✖ 復元前の状態が履歴（自動バックアップ）に残る (0.029825ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: JSON構文エラー (0.026491ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 別アプリのバックアップ (0.130875ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 未知の backupVersion (0.093232ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 未来の schemaVersion (0.07129ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: exportedAt が無い (0.028455ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: data が無い (0.021059ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: counts が配列 (0.020434ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 不正なキー（区切り不足） (0.021739ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 負の枚数 (0.040876ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 小数の枚数 (0.021603ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 安全整数を超える枚数 (0.019816ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 安全整数ちょうど+1の枚数 (0.021467ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 文字列の真偽値（直筆） (0.019133ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: プロトタイプ汚染キー __proto__ (0.018244ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 拡張子が .json 以外 (0.02068ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 5MB超 (0.018595ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:137:3
+✖ 不正バックアップの拒否: 空ファイル (0.018605ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:161:1
+✖ 互換性: 旧形式（backupVersion 1）のバックアップを受け付ける（構築した固定データ） (0.01886ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/backup.test.mjs:173:1
+✖ 互換性: 現在のマスターに無いセットのキーは消さずに保持される (0.018224ms)
+  browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh
+  ╔════════════════════════════════════════════════════════════╗
+  ║ Looks like Playwright was just installed or updated.       ║
+  ║ Please run the following command to download new browsers: ║
+  ║                                                            ║
+  ║     npx playwright install                                 ║
+  ║                                                            ║
+  ║ <3 Playwright Team                                         ║
+  ╚════════════════════════════════════════════════════════════╝
+      at launch (/home/claude/work/tests/helpers/app.mjs:33:22)
+      at async TestContext.<anonymous> (/home/claude/work/tests/e2e/collection.test.mjs:8:28) {
+    name: 'Error',
+    log: []
+  }
+
+test at tests/e2e/collection.test.mjs:9:1
+✖ /home/claude/work/tests/e2e/collection.test.mjs (0.10428ms)
+  TypeError: Cannot read properties of undefined (reading 'close')
+      at TestContext.<anonymous> (file:///home/claude/work/tests/e2e/collection.test.mjs:9:31)
+      at TestHook.runInAsyncScope (node:async_hooks:214:14)
+      at TestHook.run (node:internal/test_runner/test:1047:25)
+      at TestHook.run (node:internal/test_runner/test:1354:18)
+      at TestHook.run (node:internal/util:580:20)
+      at Test.runHook (node:internal/test_runner/test:965:20)
+      at after (node:internal/test_runner/test:1005:20)
+      at Test.run (node:internal/test_runner/test:1070:13)
+      at processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at runNextTicks (node:internal/process/task_queues:68:3)

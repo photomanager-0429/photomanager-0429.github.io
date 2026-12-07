@@ -8,7 +8,7 @@
  *
  * 比較先の決め方（CDN キャッシュに頼らない）:
  *  1. GitHub の Deployments API で、環境 github-pages のデプロイを作成日時の新しい順に見て、
- *     「success」の状態を持つ最初のデプロイ（＝最後に公開に成功したデプロイ）を選ぶ。
+ *     最新の状態が「success」の最初のデプロイ（＝配信中の版）を選ぶ（1A-4・L-07。inactive・実行中は飛ばす）。
  *     一覧はすべてのページを読み切ってから並べ直す（API が返す並び順に依存しない。r8.2）。状態もページ単位で最後まで読む。
  *  2. そのデプロイのコミット SHA に固定して、data/events.json と data/events-add.json を取得する
  *     （公開用ワークフローは、checkout の ref 指定を禁止しているので、公開物はそのコミットと一致する）。
@@ -137,20 +137,21 @@ async function readPage(request, base, page) {
 }
 
 /**
- * デプロイの状態の一覧を、ページ単位で最後まで読む（API が返す順のまま）。
- * success は、そのデプロイが一度公開に成功したことを表す。後のデプロイが成功すると inactive が付くが、
- * 新しい順に見て最初に success を持つデプロイが「いま配信されている版」なので、inactive は判定に使わない。
+ * デプロイの状態の一覧を、ページ単位で最後まで読み、新しい順に並べて返す（1A-4・L-07）。
+ * 並べ方は API の返す順に頼らず、状態の作成日時（created_at）、同時刻なら id の大きい順にする
+ * （どちらも無い場合だけ、API の返す順＝新しい順のまま）。
+ * 実データ（2026-12-07）: 公開が成功すると success が付き、後の公開が成功すると、前のデプロイに inactive が付く。
  * @param {(p: string, o?: any) => Promise<any>} request
  * @param {string} repo
  * @param {number|string} id
  * @returns {Promise<string[]>}
  */
 async function readStates(request, repo, id) {
-  /** @type {string[]} */ const states = [];
+  /** @type {{state: string, at: number, id: number, i: number}[]} */ const list = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const statuses = await readPage(request, `/repos/${repo}/deployments/${id}/statuses?`, page);
-    for (const s of statuses) states.push(String(s && s.state));
-    if (statuses.length < MAX_DEPLOYMENTS) return states;
+    for (const s of statuses) list.push({ state: String(s && s.state), at: Date.parse(String(s && s.created_at)) || 0, id: Number(s && s.id) || 0, i: list.length });
+    if (statuses.length < MAX_DEPLOYMENTS) return list.sort((a, b) => b.at - a.at || b.id - a.id || a.i - b.i).map((x) => x.state);
   }
   throw new ApiError(`デプロイ ${id} の状態が多すぎて最後まで読めません`);
 }
@@ -189,11 +190,17 @@ export async function findLastSuccessfulDeployment(request, repo, environment) {
     if (!states.has(key)) states.set(key, await readStates(request, repo, d.id));
     return /** @type {string[]} */ (states.get(key));
   };
+  // 配信中の版 = 作成日時の新しい順に見て、最新の状態が success のデプロイ（1A-4・L-07）。
+  // 最新の状態が inactive（後から別のデプロイが成功した）・実行中（waiting・queued・in_progress）・failure のものは飛ばす。
+  // 作成の順と成功の順が食い違っても、GitHub が配信中とみなす版（inactive が付いていない success）を選べる。
   let checked = 0;
   /** @type {any} */ let found = null;
+  /** @type {string[]} */ const skipped = [];
   for (const d of sorted) {
     checked += 1;
-    if ((await statesOf(d)).includes('success')) { found = d; break; }
+    const states = await statesOf(d);
+    if (states[0] === 'success') { found = d; break; }
+    if (states.includes('success')) skipped.push(`デプロイ ${d.id}（最新の状態: ${states[0]}）`);
   }
   if (!found) return null;
   if (!SHA_RE.test(String(found.sha))) throw new ApiError(`デプロイ ${found.id} のコミットSHAが不正です`);
@@ -201,9 +208,9 @@ export async function findLastSuccessfulDeployment(request, repo, environment) {
   /** @type {string[]} */ const recent = [];
   for (const d of sorted.slice(0, RECENT_LOG)) {
     const mark = d === found ? '（比較先）' : '';
-    recent.push(`  デプロイ ${d.id}${mark}・作成 ${d.created_at}・コミット ${String(d.sha).slice(0, 7)}・状態（API の返す順）: ${(await statesOf(d)).join(', ') || 'なし'}`);
+    recent.push(`  デプロイ ${d.id}${mark}・作成 ${d.created_at}・コミット ${String(d.sha).slice(0, 7)}・状態（新しい順）: ${(await statesOf(d)).join(', ') || 'なし'}`);
   }
-  return { id: found.id, sha: String(found.sha), createdAt: String(found.created_at), checked, total: sorted.length, recent };
+  return { id: found.id, sha: String(found.sha), createdAt: String(found.created_at), checked, total: sorted.length, recent, skipped };
 }
 
 /**
@@ -488,9 +495,10 @@ export async function checkPublished(root, cfg) {
   /** @type {string[]} */ const info = [];
   const request = client(cfg);
   const deployment = await findLastSuccessfulDeployment(request, cfg.repo, cfg.environment);
-  if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、公開に成功したデプロイの記録が見つかりません。比較できないので公開を止めます`);
+  if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、最新の状態が success のデプロイ（配信中の版）が見つかりません。比較できないので公開を止めます`);
   info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（全 ${deployment.total} 件を作成日時の新しい順に並べて ${deployment.checked} 件目）`);
   info.push(`新しいデプロイ ${deployment.recent.length} 件の状態:`, ...deployment.recent);
+  if (deployment.skipped.length) info.push(`成功したことはあるが、最新の状態が success でないため比較先にしなかったデプロイ: ${deployment.skipped.join('・')}`);
   if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * MAX_DEPLOYMENTS} 件に達すると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
 
   const ref = encodeURIComponent(deployment.sha);

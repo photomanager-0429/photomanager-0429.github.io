@@ -6,8 +6,10 @@
  *  - CSP を回避しない（bypassCSP を使わない）。ページ内評価は page.evaluate(関数) のみ。文字列評価はCSPで拒否される。
  *  - 外部ホストへの通信はコンテキスト単位でブロックし、試行を記録する（意図しない外部通信の検出）。
  *  - 対象ルートは環境変数 PM_ROOT（既定: リポジトリ直下）。CI では dist/ を対象にする。
+ *  - ブラウザは環境変数 PM_BROWSER（chromium〔既定〕・webkit。Phase 1A-5）。WebKit は tests/webkit/ から最低限の操作だけを動かす。
+ *    Linux の WebKit は iOS Safari と同じではないので、iPhone の実機確認の代わりにはしない。
  */
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { startStaticServer } from './static-server.mjs';
 import { resolveRoot } from '../../scripts/lib/paths.mjs';
 
@@ -23,7 +25,17 @@ export async function launch(options = {}) {
   const root = options.root || resolveRoot([]);
   const server = await startStaticServer({ root });
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-  const browser = await chromium.launch({ headless: true, args: asRoot || process.env.PM_NO_SANDBOX ? ['--no-sandbox'] : [] });
+  const name = process.env.PM_BROWSER || 'chromium';
+  if (name !== 'chromium' && name !== 'webkit') throw new Error(`PM_BROWSER は chromium か webkit にしてください（${name}）`);
+  /** @type {import('playwright').Browser} */ let browser;
+  try {
+    browser = name === 'webkit'
+      ? await webkit.launch({ headless: true })
+      : await chromium.launch({ headless: true, args: asRoot || process.env.PM_NO_SANDBOX ? ['--no-sandbox'] : [] });
+  } catch (error) {
+    await server.close(); // 起動に失敗しても、テスト用サーバーを残してテストを止めたままにしない
+    throw error;
+  }
   /** @type {BrowserContext[]} */ const contexts = [];
   return {
     root,
