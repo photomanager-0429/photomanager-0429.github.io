@@ -16,7 +16,7 @@
 
 ```sh
 npm ci                     # 依存を、ロックファイルの内容どおりに入れる（※下の注を参照）
-npm run browsers:install   # Playwright 用 Chromium を取得（E2E 等を動かす場合のみ）
+npm run browsers:install   # Playwright 用 Chromium と WebKit を取得（E2E 等を動かす場合のみ。CI は browsers:install:ci で依存ライブラリも入れる）
 npm test                   # 検査・単体・静的テスト・E2E・セキュリティ回帰を一括実行
 ```
 
@@ -34,9 +34,12 @@ npm test                   # 検査・単体・静的テスト・E2E・セキュ
 | `npm run build` | `dist/` に公開ファイルだけを複製（加工なし） | 不要 |
 | `npm run dist:verify` | 配信直前の dist 検証（許可リスト・ソースとのバイト一致・ランタイム基準・マスター検査） | 不要 |
 | `npm run published:check` | 公開版との比較（GitHub のデプロイ履歴で特定した、最後に公開に成功したコミットのデータと比較）と、未公開の追加との比較（そのコミットから現在までの全コミットと比較）。**GitHub Actions 専用**で、ローカルでは終了コード 2（実行不能）になります。ローカルで試す場合は `node scripts/check-published.mjs`（スキップ） | 不要 |
+| `npm run dist:digest` | dist の要約（全ファイルの SHA-256 の一覧の SHA-256）。`--output` で GitHub のジョブ出力へ、`--expect` で環境変数 `PM_EXPECTED_DIGEST` と照合（Phase 1A-4） | 不要 |
+| `npm run artifact:check` | 配信する公開物の照合（公開用ワークフローの deploy ジョブ専用。GitHub の外では実行できず、終了コード 2） | 不要 |
 | `npm run test:unit` | 既存の単体テスト23項目 | 不要 |
 | `npm run test:static` | マスターデータ・開発スクリプト・CSP 静的テスト | 不要 |
 | `npm run test:e2e` | E2E | 必要 |
+| `npm run test:e2e:webkit` | E2E の一部を WebKit で（Service Worker・オフラインは対象外） | 必要（WebKit） |
 | `npm run test:security` | セキュリティ回帰（ブラウザ上） | 必要 |
 | `npm run test:perf` | 性能測定（`build/perf/perf-results.json` に出力） | 必要 |
 

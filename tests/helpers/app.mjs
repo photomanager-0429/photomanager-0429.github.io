@@ -6,8 +6,12 @@
  *  - CSP を回避しない（bypassCSP を使わない）。ページ内評価は page.evaluate(関数) のみ。文字列評価はCSPで拒否される。
  *  - 外部ホストへの通信はコンテキスト単位でブロックし、試行を記録する（意図しない外部通信の検出）。
  *  - 対象ルートは環境変数 PM_ROOT（既定: リポジトリ直下）。CI では dist/ を対象にする。
+ *  - ブラウザは環境変数 PM_BROWSER（chromium〔既定〕・webkit。Phase 1A-5）。WebKit は tests/webkit/ から最低限の操作だけを動かす。
+ *    Linux の WebKit は iOS Safari と同じではないので、iPhone の実機確認の代わりにはしない。
+ *  - WebKit のときだけ、テスト用サーバーが HTML の CSP から upgrade-insecure-requests の1語を外して返す
+ *    （stripUpgradeInsecureRequests。理由はその関数の説明。ほかの指示は変えず、CSP の回避〔bypassCSP〕もしない）。
  */
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { startStaticServer } from './static-server.mjs';
 import { resolveRoot } from '../../scripts/lib/paths.mjs';
 
@@ -16,14 +20,40 @@ export const IDB_NAME = 'equal-love-photo-manager-collection';
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').BrowserContext} BrowserContext */
 
+const UIR = 'upgrade-insecure-requests';
+
+/**
+ * CSP の meta から upgrade-insecure-requests だけを外す（WebKit で動かすときだけ使う）。
+ * WebKit は 127.0.0.1・localhost にもこの指示を適用し、http のテスト用サーバーからの読み込みを https に書き換えて失敗させる
+ * （Chromium・Firefox は書き換えない。WebKit Bug 250776）。本番は https で配信するので、この指示は本番では何も変えない。
+ * 外すのは CSP の最後の「; upgrade-insecure-requests」だけで、それ以外の指示は1文字も変えない（tests/static/csp.test.mjs で確認）。
+ * CSP の書き方が変わって最後以外に現れたら、黙って通さずに例外にする。
+ * @param {string} html
+ */
+export function stripUpgradeInsecureRequests(html) {
+  const out = html.replace(/;\s*upgrade-insecure-requests(?="\s*\/?>)/, '');
+  if (out.includes(UIR)) throw new Error(`${UIR} を CSP の最後の指示として外せません（CSP の書き方が変わった。tests/helpers/app.mjs を見直す）`);
+  return out;
+}
+
 /**
  * @param {{root?: string}} [options]
  */
 export async function launch(options = {}) {
   const root = options.root || resolveRoot([]);
-  const server = await startStaticServer({ root });
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-  const browser = await chromium.launch({ headless: true, args: asRoot || process.env.PM_NO_SANDBOX ? ['--no-sandbox'] : [] });
+  const name = process.env.PM_BROWSER || 'chromium';
+  if (name !== 'chromium' && name !== 'webkit') throw new Error(`PM_BROWSER は chromium か webkit にしてください（${name}）`);
+  const server = await startStaticServer({ root, transformHtml: name === 'webkit' ? stripUpgradeInsecureRequests : undefined });
+  /** @type {import('playwright').Browser} */ let browser;
+  try {
+    browser = name === 'webkit'
+      ? await webkit.launch({ headless: true })
+      : await chromium.launch({ headless: true, args: asRoot || process.env.PM_NO_SANDBOX ? ['--no-sandbox'] : [] });
+  } catch (error) {
+    await server.close(); // 起動に失敗しても、テスト用サーバーを残してテストを止めたままにしない
+    throw error;
+  }
   /** @type {BrowserContext[]} */ const contexts = [];
   return {
     root,
@@ -81,6 +111,8 @@ export async function openApp(session, opts = {}) {
   /** @type {string[]} */ const pageErrors = [];
   /** @type {string[]} */ const consoleErrors = [];
   /** @type {string[]} */ const dialogs = [];
+  /** @type {string[]} */ const failedRequests = [];
+  page.on('requestfailed', (request) => failedRequests.push(`${request.url()} ${request.failure()?.errorText || ''}`.trim()));
   page.on('pageerror', (error) => pageErrors.push(String(error && error.message)));
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') consoleErrors.push(`${message.type()}: ${message.text()}`);
@@ -90,7 +122,15 @@ export async function openApp(session, opts = {}) {
     void (opts.dialogs === 'dismiss' ? dialog.dismiss() : dialog.accept());
   });
   await page.goto(`${session.origin}${opts.path || '/'}`);
-  if (opts.wait !== false) await waitReady(page);
+  if (opts.wait !== false) {
+    try {
+      await waitReady(page);
+    } catch (error) {
+      // 失敗の原因を CI のログだけで追えるように、ページで起きたことを添える（作業環境で動かせないブラウザ向け）
+      const notes = [...pageErrors.map((e) => `例外: ${e}`), ...consoleErrors, ...failedRequests.map((r) => `読み込み失敗: ${r}`)];
+      throw new Error(`${error instanceof Error ? error.message : String(error)}${notes.length ? `（ページの記録: ${notes.slice(0, 8).join(' ／ ')}）` : '（ページの記録なし）'}`);
+    }
+  }
   return { page, pageErrors, consoleErrors, dialogs };
 }
 
