@@ -1,14 +1,14 @@
-✔ CSP の実効: ページ内のスクリプトから見て、インライン実行・eval・インラインハンドラが拒否される (989.045443ms)
-✔ 外部通信: 主要画面を一通り操作しても、許可リスト外のホストへの通信を試みない (5384.966326ms)
+✔ CSP の実効: ページ内のスクリプトから見て、インライン実行・eval・インラインハンドラが拒否される (1006.670543ms)
+✔ 外部通信: 主要画面を一通り操作しても、許可リスト外のホストへの通信を試みない (5441.332142ms)
   [観測] 悪意ある追加データ適用後の表示セット数(検索「2099」): 3 / 表示文字列: "2099年 3セット 年を選ぶ ▾ 2099年 <img src=x onerror=\"window.__pwned=1\"><script>window._ XSS検証 <img src=x onerror=\"window.__pwned=1\"><script>window.__"
-✔ XSS: events-add.json の悪意ある値を画面に出しても、実行・要素注入されない (3010.884269ms)
-✔ XSS: メモ・推し等のユーザー入力に HTML を保存しても、再表示で実行・要素注入されない (2959.479595ms)
-✔ バックアップの容量制限: 上限を超える件数は拒否し、既存データを変えない (939.516845ms)
-✔ キャッシュ管理: 許可外のレスポンス（HTML・エラー・未知のパス）は Service Worker にキャッシュされない (1073.340421ms)
-✔ XSS: members.json の名前に HTML があっても、文字として表示され実行されない (3774.817843ms)
+✔ XSS: events-add.json の悪意ある値を画面に出しても、実行・要素注入されない (2986.873721ms)
+✔ XSS: メモ・推し等のユーザー入力に HTML を保存しても、再表示で実行・要素注入されない (2950.611637ms)
+✔ バックアップの容量制限: 上限を超える件数は拒否し、既存データを変えない (844.111121ms)
+✔ キャッシュ管理: 許可外のレスポンス（HTML・エラー・未知のパス）は Service Worker にキャッシュされない (1099.963726ms)
+✔ XSS: members.json の名前に HTML があっても、文字として表示され実行されない (3823.117321ms)
   [観測] emoji に <img> を入れた場合: 要素生成=1件, 実行=なし
-✔ XSS: members.json の emoji に HTML があっても、スクリプトは実行されない（CSP が最後の防御） (3769.588465ms)
-✖ XSS: members.json の emoji から要素が生成されない (3775.984426ms) # 既知の問題 KI-004（次フェーズで修正）
+✔ XSS: members.json の emoji に HTML があっても、スクリプトは実行されない（CSP が最後の防御） (3818.781079ms)
+✖ XSS: members.json の emoji から要素が生成されない (3847.17398ms) # 既知の問題 KI-004（次フェーズで修正）
 ℹ tests 9
 ℹ suites 0
 ℹ pass 8
@@ -16,12 +16,12 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 1
-ℹ duration_ms 26141.806743
+ℹ duration_ms 26339.985584
 
 ✖ failing tests:
 
 test at tests/security/browser-security.test.mjs:252:1
-✖ XSS: members.json の emoji から要素が生成されない (3775.984426ms) # 既知の問題 KI-004（次フェーズで修正）
+✖ XSS: members.json の emoji から要素が生成されない (3847.17398ms) # 既知の問題 KI-004（次フェーズで修正）
   AssertionError [ERR_ASSERTION]: emoji の HTML がそのまま要素になった
   
   1 !== 0

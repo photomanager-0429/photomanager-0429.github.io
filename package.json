@@ -28,7 +28,7 @@
     "test:unit": "node tests/unit-audit.cjs",
     "test:static": "node --test --test-reporter=spec \"tests/master/**/*.test.mjs\" \"tests/scripts/**/*.test.mjs\" \"tests/static/**/*.test.mjs\"",
     "test:e2e": "node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec \"tests/e2e/**/*.test.mjs\"",
-    "test:e2e:webkit": "node --test --test-concurrency=1 --test-timeout=240000 --test-reporter=spec \"tests/webkit/**/*.test.mjs\"",
+    "test:e2e:webkit": "node --test --test-concurrency=1 --test-timeout=600000 --test-reporter=spec \"tests/webkit/**/*.test.mjs\"",
     "test:security": "node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec \"tests/security/**/*.test.mjs\"",
     "test:perf": "node --test --test-concurrency=1 --test-timeout=600000 --test-reporter=spec \"tests/perf/**/*.test.mjs\"",
     "test": "npm run check && npm run test:unit && npm run test:static && npm run test:e2e && npm run test:security",

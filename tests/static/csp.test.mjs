@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { resolveRoot, readText } from '../../scripts/lib/paths.mjs';
+import { stripUpgradeInsecureRequests } from '../helpers/app.mjs';
 
 const root = resolveRoot([]);
 
@@ -84,4 +85,19 @@ test('管理ツール(tools/add-event.html)の CSP は外部通信・インラ�
   assert.deepEqual(csp['connect-src'], ["'self'"]);
   assert.deepEqual(csp['script-src-attr'], ["'none'"]);
   assert.deepEqual(csp['object-src'], ["'none'"]);
+});
+
+test('WebKit の E2E 用の変換は、index.html の CSP から upgrade-insecure-requests だけを外し、ほかは1文字も変えない', () => {
+  const html = readText(root, 'index.html');
+  const out = stripUpgradeInsecureRequests(html);
+  assert.equal(html.length - out.length, '; upgrade-insecure-requests'.length, '外した文字数が違う');
+  assert.equal(out, html.replace('; upgrade-insecure-requests"', '"'), 'CSP の最後の指示以外が変わっている');
+  const before = cspOf(html);
+  const after = cspOf(out);
+  delete before['upgrade-insecure-requests'];
+  assert.deepEqual(after, before, 'ほかの指示が変わっている');
+  // CSP を持たない HTML（追加ツールなど）はそのまま。最後以外に現れたら黙って通さない
+  assert.equal(stripUpgradeInsecureRequests('<p>x</p>'), '<p>x</p>');
+  assert.throws(() => stripUpgradeInsecureRequests('<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; default-src \'self\'">'), /外せません/);
+  assert.throws(() => stripUpgradeInsecureRequests(`${html}<!-- upgrade-insecure-requests -->`), /外せません/);
 });
