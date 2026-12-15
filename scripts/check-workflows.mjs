@@ -17,7 +17,8 @@
  *    （公開版との比較のための deployments: read、公開物の照合のための actions: read、公開用の pages: write / id-token: write）
  *  - 公開用ワークフロー（Phase 1A-4）: build（依存なしで公開物を作り、要約を出力）・test（同じ公開物を照合して検査）・
  *    deploy（配信直前の公開版との比較と公開物の照合だけを実行して配信）の3ジョブ。deploy で動かしてよいコマンドは
- *    npm run published:check・npm run artifact:check だけ
+ *    node scripts/check-published.mjs --require・node scripts/check-artifact.mjs だけ（npm を通さない）。
+ *    公開物の名前は build が実行・試行ごとに一意に決めて出力し、deploy の照合と deploy-pages の両方に同じ出力を渡す
  * あわせて、pull_request_target・workflow_run・secrets・信頼できない入力の式展開・curl|sh は一律で失敗。
  */
 import fs from 'node:fs';
@@ -47,9 +48,11 @@ const LOCK_CHECK = 'test -f package-lock.json || (echo "package-lock.json があ
 const TOKEN_ENV = { GH_TOKEN: '${{ github.token }}' };
 const DIST_ENV = { PM_ROOT: 'dist' };
 const DIGEST_ENV = { PM_EXPECTED_DIGEST: '${{ needs.build.outputs.digest }}' };
-const ARTIFACT_ENV = { GH_TOKEN: '${{ github.token }}', PM_EXPECTED_ARTIFACT_ID: '${{ needs.build.outputs.artifact_id }}' };
+/** 公開物の名前: 実行・試行ごとに一意（同じ名前の公開物が複数あると deploy-pages が失敗するため。P1-R2-M01）。build で決めて出力で渡す */
+const ARTIFACT_NAME = 'github-pages-${{ github.run_id }}-${{ github.run_attempt }}';
+const ARTIFACT_ENV = { GH_TOKEN: '${{ github.token }}', PM_EXPECTED_ARTIFACT_ID: '${{ needs.build.outputs.artifact_id }}', PM_PAGES_ARTIFACT: '${{ needs.build.outputs.artifact_name }}' };
 /** deploy ジョブ（書き込み権限あり）で実行してよいコマンド（依存のない自前スクリプトだけ） */
-const DEPLOY_RUNS = ['npm run published:check', 'npm run artifact:check'];
+const DEPLOY_RUNS = ['node scripts/check-published.mjs --require', 'node scripts/check-artifact.mjs'];
 
 /**
  * @typedef {{sig: string, with?: Record<string, string>, deepWith?: boolean, env?: Record<string, string>, if?: string, coe?: string, id?: string}} StepSpec
@@ -105,14 +108,14 @@ const SPEC = {
       // build: 依存パッケージを入れずに公開物を作り、検証・要約・登録する（第三者のコードは動かない。R-16）
       build: {
         permissions: { contents: 'read', deployments: 'read' },
-        outputs: { digest: '${{ steps.digest.outputs.digest }}', artifact_id: '${{ steps.upload.outputs.artifact_id }}' },
+        outputs: { digest: '${{ steps.digest.outputs.digest }}', artifact_id: '${{ steps.upload.outputs.artifact_id }}', artifact_name: ARTIFACT_NAME },
         steps: [
           CHECKOUT, SETUP_NODE,
           { sig: 'run:npm run published:check', env: TOKEN_ENV },
           { sig: 'run:npm run build' },
           { sig: 'run:npm run dist:verify' },
           { sig: 'run:npm run dist:digest -- --output', id: 'digest' },
-          { sig: 'uses:actions/upload-pages-artifact', with: { path: 'dist' }, id: 'upload' },
+          { sig: 'uses:actions/upload-pages-artifact', with: { path: 'dist', name: ARTIFACT_NAME }, id: 'upload' },
         ],
       },
       // test: 依存を入れて検査・テストする。公開物は build のものと要約で照合する（トークン・追加の権限なし）
@@ -145,9 +148,10 @@ const SPEC = {
         environment: { name: 'github-pages', url: '${{ steps.deployment.outputs.page_url }}' },
         steps: [
           CHECKOUT, SETUP_NODE,
-          { sig: 'run:npm run published:check', env: TOKEN_ENV },
-          { sig: 'run:npm run artifact:check', env: ARTIFACT_ENV },
-          { sig: 'uses:actions/deploy-pages', id: 'deployment' },
+          // npm を通さず node で直接実行する（package.json の pre・post スクリプトが動かないように。L01）
+          { sig: 'run:node scripts/check-published.mjs --require', env: TOKEN_ENV },
+          { sig: 'run:node scripts/check-artifact.mjs', env: ARTIFACT_ENV },
+          { sig: 'uses:actions/deploy-pages', id: 'deployment', with: { artifact_name: '${{ needs.build.outputs.artifact_name }}' } },
         ],
       },
     },
@@ -507,7 +511,7 @@ export function checkWorkflows(root) {
         const wantWith = want2.with || {};
         if (step.keys.with !== undefined && !want2.with) err(`${where} ${step.uses || step.run} に with は付けないでください（入力の変更は不可）`);
         else if (want2.with && (!sameMap(w, wantWith) || Boolean(step.deep.has('with')) !== Boolean(want2.deepWith))) {
-          if (step.uses === 'actions/upload-pages-artifact') err(`${where} 公開するのは dist だけにしてください（upload-pages-artifact の path: dist 以外の指定は不可）`);
+          if (step.uses === 'actions/upload-pages-artifact') err(`${where} upload-pages-artifact の入力は path: dist と、実行・試行ごとに一意の name だけにしてください（許可: ${JSON.stringify(wantWith)}・現状: ${JSON.stringify(w)}）`);
           else if (step.uses === 'actions/checkout') err(`${where} actions/checkout の入力は persist-credentials: false だけにしてください（ref・repository・path などは不可。現状: ${JSON.stringify(w)}）`);
           else err(`${where} ${step.uses} の入力（with）が許可されたものと違います（許可: ${JSON.stringify(wantWith)}・現状: ${JSON.stringify(w)}）`);
         }

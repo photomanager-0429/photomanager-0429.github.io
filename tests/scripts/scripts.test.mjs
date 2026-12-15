@@ -323,7 +323,7 @@ test('check-workflows: 公開用ワークフローは pages/id-token の write �
     ['トップレベルに pages: write', base.replace(/^permissions:\n {2}contents: read\n/m, 'permissions:\n  contents: read\n  pages: write\n'), /トップレベルの permissions/],
     ['pull_request トリガ', base.replace('  push:\n    branches: [main]\n', '  pull_request:\n  push:\n    branches: [main]\n'), /push（main）だけ/],
     ['main 以外のブランチ', base.replace('branches: [main]', 'branches: [main, phase0]'), /branches: \[main\]/],
-    ['deploy ジョブで別のシェル実行', base.replace('      - id: deployment\n', '      - run: echo hi\n      - id: deployment\n'), /実行してよいコマンドは npm run published:check・npm run artifact:check だけ/],
+    ['deploy ジョブで別のシェル実行', base.replace('      - id: deployment\n', '      - run: echo hi\n      - id: deployment\n'), /実行してよいコマンドは node scripts\/check-published\.mjs --require・node scripts\/check-artifact\.mjs だけ/],
     ['deploy ジョブで2回目のチェックアウト', base.replace('      - id: deployment\n', '      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n        with:\n          persist-credentials: false\n      - id: deployment\n'), /決められた並び/],
     ['dist 以外を公開（リポジトリ全体）', base.replace('          path: dist\n', '          path: .\n'), /path: dist/],
     ['公開前の check を省略', base.replace(/^.*npm run check.*\n/m, ''), /npm run check/],
@@ -359,7 +359,9 @@ test('check-workflows（M-05）: 第三者監査で見逃しが確認された�
     ['複数行の run', base.replace('        run: npm run check\n', '        run: |\n          npm run check\n'), /複数行の run/],
     ['working-directory の追加', base.replace('        run: npm run check\n', '        run: npm run check\n        working-directory: dist\n'), /許可されていない設定「working-directory」/],
     ['YAML アンカー', base.replace('  build:\n', '  build: &b\n'), /アンカー/],
-    ['upload に別の入力を追加', base.replace('          path: dist\n', '          path: dist\n          name: other\n'), /path: dist/],
+    ['upload に別の入力を追加', base.replace('          path: dist\n', '          path: dist\n          retention-days: 90\n'), /path: dist/],
+    ['upload の名前を固定名に戻す（試行をまたいで同じ名前になる。M01）', base.replace('          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}\n', '          name: github-pages\n'), /path: dist と、実行・試行ごとに一意の name/],
+    ['upload の名前から試行番号を外す（M01）', base.replace('          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}\n', '          name: github-pages-${{ github.run_id }}\n'), /一意の name/],
     ['ジョブの追加', `${base}\n  extra:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: npm run build\n`, /build・test・deploy だけ/],
   ];
   for (const [label, text, pattern] of mutations) {
@@ -398,7 +400,9 @@ test('check-workflows（r8）: 第三者監査で見逃しが確認された4種
     ['checkout に ref（別ブランチを公開）', base.replace('          persist-credentials: false\n', '          persist-credentials: false\n          ref: some-branch\n'), /checkout の入力は persist-credentials: false だけ/],
     ['引用符付きのジョブ条件 "if"', base.replace('  deploy:\n    name:', '  deploy:\n    "if": false\n    name:'), /引用符付きのキー/],
     ['deploy ジョブの permissions を削除', base.replace('    permissions:\n      contents: read\n      deployments: read\n      actions: read\n      pages: write\n      id-token: write\n', ''), /ちょうど5つが必要/],
-    ['deploy-pages に artifact_name を指定', base.replace(/(uses: actions\/deploy-pages\S+.*\n)/, '$1        with:\n          artifact_name: other\n'), /with は付けないで/],
+    ['deploy-pages の artifact_name を固定名にする（M01）', base.replace('          artifact_name: ${{ needs.build.outputs.artifact_name }}\n', '          artifact_name: github-pages\n'), /deploy-pages の入力（with）が許可されたものと違います/],
+    ['deploy-pages の artifact_name を deploy で計算し直す（M01）', base.replace('          artifact_name: ${{ needs.build.outputs.artifact_name }}\n', '          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}\n'), /deploy-pages の入力（with）が許可されたものと違います/],
+    ['deploy-pages の artifact_name を外す（既定の github-pages になる）', base.replace('        with:\n          artifact_name: ${{ needs.build.outputs.artifact_name }}\n', ''), /deploy-pages の入力（with）が許可されたものと違います/],
     // 同類: Action の入力・権限・属性
     ['checkout に repository', base.replace('          persist-credentials: false\n', '          persist-credentials: false\n          repository: someone/other\n'), /checkout の入力は persist-credentials: false だけ/],
     ['checkout に fetch-depth', base.replace('          persist-credentials: false\n', '          persist-credentials: false\n          fetch-depth: 0\n'), /checkout の入力/],
@@ -444,9 +448,9 @@ test('check-workflows（1A-4）: 公開物の作成・照合・配信直前の�
   const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/deploy-pages.yml'), 'utf8');
   const digestStep = '      - name: 公開物の照合（build ジョブが登録した公開物と同じであること）\n        run: npm run dist:digest -- --expect\n        env:\n          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}\n';
   const lastDigest = '      - name: 公開物の照合（テスト後も build ジョブのものと同じであること）\n        run: npm run dist:digest -- --expect\n        env:\n          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}\n';
-  const deployCheck = '      - name: 配信直前の公開版との比較（公開中より古いコミットは配信しない。deploy だけの再実行でも動く）\n        run: npm run published:check\n        env:\n          GH_TOKEN: ${{ github.token }}\n';
-  const deployEnv = '        run: npm run published:check\n        env:\n          GH_TOKEN: ${{ github.token }}\n      - name: 配信する公開物の照合';
-  const artifactStep = '      - name: 配信する公開物の照合（build ジョブが登録したものが残っていて、後から置き換えられていないこと）\n        run: npm run artifact:check\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}\n';
+  const deployCheck = '      - name: 配信直前の公開版との比較（公開中より古いコミットは配信しない。deploy だけの再実行でも動く）\n        run: node scripts/check-published.mjs --require\n        env:\n          GH_TOKEN: ${{ github.token }}\n';
+  const deployEnv = '        run: node scripts/check-published.mjs --require\n        env:\n          GH_TOKEN: ${{ github.token }}\n      - name: 配信する公開物の照合';
+  const artifactStep = '      - name: 配信する公開物の照合（build ジョブが登録した名前の公開物がちょうど1件で、ID が一致すること）\n        run: node scripts/check-artifact.mjs\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}\n          PM_PAGES_ARTIFACT: ${{ needs.build.outputs.artifact_name }}\n';
   /** @type {[string, string, RegExp][]} */
   const mutations = [
     ['build ジョブで依存を入れる（第三者のコードが公開物の作成前に動く）', base.replace('      - name: 公開物（dist）の作成\n', '      - run: npm ci --ignore-scripts\n      - name: 公開物（dist）の作成\n'), /build ジョブで依存パッケージを入れてはいけません/],
@@ -460,8 +464,13 @@ test('check-workflows（1A-4）: 公開物の作成・照合・配信直前の�
     ['要約のステップの id を変える', base.replace('        id: digest\n', '        id: other\n'), /id は digest/],
     ['deploy の needs から test を外す', base.replace('    needs: [build, test]\n', '    needs: build\n'), /needs: \[build, test\]/],
     ['配信直前の確認を省略', base.replace(deployCheck, ''), /決められた並び/],
-    ['配信直前の確認のトークンを外す', base.replace(deployEnv, '        run: npm run published:check\n      - name: 配信する公開物の照合'), /GH_TOKEN/],
-    ['deploy ジョブで依存を入れる', base.replace('      - id: deployment\n', '      - run: npm ci --ignore-scripts\n      - id: deployment\n'), /実行してよいコマンドは npm run published:check・npm run artifact:check だけ/],
+    ['配信直前の確認のトークンを外す', base.replace(deployEnv, '        run: node scripts/check-published.mjs --require\n      - name: 配信する公開物の照合'), /GH_TOKEN/],
+    ['deploy で npm run を使う（pre・post スクリプトが動く。L01）', base.replace('        run: node scripts/check-published.mjs --require\n', '        run: npm run published:check\n'), /実行してよいコマンドは node/],
+    ['配信直前の確認の --require を外す（GitHub の外として素通りする）', base.replace('        run: node scripts/check-published.mjs --require\n', '        run: node scripts/check-published.mjs\n'), /実行してよいコマンドは node/],
+    ['公開物の名前の受け渡しを外す', base.replace('          PM_PAGES_ARTIFACT: ${{ needs.build.outputs.artifact_name }}\n', ''), /env は .*PM_PAGES_ARTIFACT/],
+    ['公開物の名前を deploy で計算し直す', base.replace('          PM_PAGES_ARTIFACT: ${{ needs.build.outputs.artifact_name }}\n', '          PM_PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}\n'), /env は .*PM_PAGES_ARTIFACT/],
+    ['build の outputs から公開物の名前を外す', base.replace('      artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}\n', ''), /outputs は/],
+    ['deploy ジョブで依存を入れる', base.replace('      - id: deployment\n', '      - run: npm ci --ignore-scripts\n      - id: deployment\n'), /実行してよいコマンドは node scripts\/check-published\.mjs --require・node scripts\/check-artifact\.mjs だけ/],
     ['公開物の ID の照合を省略', base.replace(artifactStep, ''), /決められた並び/],
     ['公開物の ID の照合を配信の後に回す', base.replace(artifactStep, '').replace(/( {8}uses: actions\/deploy-pages@[0-9a-f]{40} # v4\.0\.5\n)/, `$1${artifactStep}`), /決められた並び/],
     ['公開物の ID の期待値をすり替える', base.replace('          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}\n', '          PM_EXPECTED_ARTIFACT_ID: 1\n'), /env は .*PM_EXPECTED_ARTIFACT_ID/],
