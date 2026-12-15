@@ -7,9 +7,10 @@
  *       変更・削除されていないことを、公開の前に確かめる。PC での基準ファイル更新を不要にする。
  *
  * 比較先の決め方（CDN キャッシュに頼らない）:
- *  1. GitHub の Deployments API で、環境 github-pages のデプロイを作成日時の新しい順に見て、
+ *  1. GitHub の GraphQL API で、環境 github-pages のデプロイを状態の履歴ごと全件読み、作成日時の新しい順に並べ直して、
  *     最新の状態が「success」の最初のデプロイ（＝配信中の版）を選ぶ（1A-4・L-07。inactive・実行中は飛ばす）。
- *     一覧はすべてのページを読み切ってから並べ直す（API が返す並び順に依存しない。r8.2）。状態もページ単位で最後まで読む。
+ *     API が返す並び順には依存しない（r8.2）。最新の状態が success のほかのデプロイが、どれも比較先より前に成功していることを
+ *     全件で確かめ、確かめられなければ止める（第三者監査 P1-R2-M03・第2回 fix3）。
  *  2. そのデプロイのコミット SHA に固定して、data/events.json と data/events-add.json を取得する
  *     （公開用ワークフローは、checkout の ref 指定を禁止しているので、公開物はそのコミットと一致する）。
  *  3. 取得したデータから基準を作り、現在のデータと比べる（固定基準との比較は master:validate が別に行う＝二重保護）。
@@ -45,7 +46,8 @@
  * 終了コード: 0=問題なし / 1=公開済みセットの変更・削除、未公開の追加の消失、古いコミットを検出 / 2=実行できない（公開は止まる）
  *
  * 環境変数: GITHUB_REPOSITORY（owner/repo）・GITHUB_SHA（現在のコミット。Actions が設定する）・GH_TOKEN（読み取り専用の github.token）
- *           GITHUB_API_URL（既定 https://api.github.com）・PM_PAGES_ENVIRONMENT（既定 github-pages）・PM_API_RETRY_DELAY_MS（試験用）
+ *           GITHUB_API_URL（既定 https://api.github.com）・GITHUB_GRAPHQL_URL（既定 <GITHUB_API_URL>/graphql。デプロイの一覧に使う）
+ *           PM_PAGES_ENVIRONMENT（既定 github-pages）・PM_API_RETRY_DELAY_MS（試験用）
  * --require が無く、GitHub Actions の外（GITHUB_REPOSITORY 未設定）なら、何もせずスキップする（ローカル実行用）。
  * Node 標準機能のみを使う（依存パッケージのコードが動く前に実行できる）。
  */
@@ -59,7 +61,6 @@ import { loadMasterData, makeBaseline, validateMasterData } from './lib/master-d
 
 const LABEL = '公開版との比較';
 const RANGE_LABEL = '未公開の追加との比較';
-const MAX_DEPLOYMENTS = 100;
 /** 訂正記録（意図して未公開の行を取り下げる・衣装名を変えるときだけ書く） */
 export const CORRECTIONS_FILE = 'docs/data-corrections.json';
 /** 基準更新の記録（公開版の記録への追記だけであることを確かめる。P1-M05） */
@@ -121,96 +122,222 @@ function client(cfg) {
   };
 }
 
+/**
+ * GraphQL API（読み取りの query だけ）。HTTP の失敗・レート制限は REST と同じく止める。
+ * 応答に errors が1件でもあれば、data が返っていても合格にせず止める（部分的な結果で判断しない）。
+ * @param {{graphql: string, token: string, retryDelayMs: number}} cfg
+ */
+function graphqlClient(cfg) {
+  /**
+   * @param {string} query
+   * @param {Record<string, unknown>} variables
+   * @returns {Promise<any>} data
+   */
+  return async function graphql(query, variables) {
+    /** @type {Record<string, string>} */
+    const headers = { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'photomanager-published-check' };
+    if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
+    let lastError = '';
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      /** @type {Response} */ let res;
+      try {
+        res = await fetch(cfg.graphql, { method: 'POST', headers, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(20000) });
+      } catch (error) {
+        lastError = `通信に失敗しました（${error instanceof Error ? error.message : String(error)}）`;
+        await new Promise((r) => setTimeout(r, cfg.retryDelayMs * attempt));
+        continue;
+      }
+      if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) throw new ApiError('GitHub GraphQL API のレート制限に達しました。時間をおいて再実行してください');
+      if (res.status >= 500) {
+        lastError = `GitHub GraphQL API がエラーを返しました（HTTP ${res.status}）`;
+        await new Promise((r) => setTimeout(r, cfg.retryDelayMs * attempt));
+        continue;
+      }
+      if (!res.ok) throw new ApiError(`GitHub GraphQL API がエラーを返しました（HTTP ${res.status}）。権限（deployments: read）を確認してください`);
+      /** @type {any} */ let body;
+      try { body = await res.json(); } catch { throw new ApiError('GitHub GraphQL API の応答が JSON ではありません'); }
+      if (!body || typeof body !== 'object') throw new ApiError('GitHub GraphQL API の応答の形式が想定外です');
+      if (body.errors !== undefined) {
+        const list = Array.isArray(body.errors) ? body.errors : [body.errors];
+        const text = list.map((/** @type {any} */ e) => `${e && e.type ? `${e.type}: ` : ''}${e && e.message ? e.message : JSON.stringify(e)}`).join(' ／ ');
+        throw new ApiError(`GitHub GraphQL API がエラーを返しました（${text || '内容なし'}）。部分的な結果では判断しないので公開を止めます`);
+      }
+      if (!body.data || typeof body.data !== 'object') throw new ApiError('GitHub GraphQL API の応答に data がありません');
+      return body.data;
+    }
+    throw new ApiError(`${lastError}（GraphQL・3回試行）`);
+  };
+}
+
 /** 一覧を何ページまで読むか（100件×50＝5000件。超えたら比較できないとして止める） */
 const MAX_PAGES = 50;
 
-/**
- * 一覧 API をページ単位で読む（per_page=100）。
- * @param {(p: string, o?: any) => Promise<any>} request
- * @param {string} base 「?」を含む API パス
- * @param {number} page
- */
-async function readPage(request, base, page) {
-  const list = await request(`${base}&per_page=${MAX_DEPLOYMENTS}&page=${page}`);
-  if (!Array.isArray(list)) throw new ApiError(`一覧の形式が想定外です（${base}）`);
-  return list;
-}
+/** GitHub のデプロイの状態（GraphQL の DeploymentStatusState。これ以外の値が来たら、比較先を確定できないとして止める） */
+const DEPLOY_STATES = new Set(['ERROR', 'FAILURE', 'INACTIVE', 'IN_PROGRESS', 'PENDING', 'QUEUED', 'SUCCESS', 'WAITING']);
+
+/** @param {unknown} v @returns {v is number} */
+const isId = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+/** @param {unknown} v @returns {v is number} */
+const isCount = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+/** @param {unknown} v */
+const timeOf = (v) => (typeof v === 'string' && v ? Date.parse(v) : NaN);
+/** @param {number} t */
+const iso = (t) => new Date(t).toISOString();
 
 /**
- * デプロイの状態の一覧を、ページ単位で最後まで読み、新しい順に並べて返す（1A-4・L-07）。
- * 並べ方は API の返す順に頼らず、状態の作成日時（created_at）、同時刻なら id の大きい順にする
- * （どちらも無い場合だけ、API の返す順＝新しい順のまま）。
- * 実データ（2026-12-07）: 公開が成功すると success が付き、後の公開が成功すると、前のデプロイに inactive が付く。
- * @param {(p: string, o?: any) => Promise<any>} request
- * @param {string} repo
- * @param {number|string} id
- * @returns {Promise<string[]>}
+ * 環境のデプロイを、状態の履歴ごと、すべて読む（第三者監査 P1-R2-M03・fix3）。
+ * REST では状態をデプロイ1件ごとに問い合わせるため、全件を確かめると呼び出しがデプロイの数だけ増える（2026-12 時点で 137 件）。
+ * GraphQL なら、デプロイ 100 件とそれぞれの状態 100 件までを1回で読める
+ * （点数は「接続ごとの要求数の合計 ÷ 100」で、100 ＋ 100×1 … ではなく 1＋100＝101 → 1 点。GITHUB_TOKEN の上限は 1 時間 1,000 点）。
+ * 状態の並び順は API に頼らず、自分で作成日時の順に並べる。
+ * 次の場合は、比較先を確定できないとして止める（終了コード 2）:
+ *  - GraphQL のエラー・リポジトリを読めない・形式の異常・値の不正（ID・作成日時・コミット・環境・状態の値）
+ *  - デプロイが MAX_PAGES ページ（5000 件）で読み切れない・状態が 100 件を超える（最後まで読めない）
+ *  - 読んでいる間に件数（totalCount）が変わる（公開が同時に動いた）。1回だけ読み直し、それでも合わなければ止める
  */
-async function readStates(request, repo, id) {
-  /** @type {{state: string, at: number, id: number, i: number}[]} */ const list = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const statuses = await readPage(request, `/repos/${repo}/deployments/${id}/statuses?`, page);
-    for (const s of statuses) list.push({ state: String(s && s.state), at: Date.parse(String(s && s.created_at)) || 0, id: Number(s && s.id) || 0, i: list.length });
-    if (statuses.length < MAX_DEPLOYMENTS) return list.sort((a, b) => b.at - a.at || b.id - a.id || a.i - b.i).map((x) => x.state);
+const DEPLOYMENTS_QUERY = `query ($owner: String!, $name: String!, $env: [String!], $after: String) {
+  repository(owner: $owner, name: $name) {
+    deployments(environments: $env, first: 100, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        databaseId
+        createdAt
+        commitOid
+        environment
+        statuses(first: 100) { totalCount pageInfo { hasNextPage } nodes { state createdAt } }
+      }
+    }
   }
-  throw new ApiError(`デプロイ ${id} の状態が多すぎて最後まで読めません`);
-}
-
-/** @param {any} d */
-const created = (d) => Date.parse(String(d && d.created_at));
+}`;
 
 /**
- * 最後に公開に成功したデプロイを探す。
- * API が返す並び順には依存しない（r8.2・第三者監査 M-09）: デプロイ一覧を毎回すべてのページで読み切り、
- * 作成日時の新しい順に並べ直してから、success の状態を持つ最初のデプロイを選ぶ。
- * 一覧の取得は件数÷100 回（このリポジトリでは数回）、状態の取得は新しい方から成功が見つかるまで。
- * 作成日時と公開成功の時刻の順序が食い違う場合の扱い（第三者監査 L-07）は Phase 1 で見直す（RESIDUAL_RISKS R-20）。
- * @param {(p: string, o?: any) => Promise<any>} request
+ * @typedef {{state: string, at: number}} DeployState
+ * @typedef {{id: number, sha: string, createdAt: string, at: number, states: DeployState[]}} Deploy
+ */
+
+/**
+ * @param {(q: string, v: Record<string, unknown>) => Promise<any>} graphql
+ * @param {string} repo owner/name
+ * @param {string} environment
+ * @returns {Promise<{deployments: Deploy[], queries: number}>}
+ */
+async function readDeployments(graphql, repo, environment) {
+  const [owner, name] = repo.split('/');
+  let queries = 0;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    /** @type {any[]} */ const nodes = [];
+    let total = -1;
+    let after = null;
+    let changed = false;
+    let complete = false;
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      queries += 1;
+      const data = await graphql(DEPLOYMENTS_QUERY, { owner, name, env: [environment], after });
+      if (!data.repository || typeof data.repository !== 'object') throw new ApiError(`リポジトリ ${repo} を読めません（名前・権限を確認してください）`);
+      const conn = data.repository.deployments;
+      if (!conn || typeof conn !== 'object' || !Array.isArray(conn.nodes) || !conn.pageInfo || typeof conn.pageInfo.hasNextPage !== 'boolean') throw new ApiError('デプロイの一覧の形式が想定外です');
+      if (!isCount(conn.totalCount)) throw new ApiError(`デプロイの件数（totalCount）が不正です: ${JSON.stringify(conn.totalCount)}`);
+      if (conn.nodes.length > 100) throw new ApiError(`デプロイの一覧の1ページの件数が多すぎます（${conn.nodes.length} 件）`);
+      if (page === 1) total = conn.totalCount;
+      else if (conn.totalCount !== total) { changed = true; break; }
+      nodes.push(...conn.nodes);
+      if (!conn.pageInfo.hasNextPage) { complete = true; break; }
+      if (!conn.nodes.length) throw new ApiError('デプロイの一覧で、空のページの後に続きがあります（想定外）');
+      if (typeof conn.pageInfo.endCursor !== 'string' || !conn.pageInfo.endCursor) throw new ApiError('デプロイの一覧の続きの位置（endCursor）がありません');
+      after = conn.pageInfo.endCursor;
+    }
+    if (!complete && !changed) throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * 100} 件超）。比較先を確定できないので公開を止めます`);
+    if (!changed) {
+      const deployments = validateDeployments(nodes, environment);
+      if (deployments.length === total) return { deployments, queries };
+      changed = true;
+    }
+    if (attempt === 2) break;
+  }
+  throw new ApiError('デプロイを読んでいる間に件数が変わり、読み直しても一致しませんでした（公開が同時に動いた可能性）。比較先を確定できないので公開を止めます。少し待って再実行してください');
+}
+
+/**
+ * @param {any[]} nodes
+ * @param {string} environment
+ * @returns {Deploy[]}
+ */
+function validateDeployments(nodes, environment) {
+  /** @type {Map<number, {key: string, d: Deploy}>} */ const byId = new Map();
+  for (const n of nodes) {
+    if (!n || typeof n !== 'object') throw new ApiError(`デプロイの一覧の形式が想定外です: ${JSON.stringify(n)}`);
+    if (!isId(n.databaseId)) throw new ApiError(`デプロイの ID が不正です: ${JSON.stringify(n.databaseId)}`);
+    const id = n.databaseId;
+    const at = timeOf(n.createdAt);
+    if (!Number.isFinite(at)) throw new ApiError(`デプロイ ${id} の作成日時が不正です: ${JSON.stringify(n.createdAt)}`);
+    if (typeof n.commitOid !== 'string' || !SHA_RE.test(n.commitOid)) throw new ApiError(`デプロイ ${id} のコミットSHAが不正です: ${JSON.stringify(n.commitOid)}`);
+    if (n.environment !== environment) throw new ApiError(`デプロイ ${id} の環境が ${environment} ではありません: ${JSON.stringify(n.environment)}`);
+    const st = n.statuses;
+    if (!st || typeof st !== 'object' || !Array.isArray(st.nodes) || !st.pageInfo || typeof st.pageInfo.hasNextPage !== 'boolean' || !isCount(st.totalCount)) throw new ApiError(`デプロイ ${id} の状態の一覧の形式が想定外です`);
+    if (st.pageInfo.hasNextPage || st.totalCount !== st.nodes.length) throw new ApiError(`デプロイ ${id} の状態が多すぎて最後まで読めません（${st.totalCount} 件。1回に 100 件まで）。比較先を確定できないので公開を止めます`);
+    /** @type {DeployState[]} */ const states = [];
+    for (const x of st.nodes) {
+      if (!x || typeof x !== 'object') throw new ApiError(`デプロイ ${id} の状態の形式が想定外です: ${JSON.stringify(x)}`);
+      if (typeof x.state !== 'string' || !DEPLOY_STATES.has(x.state)) throw new ApiError(`デプロイ ${id} の状態の値が想定外です: ${JSON.stringify(x.state)}`);
+      const t = timeOf(x.createdAt);
+      if (!Number.isFinite(t)) throw new ApiError(`デプロイ ${id} の状態（${x.state.toLowerCase()}）の作成日時が不正です: ${JSON.stringify(x.createdAt)}`);
+      states.push({ state: x.state.toLowerCase(), at: t });
+    }
+    states.sort((a, b) => b.at - a.at || (a.state < b.state ? -1 : a.state > b.state ? 1 : 0));
+    const d = { id, sha: n.commitOid, createdAt: n.createdAt, at, states };
+    const key = JSON.stringify([n.createdAt, n.commitOid, states]);
+    const prev = byId.get(id);
+    // 同じデプロイが重複して返っても、中身が同じなら1件として扱う。中身が違えば止める
+    if (prev && prev.key !== key) throw new ApiError(`デプロイ ${id} が、一覧の中で違う内容で重複しています`);
+    byId.set(id, { key, d });
+  }
+  return [...byId.values()].map((x) => x.d).sort((a, b) => b.at - a.at || b.id - a.id);
+}
+
+/**
+ * デプロイの最新の状態。同じ時刻に違う状態が並び、その中に success があれば、success かどうか決められないので止める。
+ * @param {Deploy} d
+ * @returns {{state: string, at: number}}
+ */
+function latestOf(d) {
+  if (!d.states.length) return { state: 'なし', at: NaN };
+  const top = d.states[0].at;
+  const tied = [...new Set(d.states.filter((x) => x.at === top).map((x) => x.state))];
+  if (tied.length > 1 && tied.includes('success')) throw new ApiError(`デプロイ ${d.id} の最新の状態が同じ時刻（${iso(top)}）に複数あり（${tied.join('・')}）、success かどうか決められません。比較先を確定できないので公開を止めます`);
+  return { state: tied.sort().join('/'), at: top };
+}
+
+/**
+ * 配信中のデプロイ（比較先）を探す（1A-4・L-07、第三者監査 M-09・P1-R2-M03）。
+ * 環境のデプロイを、状態の履歴ごと全件読み（readDeployments）、API の並び順には頼らず、作成日時の新しい順（同時刻なら ID の大きい順）に並べる。
+ * 比較先 = 最新の状態が success のデプロイのうち、いちばん新しく作られたもの。
+ * 最新の状態が inactive（後から別のデプロイが成功した）・実行中（waiting・queued・in_progress・pending）・failure・error のものは飛ばす。
+ * 正当性の確認（全件・上限なし）: 最新の状態が success のほかのデプロイが、どれも比較先より前に成功していること。
+ * 同時かそれより後に成功したものが1件でもあれば、作成の順と成功の順が食い違っていて、どちらが配信中か決められないので止める（終了コード 2）。
+ * 成功が比較先より前のもの（inactive の付かずに残った古い success）は、作成・成功のどちらの順でも比較先の方が新しいので、比較先は変えない。
+ * @param {(q: string, v: Record<string, unknown>) => Promise<any>} graphql
  * @param {string} repo
  * @param {string} environment
  */
-export async function findLastSuccessfulDeployment(request, repo, environment) {
-  const base = `/repos/${repo}/deployments?environment=${encodeURIComponent(environment)}`;
-  /** @type {any[]} */ const all = [];
-  for (let page = 1; ; page++) {
-    if (page > MAX_PAGES) throw new ApiError(`デプロイが多すぎて最後まで読めません（${MAX_PAGES * MAX_DEPLOYMENTS} 件超）。比較先を確定できないので公開を止めます`);
-    const list = await readPage(request, base, page);
-    all.push(...list);
-    if (list.length < MAX_DEPLOYMENTS) break;
+export async function findLastSuccessfulDeployment(graphql, repo, environment) {
+  const { deployments, queries } = await readDeployments(graphql, repo, environment);
+  const latest = new Map(deployments.map((d) => [d.id, latestOf(d)]));
+  const at = (/** @type {Deploy} */ d) => /** @type {{state: string, at: number}} */ (latest.get(d.id));
+  const index = deployments.findIndex((d) => at(d).state === 'success');
+  if (index < 0) return null;
+  const found = deployments[index];
+  const foundAt = at(found).at;
+  const others = deployments.filter((d, i) => i !== index && at(d).state === 'success');
+  const rival = others.find((d) => at(d).at >= foundAt);
+  if (rival) {
+    throw new ApiError(`配信中のデプロイを一つに決められません: デプロイ ${found.id}（作成 ${found.createdAt}・成功 ${iso(foundAt)}）と、デプロイ ${rival.id}（作成 ${rival.createdAt}・成功 ${iso(at(rival).at)}）が、どちらも最新の状態が success で、作成の順と成功の順が食い違っています（または同時）。比較先を確定できないので公開を止めます（docs/CI.md）`);
   }
-  /** @type {Map<string, any>} */ const byId = new Map();
-  for (const d of all) {
-    if (!d || !Number.isFinite(created(d))) throw new ApiError(`デプロイ ${d && d.id} の作成日時が不正です`);
-    byId.set(String(d.id), d); // ページの境目で重複して返っても1件として扱う
-  }
-  const sorted = [...byId.values()].sort((a, b) => created(b) - created(a) || Number(b.id) - Number(a.id));
-  /** @type {Map<string, string[]>} */ const states = new Map();
-  const statesOf = async (/** @type {any} */ d) => {
-    const key = String(d.id);
-    if (!states.has(key)) states.set(key, await readStates(request, repo, d.id));
-    return /** @type {string[]} */ (states.get(key));
-  };
-  // 配信中の版 = 作成日時の新しい順に見て、最新の状態が success のデプロイ（1A-4・L-07）。
-  // 最新の状態が inactive（後から別のデプロイが成功した）・実行中（waiting・queued・in_progress）・failure のものは飛ばす。
-  // 作成の順と成功の順が食い違っても、GitHub が配信中とみなす版（inactive が付いていない success）を選べる。
-  let checked = 0;
-  /** @type {any} */ let found = null;
-  /** @type {string[]} */ const skipped = [];
-  for (const d of sorted) {
-    checked += 1;
-    const states = await statesOf(d);
-    if (states[0] === 'success') { found = d; break; }
-    if (states.includes('success')) skipped.push(`デプロイ ${d.id}（最新の状態: ${states[0]}）`);
-  }
-  if (!found) return null;
-  if (!SHA_RE.test(String(found.sha))) throw new ApiError(`デプロイ ${found.id} のコミットSHAが不正です`);
+  const skipped = deployments.slice(0, index).filter((d) => d.states.some((x) => x.state === 'success')).map((d) => `デプロイ ${d.id}（最新の状態: ${at(d).state}）`);
+  const stale = others.map((d) => `デプロイ ${d.id}（作成 ${d.createdAt}・成功 ${iso(at(d).at)}）`);
   // 1A-3: 新しいデプロイ数件の状態を記録する（比較先の選び方〔L-07〕を実データで確かめる材料）
-  /** @type {string[]} */ const recent = [];
-  for (const d of sorted.slice(0, RECENT_LOG)) {
-    const mark = d === found ? '（比較先）' : '';
-    recent.push(`  デプロイ ${d.id}${mark}・作成 ${d.created_at}・コミット ${String(d.sha).slice(0, 7)}・状態（新しい順）: ${(await statesOf(d)).join(', ') || 'なし'}`);
-  }
-  return { id: found.id, sha: String(found.sha), createdAt: String(found.created_at), checked, total: sorted.length, recent, skipped };
+  const recent = deployments.slice(0, RECENT_LOG).map((d) => `  デプロイ ${d.id}${d === found ? '（比較先）' : ''}・作成 ${d.createdAt}・コミット ${d.sha.slice(0, 7)}・状態（新しい順）: ${d.states.map((x) => x.state).join(', ') || 'なし'}`);
+  return { id: found.id, sha: found.sha, createdAt: found.createdAt, succeededAt: iso(foundAt), checked: index + 1, total: deployments.length, others: others.length, queries, recent, skipped, stale };
 }
 
 /**
@@ -487,19 +614,21 @@ export function checkRecordAppendOnly(published, root) {
 
 /**
  * @param {string} root
- * @param {{repo: string, head: string, token: string, api: string, environment: string, retryDelayMs: number}} cfg
+ * @param {{repo: string, head: string, token: string, api: string, graphql: string, environment: string, retryDelayMs: number}} cfg
  */
 export async function checkPublished(root, cfg) {
   /** @type {string[]} */ const errors = [];
   /** @type {string[]} */ const warnings = [];
   /** @type {string[]} */ const info = [];
   const request = client(cfg);
-  const deployment = await findLastSuccessfulDeployment(request, cfg.repo, cfg.environment);
+  const deployment = await findLastSuccessfulDeployment(graphqlClient(cfg), cfg.repo, cfg.environment);
   if (!deployment) throw new ApiError(`環境 ${cfg.environment} に、最新の状態が success のデプロイ（配信中の版）が見つかりません。比較できないので公開を止めます`);
-  info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（全 ${deployment.total} 件を作成日時の新しい順に並べて ${deployment.checked} 件目）`);
+  info.push(`比較先: デプロイ ${deployment.id}（${deployment.createdAt}）・コミット ${deployment.sha}（全 ${deployment.total} 件を作成日時の新しい順に並べて ${deployment.checked} 件目。成功 ${deployment.succeededAt}。全件の状態を確かめ、最新の状態が success のほかの ${deployment.others} 件はどれもこれより前に成功）`);
+  info.push(`デプロイと状態の読み取り: GraphQL ${deployment.queries} 回（全 ${deployment.total} 件）`);
   info.push(`新しいデプロイ ${deployment.recent.length} 件の状態:`, ...deployment.recent);
   if (deployment.skipped.length) info.push(`成功したことはあるが、最新の状態が success でないため比較先にしなかったデプロイ: ${deployment.skipped.join('・')}`);
-  if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * MAX_DEPLOYMENTS} 件に達すると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
+  if (deployment.stale.length) info.push(`最新の状態が success のまま残っている古いデプロイ ${deployment.stale.length} 件（成功は比較先より前なので、比較先は変えない）: ${deployment.stale.slice(0, 5).join('・')}${deployment.stale.length > 5 ? ' ほか' : ''}`);
+  if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * 100} 件を超えると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
 
   const ref = encodeURIComponent(deployment.sha);
   const events = await request(`/repos/${cfg.repo}/contents/data/events.json?ref=${ref}`, { raw: true, allow404: true });
@@ -571,6 +700,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     head,
     token: process.env.GH_TOKEN || '',
     api: process.env.GITHUB_API_URL || 'https://api.github.com',
+    graphql: process.env.GITHUB_GRAPHQL_URL || `${(process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '')}/graphql`,
     environment: process.env.PM_PAGES_ENVIRONMENT || 'github-pages',
     retryDelayMs: Number(process.env.PM_API_RETRY_DELAY_MS || 3000),
   };

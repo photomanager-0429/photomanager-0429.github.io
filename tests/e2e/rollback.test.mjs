@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, openApp, pollPage, readSnapshot, openMemberByName, slot, keyOf, waitReady } from '../helpers/app.mjs';
+import { launch, openApp, pollPage, readSnapshot, writeSnapshot, openMemberByName, slot, keyOf, waitReady } from '../helpers/app.mjs';
 import { collectPublicFiles } from '../../scripts/build-dist.mjs';
 import { writeVersion, currentVersion } from '../../scripts/version.mjs';
 import { loadMasterData } from '../../scripts/lib/master-data.mjs';
@@ -59,8 +59,24 @@ function markDefect(dir) {
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<head>', '<head><meta name="pm-test-defect" content="1">'));
 }
 
-/** @param {import('playwright').Page} page */
-const cacheNames = (page) => page.evaluate(() => caches.keys());
+/** アプリのキャッシュの一覧（名前順）。 @param {import('playwright').Page} page */
+const cacheNames = async (page) => (await page.evaluate(() => caches.keys())).filter((n) => n.startsWith('equal-love-photo-manager-')).sort();
+/**
+ * 比べる表示設定: 画面の移動では変わらない並び順（不足一覧・クイック入力・一覧表）だけ。既定と違う値を保存して確かめる。
+ * 収集画面の sort は、メンバーを開くと既定に戻るため（アプリの仕様）、比べない。
+ */
+const PREF_KEYS = /** @type {const} */ (['missingEventOrder', 'quickOrder', 'matrixOrder']);
+const PREFS = { missingEventOrder: 'asc', quickOrder: 'desc', matrixOrder: 'desc' };
+/** 利用者データ（所持・直筆・欲しい・メモ・推し）と、表示設定のうち並び順だけを取り出す。 @param {any} snap */
+const userData = (snap) => ({
+  counts: snap?.counts || {}, signs: snap?.signs || {}, wants: snap?.wants || {}, notes: snap?.notes || {}, oshis: snap?.oshis || {},
+  prefs: Object.fromEntries(PREF_KEYS.map((k) => [k, snap?.preferences?.[k]])),
+});
+/** Service Worker の登録の状態。 @param {import('playwright').Page} page */
+const swState = (page) => page.evaluate(async () => {
+  const reg = await navigator.serviceWorker.getRegistration();
+  return { active: reg?.active?.scriptURL || null, waiting: !!reg?.waiting, installing: !!reg?.installing, controlled: !!navigator.serviceWorker.controller };
+});
 /** @param {import('playwright').Page} page */
 const hasDefect = (page) => page.evaluate(() => !!document.querySelector('meta[name="pm-test-defect"]'));
 /** @param {import('playwright').Page} page @param {string} version */
@@ -99,10 +115,20 @@ async function bannerWithin(page, ms) {
  */
 async function applyUpdate(page) {
   await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); await reg?.update(); });
-  await pollPage(page, () => !document.getElementById('updateBanner')?.classList.contains('hidden'), { timeout: 15000, message: '更新バナーが表示されなかった' });
+  try {
+    await pollPage(page, () => !document.getElementById('updateBanner')?.classList.contains('hidden'), { timeout: 20000, message: '更新バナーが表示されなかった' });
+  } catch (error) {
+    // 失敗したときの Service Worker・キャッシュの状態を添える（原因を追えるように）
+    const state = await swState(page).catch((e) => String(e));
+    const caches = await cacheNames(page).catch((e) => String(e));
+    throw new Error(`${error instanceof Error ? error.message : String(error)}（Service Worker: ${JSON.stringify(state)}・キャッシュ: ${JSON.stringify(caches)}）`);
+  }
   await tapUpdate(page);
   if (await bannerWithin(page, 5000)) await tapUpdate(page); // KI-007（2回目のバナー）
-  await pollPage(page, async () => !(await navigator.serviceWorker.getRegistration())?.waiting, { timeout: 10000, message: '更新が待機したまま残っている' });
+  await pollPage(page, async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    return !!reg && !reg.waiting && !reg.installing && !!navigator.serviceWorker.controller;
+  }, { timeout: 10000, message: '更新が待機・インストール中のまま残っているか、ページが Service Worker の制御下に無い' });
   assert.equal(await bannerShown(page), false, '更新を終えても更新バナーが残っている');
 }
 
@@ -110,8 +136,9 @@ async function applyUpdate(page) {
 function memberAndEvent() {
   const data = loadMasterData(env.root);
   const member = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status === 'active'));
+  const other = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status === 'active' && m.id !== member.id));
   const event = /** @type {NonNullable<typeof data.events[number]>} */ ([...data.events].reverse().find((e) => !(e.excludeMemberIds || []).includes(member.id)));
-  return { member, event };
+  return { member, other, event };
 }
 
 /** @param {import('playwright').Page} page @param {string} eventId @param {string} pos */
@@ -130,7 +157,34 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     const s = await env.newSession();
     const { page } = await openApp(s);
     await waitControlled(page);
-    const { member, event } = memberAndEvent();
+    const { member, other, event } = memberAndEvent();
+    assert.deepEqual(await cacheNames(page), [cacheOf(original)], '開始時のキャッシュが想定と違う');
+
+    // 0) 正常版で、所持・直筆・欲しい・メモ・推し・表示設定（並び順）を保存しておく（正常版のデータが、不具合版・復旧版へ引き継がれることを確かめる）
+    const kHiki = keyOf(event.id, member.id, 'hiki');
+    const kYori = keyOf(event.id, member.id, 'yori');
+    const base = await readSnapshot(page);
+    await writeSnapshot(page, {
+      ...(base || { format: 1, revision: 0, countVersions: {}, countEpoch: 0, history: [], signNotesDone: true, preferences: {}, oshis: {}, notes: {}, counts: {}, signs: {}, wants: {} }),
+      revision: Number(base?.revision || 0) + 1,
+      counts: { ...(base?.counts || {}), [kHiki]: 2 },
+      signs: { ...(base?.signs || {}), [kHiki]: true },
+      wants: { ...(base?.wants || {}), [kYori]: true },
+      notes: { ...(base?.notes || {}), [`${event.id}__${member.id}`]: 'ロールバック試験のメモ' },
+      oshis: { ...(base?.oshis || {}), [member.id]: 'oshi', [other.id]: 'interest' },
+      preferences: { ...(base?.preferences || {}), ...PREFS },
+    });
+    await page.reload();
+    await waitReady(page);
+    await openMemberByName(page, member.name);
+    await plusOne(page, event.id, 'hiki'); // 正常版の画面からも1枚登録する（2 → 3）
+    const good = userData(await readSnapshot(page));
+    assert.equal(good.counts[kHiki], 3, '正常版での登録ができていない');
+    assert.equal(good.signs[kHiki], true);
+    assert.equal(good.wants[kYori], true);
+    assert.equal(good.notes[`${event.id}__${member.id}`], 'ロールバック試験のメモ');
+    assert.deepEqual({ [member.id]: good.oshis[member.id], [other.id]: good.oshis[other.id] }, { [member.id]: 'oshi', [other.id]: 'interest' }, '正常版で推し設定を保存できていない');
+    assert.deepEqual(good.prefs, PREFS, '正常版で表示設定（並び順）を保存できていない');
 
     // 1) 正常版 → 不具合版（1.01.97）への更新
     writeVersion(dir, '1.01.97');
@@ -138,6 +192,8 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     await applyUpdate(page);
     assert.ok(await shows(page, '1.01.97'), '不具合版に切り替わっていない');
     assert.ok(await hasDefect(page), '不具合版の目印が無い');
+    assert.deepEqual(userData(await readSnapshot(page)), good, '不具合版への更新で、正常版の保存データが変わった');
+    assert.deepEqual(await cacheNames(page), [cacheOf('1.01.97')], '不具合版への更新後のキャッシュが想定と違う');
 
     // 2) 不具合版の間に衣装を追加し、利用者データを登録する（追加した衣装とマスターのセット）
     const added = addCostume(dir, 'pm-test-rollback');
@@ -148,9 +204,8 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     await plusOne(page, event.id, 'chuu');
     const keyAdded = keyOf(added.id, member.id, 'yori');
     const keyEvent = keyOf(event.id, member.id, 'chuu');
-    const before = (await readSnapshot(page)).counts;
-    assert.equal(before[keyAdded], 1, '追加した衣装に登録できていない');
-    assert.equal(before[keyEvent], 1);
+    const expected = { ...good, counts: { ...good.counts, [keyAdded]: 1, [keyEvent]: (good.counts[keyEvent] || 0) + 1 } };
+    assert.deepEqual(userData(await readSnapshot(page)), expected, '不具合版の間の登録が想定と違う');
 
     // 3) 復旧: 正常版の公開ファイルを戻す（衣装データは戻さない）→ 新しい版番号（1.01.98）
     copyPublic(env.root, dir, [ADDITIONS]);
@@ -159,18 +214,16 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     assert.ok(await shows(page, '1.01.98'), '復旧版に切り替わっていない');
     assert.equal(await hasDefect(page), false, '不具合版の内容が残っている');
 
-    // 4) 最新の衣装データと保存データが残っている
-    const after1 = (await readSnapshot(page)).counts;
-    assert.equal(after1[keyAdded], 1, '復旧で、追加した衣装の保存データが失われた');
-    assert.equal(after1[keyEvent], 1, '復旧で、保存データが失われた');
+    // 4) 最新の衣装データと保存データ（正常版のもの・不具合版の間のもの。所持・直筆・欲しい・メモのすべて）が残っている
+    assert.deepEqual(userData(await readSnapshot(page)), expected, '復旧で、保存データが変わった・失われた');
     await openMemberByName(page, member.name);
     assert.equal(await slot(page, added.id, 'yori').count(), 1, '復旧後に、追加した衣装が表示されない');
 
-    // 5) キャッシュは新しい版のものだけ（不具合版・元の版のキャッシュは消えている）
-    const names = await cacheNames(page);
-    assert.ok(names.includes(cacheOf('1.01.98')), `復旧版のキャッシュが無い: ${names}`);
-    assert.ok(!names.includes(cacheOf('1.01.97')), `不具合版のキャッシュが残っている: ${names}`);
-    assert.ok(!names.includes(cacheOf(original)), `元の版のキャッシュが残っている: ${names}`);
+    // 5) キャッシュは新しい版のものだけ（不具合版・元の版のキャッシュは消えている）。Service Worker は復旧版が動いていて、待機・インストール中のものが無い
+    assert.deepEqual(await cacheNames(page), [cacheOf('1.01.98')], '復旧後のキャッシュが、復旧版のものだけになっていない');
+    const sw = await swState(page);
+    assert.deepEqual({ waiting: sw.waiting, installing: sw.installing, controlled: sw.controlled }, { waiting: false, installing: false, controlled: true }, JSON.stringify(sw));
+    assert.match(String(sw.active), /service-worker\.js\?v=1\.01\.98$/, `動いている Service Worker が復旧版ではない: ${sw.active}`);
 
     // 6) 復旧後のオフライン動作（アプリ・追加した衣装・保存データ）
     await s.context.setOffline(true);
@@ -178,7 +231,7 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     await waitReady(page);
     assert.ok(await shows(page, '1.01.98'));
     assert.equal(await hasDefect(page), false);
-    assert.equal((await readSnapshot(page)).counts[keyAdded], 1);
+    assert.deepEqual(userData(await readSnapshot(page)), expected, 'オフラインで、保存データが想定と違う');
     await openMemberByName(page, member.name);
     assert.equal(await slot(page, added.id, 'yori').count(), 1, 'オフラインで、追加した衣装が表示されない');
     await s.context.setOffline(false);
@@ -209,14 +262,17 @@ test('R-22: 更新時に追加データを取得できず、そのままオフ�
     fs.rmSync(file);
     writeVersion(dir, '1.01.99');
     await applyUpdate(page);
+    assert.deepEqual(await cacheNames(page), [cacheOf('1.01.99')], '更新後のキャッシュが新しい版のものだけになっていない');
     await s.context.setOffline(true);
     await page.reload();
     await waitReady(page);
 
     // 追加した衣装は表示されない（空として扱われる）が、保存データのキーは残る
     assert.equal((await readSnapshot(page)).counts[keyAdded], 1, '追加データが無い間に、保存データが消えた');
-    // オフラインのまま別のセットを登録して保存を走らせても、追加した衣装のキーは消えない
     await openMemberByName(page, member.name);
+    assert.equal(await page.locator(`#eventList .event-card[data-event-id="${added.id}"]`).count(), 0, '追加データが無いのに、追加した衣装が表示されている（想定と違う状態）');
+    assert.equal(await slot(page, event.id, 'chuu').row.count(), 1, 'マスターのセットが表示されない');
+    // オフラインのまま別のセットを登録して保存を走らせても、追加した衣装のキーは消えない
     await plusOne(page, event.id, 'chuu');
     const offline = (await readSnapshot(page)).counts;
     assert.equal(offline[keyOf(event.id, member.id, 'chuu')], 1, 'オフラインで登録できていない');

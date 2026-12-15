@@ -2,6 +2,8 @@
 // 公開版との比較（scripts/check-published.mjs）の試験。GitHub API の代わりに、手元の模擬サーバーを使う。
 // 実際の GitHub 上での動作: 公開版との比較は PR #132 の CI と公開で成功（docs/phase0/UNVERIFIED.md U-31）。
 // 未公開の追加との比較（Phase 1A-2）・デプロイ状態の記録（1A-3）は、ここでの模擬 API の試験のみ（GitHub 上は未確認）。
+// デプロイと状態は GraphQL（POST /graphql）で全件読む（第2回 fix3・P1-R2-M03）。模擬サーバーは、試験に書いた REST 風のデプロイ・状態から
+// GraphQL の応答を組み立てる。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,16 +52,72 @@ function copyTree() {
  * compare を省略すると「公開中のコミットから 1 件先行（現在のコミットだけ）」として答える。
  * contents/<ディレクトリ>（一覧）は、files のそのコミットの、そのディレクトリ直下の名前を返す（無ければ 404）。
  * listing の「<コミット>:<ディレクトリ>」で上書きできる（取得と一覧の食い違いの試験用）。
+ * デプロイ・状態は GraphQL で答える（REST の /deployments には答えない）。gql で応答を崩せる（異常系の試験用）:
+ *   errors（応答に errors を付ける）・repoNull（repository を null に）・http（HTTP の状態コード）・
+ *   totalByCall（n 回目の問い合わせの totalCount）・forceNext（毎回1件・続きありと答える）・
+ *   emptyNext（空のページで続きありと答える）・noCursor（endCursor を返さない）
  * @param {{deployments?: any[], statuses?: Record<string, any[]>, files?: Record<string, Record<string, string>>, mode?: string,
- *   compare?: {status: string, commits: string[], total?: number}, listing?: Record<string, string[]>}} spec
+ *   compare?: {status: string, commits: string[], total?: number}, listing?: Record<string, string[]>,
+ *   gql?: {errors?: any[], repoNull?: boolean, http?: number, totalByCall?: number[], forceNext?: boolean, emptyNext?: boolean, noCursor?: boolean}}} spec
  */
 async function mockApi(spec) {
   /** @type {string[]} */ const seen = [];
   /** @type {string[]} */ const auth = [];
+  /** @type {any[]} GraphQL の問い合わせ（variables） */ const gql = [];
+  /** 状態（新しい順）に、省いた created_at を補う（デプロイの作成から1分ずつ後）。キーを書いた試験では、その値をそのまま返す */
+  const statusesOf = (/** @type {any} */ d) => {
+    const raw = (spec.statuses || {})[String(d && d.id)] || [];
+    const t0 = Date.parse(d && d.created_at) || Date.parse('2026-01-01T00:00:00Z');
+    return raw.map((/** @type {any} */ st, /** @type {number} */ i) => {
+      if (!st || typeof st !== 'object') return st;
+      const o = { state: typeof st.state === 'string' ? st.state.toUpperCase() : st.state, createdAt: 'created_at' in st ? st.created_at : new Date(t0 + (raw.length - i) * 60000).toISOString() };
+      return o;
+    });
+  };
+  const nodeOf = (/** @type {any} */ d) => {
+    if (!d || typeof d !== 'object') return d;
+    const sts = statusesOf(d);
+    return { databaseId: d.id, createdAt: d.created_at, commitOid: d.sha, environment: 'environment' in d ? d.environment : 'github-pages', statuses: { totalCount: sts.length, pageInfo: { hasNextPage: sts.length > 100 }, nodes: sts.slice(0, 100) } };
+  };
+  const answerGraphql = (/** @type {any} */ body, /** @type {http.ServerResponse} */ res) => {
+    assert.match(String(body.query), /^query\b/, 'GraphQL は読み取りの query だけ');
+    assert.doesNotMatch(String(body.query), /mutation/);
+    const v = body.variables || {};
+    gql.push(v);
+    assert.equal(v.owner, 'o'); assert.equal(v.name, 'r');
+    assert.deepEqual(v.env, ['github-pages']);
+    const g = spec.gql || {};
+    if (g.http) { res.writeHead(g.http, g.http === 403 ? { 'x-ratelimit-remaining': '0' } : {}); res.end('{}'); return; }
+    if (g.repoNull) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ data: { repository: null } })); return; }
+    const list = spec.deployments || [];
+    const start = v.after ? Number(v.after) : 0;
+    let nodes = list.slice(start, start + 100).map(nodeOf);
+    let next = start + 100 < list.length;
+    if (g.forceNext) { nodes = [nodeOf(dep(10000 + gql.length, SHA_A, '2026-01-01T00:00:00Z'))]; next = true; }
+    if (g.emptyNext) { nodes = []; next = true; }
+    const unique = new Set(list.map((/** @type {any} */ d) => d && d.id)).size;
+    const totalCount = g.totalByCall && g.totalByCall[gql.length - 1] !== undefined ? g.totalByCall[gql.length - 1] : g.forceNext ? 99999 : unique;
+    /** @type {any} */ const pageInfo = { hasNextPage: next };
+    if (!g.noCursor) pageInfo.endCursor = String(start + 100);
+    /** @type {any} */ const out = { data: { repository: { deployments: { totalCount, pageInfo, nodes } } } };
+    if (g.errors) out.errors = g.errors;
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out));
+  };
   const server = http.createServer((req, res) => {
     seen.push(`${req.method} ${req.url}`);
     auth.push(String(req.headers.authorization || ''));
     const url = new URL(String(req.url), 'http://x');
+    if (req.method === 'POST' && url.pathname === '/graphql') {
+      if (spec.mode === 'error500') { res.writeHead(500); res.end('{}'); return; }
+      if (spec.mode === 'ratelimit') { res.writeHead(403, { 'x-ratelimit-remaining': '0' }); res.end('{}'); return; }
+      if (spec.mode === 'forbidden') { res.writeHead(403, { 'x-ratelimit-remaining': '50' }); res.end('{}'); return; }
+      let text = '';
+      req.on('data', (c) => { text += c; });
+      req.on('end', () => {
+        try { answerGraphql(JSON.parse(text), res); } catch (error) { res.writeHead(400); res.end(JSON.stringify({ message: String(error) })); }
+      });
+      return;
+    }
     if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
     if (spec.mode === 'error500') { res.writeHead(500); res.end('{}'); return; }
     if (spec.mode === 'ratelimit') { res.writeHead(403, { 'x-ratelimit-remaining': '0' }); res.end('{}'); return; }
@@ -68,13 +126,6 @@ async function mockApi(spec) {
     const page = Number(url.searchParams.get('page') || 1);
     const per = Number(url.searchParams.get('per_page') || 30);
     const slice = (/** @type {any[]} */ list) => list.slice((page - 1) * per, page * per);
-    if (url.pathname === '/repos/o/r/deployments') {
-      assert.equal(url.searchParams.get('environment'), 'github-pages');
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(slice(spec.deployments || []))); return;
-    }
-    if ((m = url.pathname.match(/^\/repos\/o\/r\/deployments\/(\d+)\/statuses$/))) {
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(slice((spec.statuses || {})[m[1]] || []))); return;
-    }
     if ((m = url.pathname.match(/^\/repos\/o\/r\/compare\/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$/))) {
       const c = spec.compare || { status: 'ahead', commits: [m[2]] };
       const body = { status: c.status, total_commits: c.total ?? c.commits.length, commits: slice(c.commits).map((sha) => ({ sha })) };
@@ -96,7 +147,7 @@ async function mockApi(spec) {
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)));
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
-  return { url: `http://127.0.0.1:${address.port}`, seen, auth, close: () => new Promise((r) => server.close(() => r(null))) };
+  return { url: `http://127.0.0.1:${address.port}`, seen, auth, gql, close: () => new Promise((r) => server.close(() => r(null))) };
 }
 
 /**
@@ -106,7 +157,7 @@ async function mockApi(spec) {
 function runCheck(api, root, extra = {}) {
   return new Promise((resolve) => {
     execFile(process.execPath, [SCRIPT, '--require', '--root', root], {
-      env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: HEAD, GH_TOKEN: 'test-token', GITHUB_API_URL: api, PM_API_RETRY_DELAY_MS: '1', ...extra },
+      env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: HEAD, GH_TOKEN: 'test-token', GITHUB_API_URL: api, GITHUB_GRAPHQL_URL: `${api}/graphql`, PM_API_RETRY_DELAY_MS: '1', ...extra },
       timeout: 60000,
     }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, out: `${stdout}${stderr}` }));
   });
@@ -122,7 +173,9 @@ test('published: 公開版と同じなら合格。読み取りの GET だけで�
     const r = await runCheck(api.url, REPO_ROOT);
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, new RegExp(`コミット ${SHA_A}`));
-    assert.ok(api.seen.every((s) => s.startsWith('GET ')), api.seen.join('\n'));
+    // REST は GET だけ。POST は GraphQL の読み取り（query）だけ（模擬サーバーで mutation でないことを確かめている）
+    assert.ok(api.seen.every((s) => s.startsWith('GET ') || s === 'POST /graphql'), api.seen.join('\n'));
+    assert.equal(api.gql.length, 1, 'デプロイ1件なら GraphQL は1回');
     assert.ok(api.auth.every((a) => a === 'Bearer test-token'));
   } finally { await api.close(); }
 });
@@ -196,7 +249,7 @@ test('published（ページ送り）: 新しい順の API で、最新 100 件�
     assert.equal(r.code, 1, r.out); // pm-test-page2 が消えている → 2 ページ目の成功版と比べた証拠
     assert.match(r.out, /デプロイ 50（/);
     assert.match(r.out, /「pm-test-page2」が消えました/);
-    assert.ok(api.seen.some((x) => /deployments\?.*page=2/.test(x)), '2 ページ目を読んでいない');
+    assert.ok(api.gql.length === 2 && api.gql[1].after === '100', '2 ページ目を読んでいない');
   } finally { await api.close(); }
 });
 
@@ -214,15 +267,21 @@ test('published（並び順）: API が古い順に返しても、全ページ�
   } finally { await api.close(); }
 });
 
-test('published（状態のページ送り・並べ直し）: 状態が 100 件を超え、最新の success が 2 ページ目にあっても、作成日時で並べ直して見落とさない', async () => {
-  // API が古い順に返す想定（1 ページ目は古い in_progress だけ、2 ページ目に最新の success）
+test('published（状態の数・並べ直し）: 状態は作成日時で並べ直す。1件のデプロイの状態が 100 件を超えて読み切れないときは、比較先を確定できないとして止める（2）', async () => {
+  // API が古い順に返す想定（最新の success が最後）でも、並べ直して見落とさない
   const at = (/** @type {number} */ i) => new Date(Date.UTC(2026, 11, 1) + i * 1000).toISOString();
-  const many = [...Array.from({ length: 100 }, (_, i) => ({ state: 'in_progress', id: i + 1, created_at: at(i) })), { state: 'success', id: 101, created_at: at(100) }];
+  const hundred = [...Array.from({ length: 99 }, (_, i) => ({ state: 'in_progress', created_at: at(i) })), { state: 'success', created_at: at(99) }];
+  const ok100 = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: hundred }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(ok100.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+  } finally { await ok100.close(); }
+  const many = [...hundred, { state: 'inactive', created_at: at(100) }];
   const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: many }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
   try {
     const r = await runCheck(api.url, REPO_ROOT);
-    assert.equal(r.code, 0, r.out);
-    assert.ok(api.seen.some((x) => /statuses\?.*page=2/.test(x)), '状態の 2 ページ目を読んでいない');
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /デプロイ 1 の状態が多すぎて最後まで読めません（101 件/);
   } finally { await api.close(); }
 });
 
@@ -238,7 +297,7 @@ test('published（M-09）: 1 ページ目に成功があっても、2 ページ�
     assert.equal(r.code, 1, r.out); // 最新の成功版にある pm-test-newer が無い → 失敗。1 ページ目で止まっていれば通ってしまう
     assert.match(r.out, /デプロイ 999（/);
     assert.match(r.out, /全 150 件を作成日時の新しい順に並べて 1 件目/);
-    assert.ok(api.seen.some((x) => /deployments\?.*page=2/.test(x)), '2 ページ目を読んでいない');
+    assert.ok(api.gql.length === 2 && api.gql[1].after === '100', '2 ページ目を読んでいない');
   } finally { await api.close(); }
 });
 
@@ -826,4 +885,178 @@ test('L-07: 最新の状態が success のデプロイが1つも無ければ（�
     assert.equal(r.code, 2, r.out);
     assert.match(r.out, /最新の状態が success のデプロイ（配信中の版）が見つかりません/);
   } finally { await api.close(); }
+});
+
+// ---- 第2回 fix3・第三者監査 P1-R2-M03: 全件を確かめる（上限で合格させない）・不正な値・GraphQL の異常 ----
+
+const FILES_A = { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD }, [SHA_B]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } };
+/** @param {string} at 成功の時刻 その前に in_progress を置く（新しい順） */
+const succeededAt = (at) => [{ state: 'success', created_at: at }, { state: 'in_progress', created_at: new Date(Date.parse(at) - 300000).toISOString() }];
+/**
+ * n 件の履歴（id 1..n・1時間ごと。最新 n だけ SHA_A）。既定では、どれも作成の10分後に成功し、後のデプロイの成功で inactive が付く。
+ * stale に入れた id は inactive が付かず success のまま（成功は作成の10分後）。late の id は、2026-12-31 に成功した success のまま。
+ * @param {number} n @param {{stale?: number[], late?: number[]}} [o]
+ */
+function history(n, o = {}) {
+  const t = (/** @type {number} */ i) => new Date(Date.parse('2026-06-01T00:00:00Z') + i * 3600000).toISOString();
+  const deployments = Array.from({ length: n }, (_, i) => dep(i + 1, i === n - 1 ? SHA_A : SHA_B, t(i)));
+  /** @type {Record<string, any[]>} */ const statuses = {};
+  for (const d of deployments) {
+    const okAt = new Date(Date.parse(d.created_at) + 600000).toISOString();
+    if ((o.late || []).includes(d.id)) statuses[d.id] = succeededAt('2026-12-31T00:00:00Z');
+    else if (d.id === n || (o.stale || []).includes(d.id)) statuses[d.id] = succeededAt(okAt);
+    else statuses[d.id] = [{ state: 'inactive', created_at: new Date(Date.parse(d.created_at) + 3600000 + 600000).toISOString() }, ...succeededAt(okAt)];
+  }
+  return { deployments, statuses };
+}
+
+test('M03: 前に作られたデプロイが、比較先より後に成功していて、どちらも最新の状態が success なら、比較先を確定できないとして止める（2）', async () => {
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: { 2: succeededAt('2026-12-02T00:10:00Z'), 1: succeededAt('2026-12-03T00:00:00Z') },
+    files: FILES_A,
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /配信中のデプロイを一つに決められません: デプロイ 2（作成 2026-12-02T00:00:00Z・成功 2026-12-02T00:10:00\.000Z）と、デプロイ 1（作成 2026-12-01T00:00:00Z・成功 2026-12-03T00:00:00\.000Z）/);
+  } finally { await api.close(); }
+});
+
+test('M03: 成功の時刻が同じでも、どちらが配信中か決められないので止める（2）', async () => {
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: { 2: succeededAt('2026-12-02T00:10:00Z'), 1: succeededAt('2026-12-02T00:10:00Z') },
+    files: FILES_A,
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /一つに決められません/);
+  } finally { await api.close(); }
+});
+
+test('M03: 21 件目以降（どれだけ前でも）の食い違いも拒否する。全件を読む', async () => {
+  for (const k of [21, 22, 60, 101, 149]) {
+    // 150 件。比較先は最新（id 150）。k 件前のデプロイだけ、比較先より後に成功した success のまま
+    const api = await mockApi({ ...history(150, { late: [150 - k] }), files: FILES_A });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, 2, `${k} 件前\n${r.out}`);
+      assert.match(r.out, new RegExp(`デプロイ 150（.*）と、デプロイ ${150 - k}（`), `${k} 件前`);
+      assert.equal(api.gql.length, 2, '全件（2ページ）を読んでいない');
+    } finally { await api.close(); }
+  }
+});
+
+test('M03: 正常な多数の履歴（150 件・古いものは inactive・inactive の付かない古い success が混ざる）は合格する。GraphQL は 2 回だけ', async () => {
+  const api = await mockApi({ ...history(150, { stale: [3, 77, 120, 149] }), files: FILES_A });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /比較先: デプロイ 150（.*全 150 件を作成日時の新しい順に並べて 1 件目。成功 .*。全件の状態を確かめ、最新の状態が success のほかの 4 件はどれもこれより前に成功）/);
+    assert.match(r.out, /デプロイと状態の読み取り: GraphQL 2 回（全 150 件）/);
+    assert.match(r.out, /最新の状態が success のまま残っている古いデプロイ 4 件/);
+    assert.equal(api.gql.length, 2);
+    assert.ok(!api.seen.some((x) => x.includes('/deployments')), 'REST でデプロイを読んでいる');
+  } finally { await api.close(); }
+});
+
+test('M03: 前に作られ、比較先より前に成功した success が残っていても（inactive が付かなかった古いもの）、比較先は変えずに通す', async () => {
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: { 2: succeededAt('2026-12-02T00:10:00Z'), 1: succeededAt('2026-12-01T00:10:00Z') },
+    files: FILES_A,
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /比較先: デプロイ 2（.*成功 2026-12-02T00:10:00\.000Z。全件の状態を確かめ、最新の状態が success のほかの 1 件はどれもこれより前に成功）/);
+    assert.match(r.out, /古いデプロイ 1 件（成功は比較先より前なので、比較先は変えない）: デプロイ 1（作成 2026-12-01T00:00:00Z・成功 2026-12-01T00:10:00\.000Z）/);
+  } finally { await api.close(); }
+});
+
+test('M03: 状態・デプロイの値が不正なら、0 などとして扱わずに止める（2）', async () => {
+  const cases = /** @type {[string, any, RegExp][]} */ ([
+    ['状態の作成日時が日付でない', { 1: [{ state: 'success', created_at: 'not-a-date' }] }, /状態（success）の作成日時が不正です: "not-a-date"/],
+    ['状態の作成日時が無い', { 1: [{ state: 'success', created_at: null }] }, /作成日時が不正です: null/],
+    ['状態の作成日時が数', { 1: [{ state: 'success', created_at: 0 }] }, /作成日時が不正です: 0/],
+    ['想定外の状態', { 1: [{ state: 'weird', created_at: '2026-12-01T00:10:00Z' }] }, /状態の値が想定外です: "WEIRD"/],
+    ['状態が null', { 1: [null] }, /状態の形式が想定外です/],
+    ['同じ時刻に success とほかの状態', { 1: [{ state: 'success', created_at: '2026-12-01T00:10:00Z' }, { state: 'inactive', created_at: '2026-12-01T00:10:00Z' }] }, /同じ時刻（2026-12-01T00:10:00\.000Z）に複数あり（inactive・success）/],
+  ]);
+  for (const [label, statuses, re] of cases) {
+    const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses, files: FILES_A });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, 2, `${label}\n${r.out}`);
+      assert.match(r.out, re, label);
+    } finally { await api.close(); }
+  }
+  const deps = /** @type {[string, any[], RegExp][]} */ ([
+    ['デプロイの ID が文字列', [{ ...dep(1, SHA_A, '2026-12-01T00:00:00Z'), id: '1' }], /デプロイの ID が不正です: "1"/],
+    ['デプロイの ID が 0', [{ ...dep(1, SHA_A, '2026-12-01T00:00:00Z'), id: 0 }], /デプロイの ID が不正です: 0/],
+    ['デプロイの作成日時が不正', [dep(1, SHA_A, 'yesterday')], /デプロイ 1 の作成日時が不正です/],
+    ['コミットが不正', [dep(1, 'xyz', '2026-12-01T00:00:00Z')], /デプロイ 1 のコミットSHAが不正です: "xyz"/],
+    ['環境が違う', [{ ...dep(1, SHA_A, '2026-12-01T00:00:00Z'), environment: 'other' }], /デプロイ 1 の環境が github-pages ではありません: "other"/],
+    ['同じ ID で中身が違う', [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(1, SHA_B, '2026-12-01T00:00:00Z')], /違う内容で重複/],
+    ['項目が null', [null], /デプロイの一覧の形式が想定外です/],
+  ]);
+  for (const [label, deployments, re] of deps) {
+    const api = await mockApi({ deployments, statuses: { 1: ok }, files: FILES_A });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, 2, `${label}\n${r.out}`);
+      assert.match(r.out, re, label);
+    } finally { await api.close(); }
+  }
+});
+
+test('M03: 同じ時刻に並ぶ状態に success が無ければ、success でないデプロイとして飛ばす', async () => {
+  const api = await mockApi({
+    deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z'), dep(2, SHA_B, '2026-12-02T00:00:00Z')],
+    statuses: { 2: [{ state: 'queued', created_at: '2026-12-02T00:01:00Z' }, { state: 'in_progress', created_at: '2026-12-02T00:01:00Z' }], 1: succeededAt('2026-12-01T00:10:00Z') },
+    files: FILES_A,
+  });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /比較先: デプロイ 1（/);
+  } finally { await api.close(); }
+});
+
+test('M03: GraphQL の異常・上限に達したとき・読み切れないときは合格させない（2）', async () => {
+  const one = { deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: FILES_A };
+  for (const [label, gqlSpec, re, calls] of /** @type {[string, any, RegExp, number|undefined][]} */ ([
+    ['errors（data があっても）', { errors: [{ type: 'FORBIDDEN', message: 'Resource not accessible by integration' }] }, /FORBIDDEN: Resource not accessible by integration/, 1],
+    ['repository が null', { repoNull: true }, /リポジトリ o\/r を読めません/, 1],
+    ['HTTP 502（3回）', { http: 502 }, /GraphQL API がエラーを返しました（HTTP 502）（GraphQL・3回試行）/, 3],
+    ['レート制限', { http: 403 }, /GraphQL API のレート制限/, 1],
+    ['HTTP 401', { http: 401 }, /HTTP 401/, 1],
+    ['5000 件（50 ページ）で読み切れない', { forceNext: true }, /デプロイが多すぎて最後まで読めません（5000 件超）/, 50],
+    ['空のページの後に続き', { emptyNext: true }, /空のページの後に続きがあります/, 1],
+    ['件数が読み直しても合わない', { totalByCall: [5, 5] }, /件数が変わり、読み直しても一致しませんでした/, 2],
+  ])) {
+    const api = await mockApi({ ...one, gql: gqlSpec });
+    try {
+      const r = await runCheck(api.url, REPO_ROOT);
+      assert.equal(r.code, 2, `${label}\n${r.out}`);
+      assert.match(r.out, re, label);
+      if (calls !== undefined) assert.equal(api.seen.filter((x) => x === 'POST /graphql').length, calls, `${label}: 問い合わせ回数`);
+    } finally { await api.close(); }
+  }
+  // 続きの位置（endCursor）が無い（150 件）
+  const noCursor = await mockApi({ ...history(150), files: FILES_A, gql: { noCursor: true } });
+  try {
+    const r = await runCheck(noCursor.url, REPO_ROOT);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /endCursor）がありません/);
+  } finally { await noCursor.close(); }
+  // 2ページ目で件数が変わった（公開が同時に動いた）→ 1回だけ読み直し、合えば合格
+  const changed = await mockApi({ ...history(150), files: FILES_A, gql: { totalByCall: [150, 151, 150, 150] } });
+  try {
+    const r = await runCheck(changed.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.equal(changed.gql.length, 4, '読み直していない');
+  } finally { await changed.close(); }
 });
