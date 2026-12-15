@@ -6,9 +6,11 @@
 #        E2E（Chromium・WebKit）・セキュリティ回帰をかけ、最後にもう一度要約を確かめる（検査した dist＝配信する dist）。
 #        トークンは渡さず、権限はトップレベルの contents: read だけ。
 # deploy: 配信の直前に、公開版との比較をもう一度行う（公開中より古いコミット・未公開の追加の消失・衣装の入れ替わりを止める。
-#        deploy ジョブだけを再実行しても素通りされない。M-07）。続けて、配信する公開物が build ジョブの登録したもの（ID）で、
-#        後から同じ名前の公開物が登録されていないことを確かめる（test ジョブでの置き換えを止める）。
-#        動かすのは依存のない自前スクリプトだけで、npm ci はしない。
+#        deploy ジョブだけを再実行しても素通りされない。M-07）。続けて、配信する公開物を照合する。公開物の名前は
+#        build ジョブが実行・試行ごとに一意に決め（github-pages-<run_id>-<run_attempt>）、ジョブの出力で deploy に渡す。
+#        deploy ジョブだけを再実行しても名前を計算し直さない。その名前の公開物がちょうど1件で、ID が build の出力と
+#        一致することを確かめてから、同じ名前を deploy-pages に渡す（test ジョブでの置き換え・追加を止める）。
+#        動かすのは依存のない自前スクリプトだけで、npm も使わず node で直接実行する（npm ci はしない。L01）。
 #
 # 公開版との比較（published:check）は、配信中のデプロイ（最新の状態が success。L-07）のコミットのデータと比べる。
 # concurrency（group: pages・cancel-in-progress: false）で、公開の実行が同時に動かないようにする。
@@ -39,6 +41,7 @@ jobs:
     outputs:
       digest: ${{ steps.digest.outputs.digest }}
       artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -61,6 +64,7 @@ jobs:
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: dist
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
   test:
     name: 検査・テスト（公開物と同じ dist を対象）
@@ -131,13 +135,16 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: 配信直前の公開版との比較（公開中より古いコミットは配信しない。deploy だけの再実行でも動く）
-        run: npm run published:check
+        run: node scripts/check-published.mjs --require
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: 配信する公開物の照合（build ジョブが登録したものが残っていて、後から置き換えられていないこと）
-        run: npm run artifact:check
+      - name: 配信する公開物の照合（build ジョブが登録した名前の公開物がちょうど1件で、ID が一致すること）
+        run: node scripts/check-artifact.mjs
         env:
           GH_TOKEN: ${{ github.token }}
           PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          PM_PAGES_ARTIFACT: ${{ needs.build.outputs.artifact_name }}
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
