@@ -47,7 +47,7 @@ d2018a4316d03fbce380878f24e2750f28f385016f5083e2bc6ee0a7271ff04c  ./docs/phase0/
 d34bd8d115ad472e961c9c237550d6dd02a954886c317619cf1b5fb518e586fa  ./docs/phase0/logs/test-static.log
 7de59f6b8565dec813f5677d12fa1aaaa02f88d76ea94e65190d30c91b613591  ./docs/phase0/logs/test-unit.log
 7098e49ca67b0d904467dd3e44ab2490ee99023dc8ca78deaa25f37c8da3fb17  ./docs/phase0/logs/typecheck.log
-c5d6d49ce9ba3446a6f56617259979c37fe03dc1967447312420991922490b13  ./docs/phase1/PROGRESS.md
+4709c82bf9dc5acddcb21c83ac86d533c03cd5ac0a88fc0236423fbdd2b3df3c  ./docs/phase1/PROGRESS.md
 2eb2a8352908f104f16caa596939925ed4ab5fcfbc03f27cf7ed868c102a8667  ./docs/phase1/logs/build.log
 7e911c1040d58e5346b668c37e3b73954d88527d1530c981c407c9c5a1701589  ./docs/phase1/logs/check.log
 12762be77f3ebdaceafa6d8cfcd6871ca917fc27f9c783e67ce9490cf9e2b0a8  ./docs/phase1/logs/dist-verify.log
@@ -66,7 +66,7 @@ d5c19744a6ed36192b84060d0b43d557da1d14d04baeaf061e0574a2d083b687  ./docs/phase1/
 8c0c0784dff747d767153afda9134a167c50d62172e6a77ec946df52578bc7a7  ./docs/phase1/logs/round2/test-e2e.log
 992d780582b8f323be5666184e2030be13a1404540cb2da8b4edb9bc47d2c3b0  ./docs/phase1/logs/round2/test-security-dist.log
 9f500cc3448d6d33b83534f0803c730af33fce288312612317b5d26057ec996b  ./docs/phase1/logs/round2/test-security.log
-795b0d603004cb525b40bc545b4607ff400ff52ec85c7463f6774062324e3ee0  ./docs/phase1/logs/round2/test-static.log
+0664a5b00850b8b09fa49cbd46cda93fe4e9885529d87830d49e32c3c5f21dc0  ./docs/phase1/logs/round2/test-static.log
 4c9d6a68971d8e96c08cfce0b3318af26c444d2f9a43dc5919a28bad4bbffe2c  ./docs/phase1/logs/round2/test-unit.log
 2d02da26f508f4491669ddeb33a8be7c8b986eb107fe2b62ddf1546f8de480d7  ./docs/phase1/logs/round2/typecheck.log
 a011e83adf61603b477a22af5120d837f051ddf64f0e6f8fa87906c3a16469c2  ./docs/phase1/logs/test-e2e-dist.log
@@ -129,7 +129,7 @@ e7c816ec14e67f7f7a669b7052343940b38d35f777a8ab33672e8e677f64af3b  ./tests/perf/p
 ede70fed62b7104aeeb8ddb62b2102abc96b236e3fdbc2bf8825c78bdddce098  ./tests/scripts/artifact.test.mjs
 d0f8ee841982c46e4dde5462354e94db26fe80d43337692ad3aeb7f55e79ed1b  ./tests/scripts/baselines.test.mjs
 d4db0823e3415b4526e15adb07c920362e08c3f07ce82f71bb041279f58934db  ./tests/scripts/digest.test.mjs
-6c1b583727a89cc7c1080761284466c14cfaf3e72cb0dc65788290e0a0b29787  ./tests/scripts/published.test.mjs
+cc21aa524a02ec08ed350561c79db93e129d8d1d11d0ce096bb0c15488cf9090  ./tests/scripts/published.test.mjs
 a1d2ec6e1ef4ca006597439aebae275e2fbd292057d0bb43f6851cb4524e7dd6  ./tests/scripts/scripts.test.mjs
 ecc2d83a7a58fdf63c23578c41bf07500e9b250b379374eaa2cd4929d88aefee  ./tests/scripts/zip.test.mjs
 37822e8067aab3bb7caff6a36e1bcf36566fa0a758d81366310b85b7f16c894f  ./tests/security/browser-security.test.mjs

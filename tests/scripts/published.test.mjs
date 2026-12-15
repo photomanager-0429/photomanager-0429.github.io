@@ -64,6 +64,7 @@ async function mockApi(spec) {
   /** @type {string[]} */ const seen = [];
   /** @type {string[]} */ const auth = [];
   /** @type {any[]} GraphQL の問い合わせ（variables） */ const gql = [];
+  /** @type {string[]} 想定と違う GraphQL の問い合わせ（理由） */ const problems = [];
   /** 状態（新しい順）に、省いた created_at を補う（デプロイの作成から1分ずつ後）。キーを書いた試験では、その値をそのまま返す */
   const statusesOf = (/** @type {any} */ d) => {
     const raw = (spec.statuses || {})[String(d && d.id)] || [];
@@ -114,7 +115,8 @@ async function mockApi(spec) {
       let text = '';
       req.on('data', (c) => { text += c; });
       req.on('end', () => {
-        try { answerGraphql(JSON.parse(text), res); } catch (error) { res.writeHead(400); res.end(JSON.stringify({ message: String(error) })); }
+        // 問い合わせが想定と違う（mutation・環境の違いなど）ときは 400 を返す。理由は応答に含めず、試験の側で problems から確かめる
+        try { answerGraphql(JSON.parse(text), res); } catch (error) { problems.push(error instanceof Error ? error.message : 'unknown'); res.writeHead(400); res.end('{"message":"bad request"}'); }
       });
       return;
     }
@@ -147,7 +149,7 @@ async function mockApi(spec) {
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)));
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
-  return { url: `http://127.0.0.1:${address.port}`, seen, auth, gql, close: () => new Promise((r) => server.close(() => r(null))) };
+  return { url: `http://127.0.0.1:${address.port}`, seen, auth, gql, problems, close: () => new Promise((r) => server.close(() => r(null))) };
 }
 
 /**
@@ -176,6 +178,7 @@ test('published: 公開版と同じなら合格。読み取りの GET だけで�
     // REST は GET だけ。POST は GraphQL の読み取り（query）だけ（模擬サーバーで mutation でないことを確かめている）
     assert.ok(api.seen.every((s) => s.startsWith('GET ') || s === 'POST /graphql'), api.seen.join('\n'));
     assert.equal(api.gql.length, 1, 'デプロイ1件なら GraphQL は1回');
+    assert.deepEqual(api.problems, [], '想定と違う GraphQL の問い合わせがあった');
     assert.ok(api.auth.every((a) => a === 'Bearer test-token'));
   } finally { await api.close(); }
 });
@@ -958,6 +961,7 @@ test('M03: 正常な多数の履歴（150 件・古いものは inactive・inact
     assert.match(r.out, /デプロイと状態の読み取り: GraphQL 2 回（全 150 件）/);
     assert.match(r.out, /最新の状態が success のまま残っている古いデプロイ 4 件/);
     assert.equal(api.gql.length, 2);
+    assert.deepEqual(api.problems, [], '想定と違う GraphQL の問い合わせがあった');
     assert.ok(!api.seen.some((x) => x.includes('/deployments')), 'REST でデプロイを読んでいる');
   } finally { await api.close(); }
 });
