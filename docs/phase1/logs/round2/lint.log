@@ -1,0 +1,14 @@
+
+/home/claude/work/js/app.js
+   953:20  warning  Irregular whitespace not allowed                  no-irregular-whitespace
+  1555:12  warning  'refreshMatrixStepper' is defined but never used  no-unused-vars
+
+/home/claude/work/tests/unit-audit.cjs
+  16:36  warning  'DOMException' is not defined  no-undef
+  22:53  warning  'DOMException' is not defined  no-undef
+
+/home/claude/work/tools/add-event.js
+  26:9  warning  'CATEGORIES' is assigned a value but never used  no-unused-vars
+
+✖ 5 problems (0 errors, 5 warnings)
+

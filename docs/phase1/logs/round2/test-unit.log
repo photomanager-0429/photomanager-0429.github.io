@@ -1,0 +1,24 @@
+PASS legacy localStorage migrated once: counts/notes/signs/wants/oshi/preferences/history
+PASS legacy source preserved and not reimported
+PASS two clients update same key 50 times without lost increments (simulated IDB)
+PASS different member and event writes preserved
+PASS failed put leaves data and exact collection success UI path unchanged
+PASS successful collection update triggers UI after commit
+PASS undo detects same-count ABA changes from another tab
+PASS normal undo returns previous count
+PASS failed mutator rolls back multiple changed fields
+PASS forced abort after put preserves previous snapshot
+PASS backup restore and before-restore history committed together
+PASS backup restore failed put rolls back history and data
+PASS legacy backup missing notes preserves current notes
+PASS event ID migration collision fails closed
+PASS count boundary and new IDs are consistent
+PASS async mutator rejected without changing data
+PASS zero count never becomes negative
+PASS large or wrong MIME image header rejected; valid PNG dimensions accepted
+PASS CSP original inline SHA-256 matches and new modules in cache
+PASS all master IDs and positions pass shared key rules
+PASS legacy data corruption fails closed, no overwrite
+PASS missing migrated database does not silently resurrect stale legacy data
+PASS explicit recovery creates empty store without overwriting legacy copy; refuses existing root
+23 tests passed (VM / simulated IDB; no real browser claim)

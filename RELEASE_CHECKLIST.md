@@ -58,8 +58,8 @@
 | 変更の内容と理由 | |
 | 基準の更新（`docs/baseline-changes.json` の追記） | 更新したファイルと理由。無ければ「なし」 |
 | E2E（Chromium・ソースと dist） | 成功・失敗・todo の件数 |
-| E2E（WebKit） | 1A-5 の完了後に記入 |
+| E2E（WebKit・CI） | 成功・失敗の件数（PR の CI の「E2E・WebKit」。Service Worker・オフラインは対象外） |
 | 第三者監査（公開前） | 点数・条件・指摘への対応 |
-| 公開（Actions の Deploy） | 実行番号・コミット・結果 |
+| 公開（Actions の Deploy） | 実行番号・コミット・結果。deploy ジョブのログで「配信直前の公開版との比較」と「配信する公開物の照合」が OK であること |
 | iPhone 実機（公開後。Safari とホーム画面の PWA） | 更新バナー・データの保持・オフライン（`docs/phase0/DEVICE_CHECKS.md` と、1A-1 の比較基準との照合） |
-| ロールバックの準備 | 戻す先の版と手順（1A-6 の完了後は、その手順で） |
+| ロールバックの準備 | 戻す先の版（`docs/ROLLBACK.md` の手順。新しい版番号で出し直す） |

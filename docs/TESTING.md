@@ -15,7 +15,8 @@
 npm run check            # 版数・マスター・セキュリティスキャン・ワークフロー・ランタイム基準（数秒）
 npm run test:unit        # 既存の単体テスト 23 項目（VM と模擬IndexedDB。実ブラウザではない）
 npm run test:static      # マスターデータ検証／開発スクリプト検証／CSP 静的テスト
-npm run test:e2e         # E2E（約 1 分）
+npm run test:e2e         # E2E（Chromium。約 1〜2 分）
+npm run test:e2e:webkit  # E2E の一部を WebKit で（Phase 1A-5。WebKit の取得が必要）
 npm run test:security    # ブラウザ上のセキュリティ回帰
 npm run test:perf        # 性能測定 → build/perf/perf-results.json
 npm test                 # 上記のうち perf 以外を順に実行
@@ -36,7 +37,17 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 | `photos.test.mjs` | 写真付きバックアップの往復、壊れた/偽装バックアップの拒否と既存保持、画像形式偽装（SVG・HTML・テキスト・切り詰めPNG）の拒否、正常PNGの受理 |
 | `migration.test.mjs` | 旧版（localStorage）からの移行、旧キー保持、壊れた旧データでの安全な停止、移行後に新領域が消えた場合の自動復元停止、**実旧版アプリ（`tests/fixtures/legacy-v13.zip`）で+1した値が同一オリジンの現行版へ引き継がれる**こと |
 | `pwa.test.mjs` | Service Worker 登録とキャッシュ、オフライン起動・操作・保存、更新（旧キャッシュ削除・他アプリのキャッシュ保持）、更新後のデータ保持 |
+| `rollback.test.mjs` | **ロールバック**（Phase 1A-6・`docs/ROLLBACK.md`）: 正常版で保存した所持・直筆・欲しい・メモが、不具合版・復旧版へそのまま引き継がれる。正常版 → 不具合版 → 新しい版番号で復旧しても、不具合版の間に追加した衣装・保存データが残り、キャッシュが各段階でその版のものだけになり、復旧後は待機・インストール中の Service Worker が無く、復旧版の Service Worker が制御し、オフラインで動く。**R-22**: 更新時に追加データを取得できず、そのままオフラインになっても、追加した衣装の保存データが消えない（その間、追加した衣装は表示されず、マスターのセットは表示される。通信と追加データが戻れば表示も戻る）。**KI-007**（`todo`）: 更新直後に同じ版のバナーがもう一度出る既知の不具合 |
 | `consistency.test.mjs` | 全12メンバーの総所持枚数・所持種類・コンプ率分母・表示セット数、統計のカテゴリ別/年代別分母、検索、コンプ判定。**マスターから独立計算した期待値**と突き合わせ |
+
+### WebKit（`tests/webkit/`。Phase 1A-5）
+`basic.test.mjs` は、`PM_BROWSER=webkit` にして E2E の `collection.test.mjs`（登録・削除・取り消し・連打）と `backup.test.mjs`（バックアップの生成・復元・不正バックアップの拒否）をそのまま WebKit で動かします。
+- Service Worker・オフラインは対象外です（Playwright の WebKit では Service Worker の扱いが限られるため）。
+- **WebKit のときは、既定で Service Worker の登録を止めます**（`tests/helpers/app.mjs` の `serviceWorkersFor`。第2回 fix3）。Service Worker は WebKit の対象外で、動かしたままにすると、復元後の再読み込みと更新確認が重なったときにアプリが扱っていない失敗（KI-008）がページの例外として出て、結果が時機によって変わったためです。Chromium は従来どおり Service Worker を動かして確かめます。
+- **WebKit のときだけ、テスト用サーバーが HTML の CSP から `upgrade-insecure-requests` の1語を外して返します**（`tests/helpers/app.mjs` の `stripUpgradeInsecureRequests`）。WebKit は 127.0.0.1 にもこの指示を適用し、http のテスト用サーバーからの読み込みを https に書き換えて失敗させるためです（Chromium・Firefox は書き換えない。WebKit Bug 250776）。本番は https なので、この指示は本番では何も変えません。ほかの指示は1文字も変えないこと、CSP の書き方が変わったら黙って通さないことを `tests/static/csp.test.mjs` で確かめています。CSP の回避（`bypassCSP`）はしません。
+- Linux の WebKit は iOS Safari と同じではありません。iPhone での確認（`docs/phase0/DEVICE_CHECKS.md`）の代わりにはなりません。
+- 作業環境（Claude 側）では WebKit を取得できないため、**GitHub 上の CI（`ci.yml` の `e2e`・`deploy-pages.yml` の `test`）でだけ動かしています**（docs/phase0/UNVERIFIED.md）。
+- 手元で動かす場合: `npm run browsers:install`（Chromium と WebKit）→ `npm run test:e2e:webkit`。Linux では `npx playwright install-deps webkit` で依存ライブラリも必要です。
 
 ### セキュリティ回帰
 | ファイル | 内容 |
@@ -50,6 +61,10 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 |---|---|
 | `tests/master/master-data.test.mjs` | 現行データがエラー0、独立計算（大谷映美里=756種など）、**壊したデータを確実に検出する負のテスト 19 種**（ID重複・参照切れ・卒業の maxSort・ポジション・URL ドメイン・既存ID変更・アプリ判定ロジックの変化 ほか） |
 | `tests/scripts/scripts.test.mjs` | 版数チェック・一括更新、ビルド（バイト同一・混入拒否）、ランタイム基準（改変・削除の検出）、ワークフロー検査、既存単体テスト |
+| `tests/scripts/published.test.mjs` | 公開版との比較・未公開の追加との比較・配信中のデプロイの選び方（L-07。デプロイと状態を GraphQL で全件読むこと、比較先が一意に決まらないときの停止〔21 件目以降を含む。fix3・M03〕、ID・作成日時・状態の値が不正なとき・GraphQL の異常・読み切れないときの停止、正常な多数の履歴での合格を含む）・基準更新の記録（模擬 API） |
+| `tests/scripts/baselines.test.mjs` | 基準更新の記録（Phase 1A-7） |
+| `tests/scripts/digest.test.mjs` | 公開物の要約（Phase 1A-4）: 中身・名前・数・置き場所の違いの検出、パス全体の順、シンボリックリンク・空の拒否、ジョブ出力への書き出し、照合 |
+| `tests/scripts/artifact.test.mjs` | 配信する公開物の照合（Phase 1A-4・fix2。模擬 API）: 実行・試行ごとに一意の名前の公開物がちょうど1件で、ID・実行・コミットが一致すること。同じ名前の重複・削除・ID 違い・期限切れ・別の実行やコミットの検出（終了コード 1）。件数（total_count）の食い違い・不正な ID・重複 ID・項目の欠け・形式の異常・設定の誤りでは合格にせず止めること（終了コード 2）。ページ送り |
 
 ### 性能（`tests/perf/`）
 初回起動、所持枚数変更（ページ内計測）、一覧表示、大量データ（全メンバー全セット約8,300件）、バックアップ生成・検証。

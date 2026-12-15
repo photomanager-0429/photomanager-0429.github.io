@@ -315,15 +315,16 @@ test('check-workflows: 公開用ワークフローは pages/id-token の write �
   });
   /** @type {[string, string, RegExp][]} */
   const mutations = [
-    ['deploy に contents: write を追加', base.replace('      pages: write\n', '      pages: write\n      contents: write\n'), /ちょうど2つ/],
-    ['deploy の id-token を削除', base.replace('      id-token: write\n', ''), /ちょうど2つ/],
-    ['deploy に別の write を追加', base.replace('      pages: write\n', '      pages: write\n      packages: write\n'), /ちょうど2つ/],
-    ['build ジョブに write を追加', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    permissions:\n      pages: write\n'), /contents: read.*以外|permissions/],
+    ['deploy の contents を write に', base.replace('      actions: read\n      pages: write\n', '      actions: read\n      pages: write\n      contents: write\n'), /ちょうど5つ|重複/],
+    ['deploy の id-token を削除', base.replace('      id-token: write\n', ''), /ちょうど5つ/],
+    ['deploy に別の write を追加', base.replace('      pages: write\n', '      pages: write\n      packages: write\n'), /ちょうど5つ/],
+    ['test ジョブに write を追加', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    permissions:\n      pages: write\n'), /ジョブ単位の permissions は書かないでください/],
+    ['build ジョブに pages: write を追加', base.replace('      deployments: read\n    outputs:', '      deployments: read\n      pages: write\n    outputs:'), /contents: read と deployments: read 以外は不可/],
     ['トップレベルに pages: write', base.replace(/^permissions:\n {2}contents: read\n/m, 'permissions:\n  contents: read\n  pages: write\n'), /トップレベルの permissions/],
     ['pull_request トリガ', base.replace('  push:\n    branches: [main]\n', '  pull_request:\n  push:\n    branches: [main]\n'), /push（main）だけ/],
     ['main 以外のブランチ', base.replace('branches: [main]', 'branches: [main, phase0]'), /branches: \[main\]/],
-    ['deploy ジョブでシェル実行', base.replace('      - id: deployment\n', '      - run: echo hi\n      - id: deployment\n'), /シェル実行・チェックアウト/],
-    ['deploy ジョブでチェックアウト', base.replace('      - id: deployment\n', '      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n      - id: deployment\n'), /シェル実行・チェックアウト/],
+    ['deploy ジョブで別のシェル実行', base.replace('      - id: deployment\n', '      - run: echo hi\n      - id: deployment\n'), /実行してよいコマンドは npm run published:check・npm run artifact:check だけ/],
+    ['deploy ジョブで2回目のチェックアウト', base.replace('      - id: deployment\n', '      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n        with:\n          persist-credentials: false\n      - id: deployment\n'), /決められた並び/],
     ['dist 以外を公開（リポジトリ全体）', base.replace('          path: dist\n', '          path: .\n'), /path: dist/],
     ['公開前の check を省略', base.replace(/^.*npm run check.*\n/m, ''), /npm run check/],
     ['タグ固定', base.replace(/(actions\/deploy-pages)@[0-9a-f]{40}/, '$1@v4'), /コミットSHA/],
@@ -346,7 +347,7 @@ test('check-workflows（M-05）: 第三者監査で見逃しが確認された�
     ['workflow_dispatch を追加', base.replace('    branches: [main]\n', '    branches: [main]\n  workflow_dispatch:\n'), /push（main）だけ/],
     ['push にタグ条件を追加', base.replace('    branches: [main]\n', '    branches: [main]\n    tags: ["*"]\n'), /branches: \[main\]/],
     ['ビルド後に tests を dist へコピー（同じ行）', base.replace('        run: npm run build\n', '        run: npm run build && cp -r tests dist/\n'), /決められた並び/],
-    ['ビルド後に別の手順を追加', base.replace('      - run: npm run browsers:install\n', '      - run: cp -r tests dist/\n      - run: npm run browsers:install\n'), /決められた並び/],
+    ['ビルド後に別の手順を追加', base.replace('      - run: npm run browsers:install:ci\n', '      - run: cp -r tests dist/\n      - run: npm run browsers:install:ci\n'), /決められた並び/],
     ['dist:verify を省略', base.replace(/^.*\n.*npm run dist:verify\n/m, ''), /決められた並び/],
     ['E2E を省略', base.replace(/ {6}- name: E2E（dist を対象）\n.*\n.*\n.*\n/, ''), /決められた並び/],
     ['未知の Action を追加（SHA 固定でも不可）', base.replace('      - run: npm ci --ignore-scripts\n', '      - uses: someone/evil-action@0000000000000000000000000000000000000001\n      - run: npm ci --ignore-scripts\n'), /許可されていない Action/],
@@ -359,7 +360,7 @@ test('check-workflows（M-05）: 第三者監査で見逃しが確認された�
     ['working-directory の追加', base.replace('        run: npm run check\n', '        run: npm run check\n        working-directory: dist\n'), /許可されていない設定「working-directory」/],
     ['YAML アンカー', base.replace('  build:\n', '  build: &b\n'), /アンカー/],
     ['upload に別の入力を追加', base.replace('          path: dist\n', '          path: dist\n          name: other\n'), /path: dist/],
-    ['ジョブの追加', `${base}\n  extra:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: npm run build\n`, /build と deploy だけ/],
+    ['ジョブの追加', `${base}\n  extra:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: npm run build\n`, /build・test・deploy だけ/],
   ];
   for (const [label, text, pattern] of mutations) {
     assert.notEqual(text, base, `${label}: 変異が適用されていない`);
@@ -396,7 +397,7 @@ test('check-workflows（r8）: 第三者監査で見逃しが確認された4種
     // 第三者監査で報告された4種
     ['checkout に ref（別ブランチを公開）', base.replace('          persist-credentials: false\n', '          persist-credentials: false\n          ref: some-branch\n'), /checkout の入力は persist-credentials: false だけ/],
     ['引用符付きのジョブ条件 "if"', base.replace('  deploy:\n    name:', '  deploy:\n    "if": false\n    name:'), /引用符付きのキー/],
-    ['deploy ジョブの permissions を削除', base.replace('    permissions:\n      pages: write\n      id-token: write\n', ''), /ちょうど2つが必要/],
+    ['deploy ジョブの permissions を削除', base.replace('    permissions:\n      contents: read\n      deployments: read\n      actions: read\n      pages: write\n      id-token: write\n', ''), /ちょうど5つが必要/],
     ['deploy-pages に artifact_name を指定', base.replace(/(uses: actions\/deploy-pages\S+.*\n)/, '$1        with:\n          artifact_name: other\n'), /with は付けないで/],
     // 同類: Action の入力・権限・属性
     ['checkout に repository', base.replace('          persist-credentials: false\n', '          persist-credentials: false\n          repository: someone/other\n'), /checkout の入力は persist-credentials: false だけ/],
@@ -437,6 +438,48 @@ test('check-workflows（r8）: 第三者監査で見逃しが確認された4種
     assert.notEqual(text, base, `${label}: 変異が適用されていない`);
     expectDeployFailure(label, text, pattern);
   }
+});
+
+test('check-workflows（1A-4）: 公開物の作成・照合・配信直前の確認の分離を崩す変異をすべて検出する', () => {
+  const base = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/deploy-pages.yml'), 'utf8');
+  const digestStep = '      - name: 公開物の照合（build ジョブが登録した公開物と同じであること）\n        run: npm run dist:digest -- --expect\n        env:\n          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}\n';
+  const lastDigest = '      - name: 公開物の照合（テスト後も build ジョブのものと同じであること）\n        run: npm run dist:digest -- --expect\n        env:\n          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}\n';
+  const deployCheck = '      - name: 配信直前の公開版との比較（公開中より古いコミットは配信しない。deploy だけの再実行でも動く）\n        run: npm run published:check\n        env:\n          GH_TOKEN: ${{ github.token }}\n';
+  const deployEnv = '        run: npm run published:check\n        env:\n          GH_TOKEN: ${{ github.token }}\n      - name: 配信する公開物の照合';
+  const artifactStep = '      - name: 配信する公開物の照合（build ジョブが登録したものが残っていて、後から置き換えられていないこと）\n        run: npm run artifact:check\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}\n';
+  /** @type {[string, string, RegExp][]} */
+  const mutations = [
+    ['build ジョブで依存を入れる（第三者のコードが公開物の作成前に動く）', base.replace('      - name: 公開物（dist）の作成\n', '      - run: npm ci --ignore-scripts\n      - name: 公開物（dist）の作成\n'), /build ジョブで依存パッケージを入れてはいけません/],
+    ['test ジョブに deployments: read', base.replace('    needs: build\n    steps:', '    needs: build\n    permissions:\n      deployments: read\n    steps:'), /ジョブ単位の permissions は書かないでください/],
+    ['公開物の照合を省略', base.replace(digestStep, ''), /決められた並び/],
+    ['テスト後の照合を省略', base.replace(lastDigest, ''), /決められた並び/],
+    ['照合の期待値をすり替える', base.replace('          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}\n', '          PM_EXPECTED_DIGEST: 0000\n'), /env は .*PM_EXPECTED_DIGEST/],
+    ['build の outputs を書き換える', base.replace('      digest: ${{ steps.digest.outputs.digest }}\n', '      digest: x\n'), /outputs は/],
+    ['build の outputs を削除', base.replace('    outputs:\n      digest: ${{ steps.digest.outputs.digest }}\n', ''), /outputs は/],
+    ['test ジョブに outputs を付ける', base.replace('    needs: build\n    steps:', '    needs: build\n    outputs:\n      x: y\n    steps:'), /outputs は付けないで/],
+    ['要約のステップの id を変える', base.replace('        id: digest\n', '        id: other\n'), /id は digest/],
+    ['deploy の needs から test を外す', base.replace('    needs: [build, test]\n', '    needs: build\n'), /needs: \[build, test\]/],
+    ['配信直前の確認を省略', base.replace(deployCheck, ''), /決められた並び/],
+    ['配信直前の確認のトークンを外す', base.replace(deployEnv, '        run: npm run published:check\n      - name: 配信する公開物の照合'), /GH_TOKEN/],
+    ['deploy ジョブで依存を入れる', base.replace('      - id: deployment\n', '      - run: npm ci --ignore-scripts\n      - id: deployment\n'), /実行してよいコマンドは npm run published:check・npm run artifact:check だけ/],
+    ['公開物の ID の照合を省略', base.replace(artifactStep, ''), /決められた並び/],
+    ['公開物の ID の照合を配信の後に回す', base.replace(artifactStep, '').replace(/( {8}uses: actions\/deploy-pages@[0-9a-f]{40} # v4\.0\.5\n)/, `$1${artifactStep}`), /決められた並び/],
+    ['公開物の ID の期待値をすり替える', base.replace('          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}\n', '          PM_EXPECTED_ARTIFACT_ID: 1\n'), /env は .*PM_EXPECTED_ARTIFACT_ID/],
+    ['deploy の actions: read を外す', base.replace('      actions: read\n', ''), /ちょうど5つ/],
+    ['deploy に actions: write', base.replace('      actions: read\n', '      actions: write\n'), /ちょうど5つ/],
+    ['build の outputs から公開物の ID を外す', base.replace('      artifact_id: ${{ steps.upload.outputs.artifact_id }}\n', ''), /outputs は/],
+    ['公開物の登録ステップの id を変える', base.replace('      - id: upload\n', '      - id: other\n'), /id は upload/],
+    ['WebKit の E2E を省略', base.replace('      - name: E2E・WebKit（dist を対象）\n        run: npm run test:e2e:webkit\n        env:\n          PM_ROOT: dist\n', ''), /決められた並び/],
+    ['test ジョブを削除', base.replace(/\n {2}test:\n[\s\S]*?\n(?= {2}deploy:)/, '\n'), /3ジョブが必要|needs/],
+  ];
+  for (const [label, text, pattern] of mutations) {
+    assert.notEqual(text, base, `${label}: 変異が適用されていない`);
+    expectDeployFailure(label, text, pattern);
+  }
+  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const noWebkit = ci.replace('      - name: E2E・WebKit\n        run: npm run test:e2e:webkit\n        env:\n          PM_ROOT: dist\n', '');
+  assert.notEqual(noWebkit, ci);
+  expectWorkflowFailure('CI で WebKit の E2E を省略', noWebkit, /必須の手順がありません: npm run test:e2e:webkit/);
 });
 
 test('check-workflows（r8）: CI の同類の見逃しも検出する', () => {

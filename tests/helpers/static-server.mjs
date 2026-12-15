@@ -6,6 +6,8 @@
  * - ルート外へ出るパス（../ や %2e%2e）は 403/404 にする
  * - 全応答に Cache-Control: no-cache を付け、テストの再現性を確保する
  *   （GitHub Pages 本番の max-age=600 とは異なる点は docs/TESTING.md に明記）
+ * - transformHtml を渡すと、ファイルから読んだ .html を返す前に変換する（WebKit 用。tests/helpers/app.mjs の
+ *   stripUpgradeInsecureRequests だけに使う）
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -33,9 +35,9 @@ const MIME = new Map([
  */
 
 /**
- * @param {{root: string, host?: string, port?: number}} options
+ * @param {{root: string, host?: string, port?: number, transformHtml?: (html: string) => string}} options
  */
-export async function startStaticServer({ root, host = '127.0.0.1', port = 0 }) {
+export async function startStaticServer({ root, host = '127.0.0.1', port = 0, transformHtml }) {
   let currentRoot = path.resolve(root);
   /** @type {Map<string, Override>} */
   const overrides = new Map();
@@ -86,7 +88,17 @@ export async function startStaticServer({ root, host = '127.0.0.1', port = 0 }) 
           done(500, { 'content-type': 'text/plain' }, 'read error');
           return;
         }
-        done(200, { 'content-type': MIME.get(path.extname(target).toLowerCase()) || 'application/octet-stream' }, data);
+        const ext = path.extname(target).toLowerCase();
+        let body = data;
+        if (transformHtml && ext === '.html') {
+          try {
+            body = Buffer.from(transformHtml(data.toString('utf8')), 'utf8');
+          } catch (error) {
+            done(500, { 'content-type': 'text/plain' }, `transform error: ${error instanceof Error ? error.message : String(error)}`);
+            return;
+          }
+        }
+        done(200, { 'content-type': MIME.get(ext) || 'application/octet-stream' }, body);
       });
     });
   });

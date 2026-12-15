@@ -58,10 +58,14 @@ jobs:
           node-version-file: .nvmrc
       - run: test -f package-lock.json
       - run: npm ci --ignore-scripts
-      - run: npm run browsers:install
+      - run: npm run browsers:install:ci
       - run: npm run build
       - name: E2E
         run: npm run test:e2e
+        env:
+          PM_ROOT: dist
+      - name: E2E・WebKit
+        run: npm run test:e2e:webkit
         env:
           PM_ROOT: dist
       - name: セキュリティ回帰

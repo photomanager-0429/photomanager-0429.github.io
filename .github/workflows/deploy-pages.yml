@@ -1,17 +1,20 @@
-# 公開用ワークフロー: main への push で、CI と同じ検査・テストを通した dist/ だけを GitHub Pages へ配信する。
-# テストで検証した dist そのものを、書き換わっていないこと（dist:verify）を確かめてから配信する。
-# 検査に通らない変更（既存IDの変更・アプリ本体の想定外の変更など）は公開されず、公開版は前の状態のまま残る。
-# iPhone の追加ツールによる events-add.json への追記は、検査を通る（docs/CI.md・HOW_TO_ADD_EVENT.md）。
+# 公開用ワークフロー: main への push で、検査・テストを通した dist/ だけを GitHub Pages へ配信する（Phase 1A-4 で3ジョブに分離）。
 #
-# r8: 公開前に、最後に公開に成功したデプロイのコミットのデータと比べ、公開済みのセットの ID が消えていないことを確かめる
-# （published:check。CDN キャッシュには頼らない）。npm audit（high 以上）も公開の停止条件に戻した。
-# concurrency（group: pages・cancel-in-progress: false）で、公開の実行が同時に動かないようにする（比較から配信までの間に、別の公開が割り込まない）。
-# すべての実行の順序や、待機中の実行の保持までは保証されない（待機は最新の1件だけ残る）。
-# 再実行するときは必ず「Re-run all jobs」（deploy ジョブだけの再実行は、公開版との比較を通らずに古い成果物を配信し得る）。
+# build: 依存パッケージを入れずに（npm ci をせず、Node 標準機能だけの自前スクリプトで）公開物を作り、検証して登録する。
+#        公開物の要約（全ファイルの SHA-256 の一覧の SHA-256）をジョブの出力にする。第三者のコードは動かない。
+# test:  依存を入れて検査・テストする。同じコミットから dist を作り直し、要約が build のものと一致することを確かめてから
+#        E2E（Chromium・WebKit）・セキュリティ回帰をかけ、最後にもう一度要約を確かめる（検査した dist＝配信する dist）。
+#        トークンは渡さず、権限はトップレベルの contents: read だけ。
+# deploy: 配信の直前に、公開版との比較をもう一度行う（公開中より古いコミット・未公開の追加の消失・衣装の入れ替わりを止める。
+#        deploy ジョブだけを再実行しても素通りされない。M-07）。続けて、配信する公開物が build ジョブの登録したもの（ID）で、
+#        後から同じ名前の公開物が登録されていないことを確かめる（test ジョブでの置き換えを止める）。
+#        動かすのは依存のない自前スクリプトだけで、npm ci はしない。
 #
-# 権限: トップレベルは contents: read のみ。build ジョブは比較のため deployments: read を加える。
-# pages: write と id-token: write は deploy ジョブだけに付け、そのジョブはチェックアウトもシェル実行もしない。
-# 手順の並び・Action の入力・権限は scripts/check-workflows.mjs が固定している。
+# 公開版との比較（published:check）は、配信中のデプロイ（最新の状態が success。L-07）のコミットのデータと比べる。
+# concurrency（group: pages・cancel-in-progress: false）で、公開の実行が同時に動かないようにする。
+# 権限: トップレベルは contents: read のみ。build は deployments: read を加える。test は加えない。
+# deploy は contents: read・deployments: read・actions: read（直前の確認）と pages: write・id-token: write（配信）。
+# 手順の並び・Action の入力・権限・ジョブの出力は scripts/check-workflows.mjs が固定している。
 name: Deploy (dist only)
 
 on:
@@ -27,12 +30,15 @@ concurrency:
 
 jobs:
   build:
-    name: 検査・テスト・公開物の作成（dist）
+    name: 公開物の作成（依存なし）
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     permissions:
       contents: read
       deployments: read
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,14 +46,38 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
-      - name: 公開版との比較（最後に公開に成功したデータの ID が消えていないこと。依存のインストール前に実行）
+      - name: 公開版との比較（配信中の版のデータの ID が消えていないこと。依存のインストール前に実行）
         run: npm run published:check
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: 公開物（dist）の作成
+        run: npm run build
+      - name: 公開物（dist）の検証
+        run: npm run dist:verify
+      - name: 公開物の要約（ジョブの出力にする）
+        id: digest
+        run: npm run dist:digest -- --output
+      - id: upload
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: dist
+
+  test:
+    name: 検査・テスト（公開物と同じ dist を対象）
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: build
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
       - run: npm ci --ignore-scripts
       - name: 開発依存の既知脆弱性（high 以上で公開を止める）
         run: npm audit --audit-level=high
-      - name: 公開前の検査（版数・マスター・セキュリティ・ワークフロー・ランタイム基準）
+      - name: 公開前の検査（版数・マスター・セキュリティ・ワークフロー・ランタイム基準・基準更新の記録）
         run: npm run check
       - run: npm run lint
       - run: npm run typecheck
@@ -55,9 +85,17 @@ jobs:
       - run: npm run test:static
       - name: 公開物（dist）の作成
         run: npm run build
-      - run: npm run browsers:install
+      - name: 公開物の照合（build ジョブが登録した公開物と同じであること）
+        run: npm run dist:digest -- --expect
+        env:
+          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
+      - run: npm run browsers:install:ci
       - name: E2E（dist を対象）
         run: npm run test:e2e
+        env:
+          PM_ROOT: dist
+      - name: E2E・WebKit（dist を対象）
+        run: npm run test:e2e:webkit
         env:
           PM_ROOT: dist
       - name: セキュリティ回帰（dist を対象）
@@ -66,21 +104,40 @@ jobs:
           PM_ROOT: dist
       - name: 配信直前の dist 検証（テスト中に書き換わっていないこと）
         run: npm run dist:verify
-      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
-        with:
-          path: dist
+      - name: 公開物の照合（テスト後も build ジョブのものと同じであること）
+        run: npm run dist:digest -- --expect
+        env:
+          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
 
   deploy:
     name: 公開（Pages）
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
+      deployments: read
+      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: 配信直前の公開版との比較（公開中より古いコミットは配信しない。deploy だけの再実行でも動く）
+        run: npm run published:check
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: 配信する公開物の照合（build ジョブが登録したものが残っていて、後から置き換えられていないこと）
+        run: npm run artifact:check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
