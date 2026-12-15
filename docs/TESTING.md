@@ -43,6 +43,7 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 ### WebKit（`tests/webkit/`。Phase 1A-5）
 `basic.test.mjs` は、`PM_BROWSER=webkit` にして E2E の `collection.test.mjs`（登録・削除・取り消し・連打）と `backup.test.mjs`（バックアップの生成・復元・不正バックアップの拒否）をそのまま WebKit で動かします。
 - Service Worker・オフラインは対象外です（Playwright の WebKit では Service Worker の扱いが限られるため）。
+- **WebKit のときは、既定で Service Worker の登録を止めます**（`tests/helpers/app.mjs` の `serviceWorkersFor`。第2回 fix3）。Service Worker は WebKit の対象外で、動かしたままにすると、復元後の再読み込みと更新確認が重なったときにアプリが扱っていない失敗（KI-008）がページの例外として出て、結果が時機によって変わったためです。Chromium は従来どおり Service Worker を動かして確かめます。
 - **WebKit のときだけ、テスト用サーバーが HTML の CSP から `upgrade-insecure-requests` の1語を外して返します**（`tests/helpers/app.mjs` の `stripUpgradeInsecureRequests`）。WebKit は 127.0.0.1 にもこの指示を適用し、http のテスト用サーバーからの読み込みを https に書き換えて失敗させるためです（Chromium・Firefox は書き換えない。WebKit Bug 250776）。本番は https なので、この指示は本番では何も変えません。ほかの指示は1文字も変えないこと、CSP の書き方が変わったら黙って通さないことを `tests/static/csp.test.mjs` で確かめています。CSP の回避（`bypassCSP`）はしません。
 - Linux の WebKit は iOS Safari と同じではありません。iPhone での確認（`docs/phase0/DEVICE_CHECKS.md`）の代わりにはなりません。
 - 作業環境（Claude 側）では WebKit を取得できないため、**GitHub 上の CI（`ci.yml` の `e2e`・`deploy-pages.yml` の `test`）でだけ動かしています**（docs/phase0/UNVERIFIED.md）。

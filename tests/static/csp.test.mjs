@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { resolveRoot, readText } from '../../scripts/lib/paths.mjs';
-import { stripUpgradeInsecureRequests } from '../helpers/app.mjs';
+import { stripUpgradeInsecureRequests, serviceWorkersFor } from '../helpers/app.mjs';
 
 const root = resolveRoot([]);
 
@@ -100,4 +100,9 @@ test('WebKit の E2E 用の変換は、index.html の CSP から upgrade-insecur
   assert.equal(stripUpgradeInsecureRequests('<p>x</p>'), '<p>x</p>');
   assert.throws(() => stripUpgradeInsecureRequests('<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; default-src \'self\'">'), /外せません/);
   assert.throws(() => stripUpgradeInsecureRequests(`${html}<!-- upgrade-insecure-requests -->`), /外せません/);
+});
+
+test('WebKit の E2E は既定で Service Worker の登録を止め、Chromium は許可する（対象外のものを確かめない。KI-008）', () => {
+  assert.equal(serviceWorkersFor('webkit'), 'block');
+  assert.equal(serviceWorkersFor('chromium'), 'allow');
 });

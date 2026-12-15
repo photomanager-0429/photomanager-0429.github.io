@@ -10,6 +10,7 @@
  *    Linux の WebKit は iOS Safari と同じではないので、iPhone の実機確認の代わりにはしない。
  *  - WebKit のときだけ、テスト用サーバーが HTML の CSP から upgrade-insecure-requests の1語を外して返す
  *    （stripUpgradeInsecureRequests。理由はその関数の説明。ほかの指示は変えず、CSP の回避〔bypassCSP〕もしない）。
+ *  - WebKit のときは、既定で Service Worker の登録を止める（serviceWorkersFor。理由はその関数の説明）。
  */
 import { chromium, webkit } from 'playwright';
 import { startStaticServer } from './static-server.mjs';
@@ -34,6 +35,19 @@ export function stripUpgradeInsecureRequests(html) {
   const out = html.replace(/;\s*upgrade-insecure-requests(?="\s*\/?>)/, '');
   if (out.includes(UIR)) throw new Error(`${UIR} を CSP の最後の指示として外せません（CSP の書き方が変わった。tests/helpers/app.mjs を見直す）`);
   return out;
+}
+
+/**
+ * 新しいセッションの Service Worker の扱いの既定（呼び出し側が指定しなければこれを使う）。
+ * WebKit の E2E は、登録・バックアップなど Service Worker に関わらない操作だけを確かめる（Service Worker・オフラインは対象外。
+ * docs/TESTING.md）。WebKit で Service Worker を動かしたままにすると、復元後の再読み込みと更新確認（registration.update()）が
+ * 重なったときに、アプリが扱っていない失敗（既知の不具合 KI-008）がページの例外として出て、試験の結果が時機によって変わる
+ * （第2回 fix3 の CI で発生）。そこで WebKit では既定で登録を止め、対象外のものを確かめないようにする。Chromium は従来どおり許可。
+ * @param {string} name
+ * @returns {'allow'|'block'}
+ */
+export function serviceWorkersFor(name) {
+  return name === 'webkit' ? 'block' : 'allow';
 }
 
 /**
@@ -65,7 +79,7 @@ export async function launch(options = {}) {
     async newSession(opts = {}) {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
-        serviceWorkers: opts.serviceWorkers || 'allow',
+        serviceWorkers: opts.serviceWorkers || serviceWorkersFor(name),
         acceptDownloads: true,
         storageState: opts.storageState,
       });
