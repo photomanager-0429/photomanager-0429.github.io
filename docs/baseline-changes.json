@@ -11,6 +11,14 @@
         "tests/fixtures/security-baseline.json": "89859b564979b9f99bd90a57744520a3c1cb97ba25055ff05aa0b5ba8458c61a",
         "tests/fixtures/typecheck-baseline.json": "62e954dae4261d23958ac1f7687dffbd4174e610aaaec93b86f1b59b697d8eb5"
       }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.14",
+      "reason": "Phase 1 第4回（1A-8）: main の保護に合わせて、管理用の追加ツール（tools/add-event.html）の「反映のしかた」の説明文を、Pull Request を通す手順と注意書きに直した。変えたのはこの1ファイルの説明文だけで、アプリ本体・ツールの動作・データは変えていないため、版番号は 1.01.14 のまま（利用者の判断）",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "56e419684492dac94d1c89b102beb061fbc2b5e7d4cb80810a37c877b7ecbb7b"
+      }
     }
   ]
 }

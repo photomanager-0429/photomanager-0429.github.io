@@ -4,11 +4,11 @@
 
 | ワークフロー | いつ動くか | 内容 |
 |---|---|---|
-| `ci.yml` の `static` | `push`（main）・`pull_request` | ロックファイル確認 → **公開版との比較** → `npm ci --ignore-scripts` → `npm audit --audit-level=high` → `check` → `lint` → `typecheck` → `test:unit` → `test:static` → `build` |
+| `ci.yml` の `static` | `push`（main）・`pull_request` | ロックファイル確認 → **衣装追加の PR の範囲**（`pr:scope`。第4回） → **公開版との比較** → `npm ci --ignore-scripts` → `npm audit --audit-level=high` → `check` → `lint` → `typecheck` → `test:unit` → `test:static` → `build` |
 | `ci.yml` の `e2e` | 同上 | **Playwright 公式イメージの中で動かす**（第3回。ブラウザは取得しない）。`npm ci` → `build` → `PM_ROOT=dist` で `test:e2e`・`test:e2e:webkit`（WebKit。Phase 1A-5）・`test:security` → `test:perf`（参考計測。失敗しても全体を落とさない）→ 結果のアップロード |
 | `deploy-pages.yml` | `push`（main）だけ | 3ジョブ（Phase 1A-4）。**build**: 公開版との比較 → `build` → `dist:verify` → 公開物の要約（`dist:digest`）をジョブの出力に → dist を登録（`npm ci` をしない）。**test**（Playwright 公式イメージの中）: `npm ci` → `npm audit` → `check` → `lint` → `typecheck` → `test:unit` → `test:static` → `build` → 要約の照合 → `PM_ROOT=dist` で `test:e2e`・`test:e2e:webkit`・`test:security` → `dist:verify` → 要約の照合。**deploy**: 配信直前の公開版との比較 → 配信する公開物の照合 → Pages へ配信（どちらの確認も `node scripts/…` で直接実行し、npm を通さない） |
 
-- 公開用ワークフローは、公開物を**依存パッケージのコードが動く前に**作って登録し（build）、同じ公開物を検査・テストし（test）、配信の直前にもう一度公開版と比べてから配信します（deploy。Phase 1A-4）。test ジョブは、同じコミットから dist を作り直し、全ファイルの SHA-256 の一覧の SHA-256（要約）が build ジョブの出力と一致することを、テストの前と後で確かめます。一致すれば、検査した dist と配信する dist は同じバイト列です。さらに、公開物の名前は build ジョブが**実行・試行ごとに一意**に決め（`github-pages-<run_id>-<run_attempt>`）、ジョブの出力（`artifact_name`・`artifact_id`）で deploy ジョブに渡します（第三者監査 P1-R2-M01。`actions/deploy-pages` v4.0.5 は、同じ名前の公開物が複数あると失敗するため）。deploy ジョブは、配信の直前に、この実行の公開物の一覧を最後まで読み、件数（`total_count`）と中身が食い違わないこと、**その名前の公開物がちょうど1件**で、ID が build の出力と一致し、期限切れでなく、この実行・このコミットのものであることを確かめます（`scripts/check-artifact.mjs`。応答の形式が想定と違えば合格にせず止める。P1-R2-M02）。そのうえで、同じ名前を `deploy-pages` の `artifact_name` に渡します。test ジョブ（依存パッケージのコードが動く）で同じ名前の公開物が登録・置き換えされても、件数か ID が合わなくなるので配信されません。deploy ジョブだけを再実行しても、名前は build の出力をそのまま使い、計算し直しません。「Re-run all jobs」では試行番号が変わるので、前の試行の公開物と名前が重なりません。main へ直接コミットした場合（iPhone の追加ツールなど）でも、検査を通らないものは公開されず、公開版は前の状態のまま残ります。
+- 公開用ワークフローは、公開物を**依存パッケージのコードが動く前に**作って登録し（build）、同じ公開物を検査・テストし（test）、配信の直前にもう一度公開版と比べてから配信します（deploy。Phase 1A-4）。test ジョブは、同じコミットから dist を作り直し、全ファイルの SHA-256 の一覧の SHA-256（要約）が build ジョブの出力と一致することを、テストの前と後で確かめます。一致すれば、検査した dist と配信する dist は同じバイト列です。さらに、公開物の名前は build ジョブが**実行・試行ごとに一意**に決め（`github-pages-<run_id>-<run_attempt>`）、ジョブの出力（`artifact_name`・`artifact_id`）で deploy ジョブに渡します（第三者監査 P1-R2-M01。`actions/deploy-pages` v4.0.5 は、同じ名前の公開物が複数あると失敗するため）。deploy ジョブは、配信の直前に、この実行の公開物の一覧を最後まで読み、件数（`total_count`）と中身が食い違わないこと、**その名前の公開物がちょうど1件**で、ID が build の出力と一致し、期限切れでなく、この実行・このコミットのものであることを確かめます（`scripts/check-artifact.mjs`。応答の形式が想定と違えば合格にせず止める。P1-R2-M02）。そのうえで、同じ名前を `deploy-pages` の `artifact_name` に渡します。test ジョブ（依存パッケージのコードが動く）で同じ名前の公開物が登録・置き換えされても、件数か ID が合わなくなるので配信されません。deploy ジョブだけを再実行しても、名前は build の出力をそのまま使い、計算し直しません。「Re-run all jobs」では試行番号が変わるので、前の試行の公開物と名前が重なりません。main に入った変更でも、検査を通らないものは公開されず、公開版は前の状態のまま残ります。
 - **公開版との比較**（r8・`npm run published:check`）は、GitHub のデプロイ履歴から最後に公開に成功したコミットを特定し、そのコミット時点の衣装データと比べます。公開済みのセットの ID の変更・削除を止めます。CDN キャッシュには頼りません。依存パッケージのインストール前に実行し、読み取り専用のトークン（`deployments: read`・`contents: read`）だけを、このステップに渡します。API の失敗・レート制限・公開成功の記録が無い場合は、公開を止めます。
 - **未公開の追加との比較**（Phase 1A-2・同じステップで実行）は、公開版との比較では守れない「まだ公開されていない追加」を守ります。GitHub の比較 API で、最後に公開に成功したコミットから現在のコミット（`GITHUB_SHA`）までの範囲を取り、範囲内の各コミットの `events-add.json` に一度でも現れた未公開の ID が、現在のデータに残っていることを確かめます。衣装を続けて追加したときに、前の追加が上書きで消える事故（RESIDUAL_RISKS R-21）を止めるためです。直前のコミットとだけ比べないのは、待機中・実行中の実行が取り消され、途中のコミットの検査が走らないことがあるためです。
   - 未公開の行の項目（`sort` など）の修正は止めません（まだ利用者のデータが結びついていないため）。
@@ -81,7 +81,7 @@
 | `actions/deploy-pages` | v4.0.5 | v5.0.0（`cd2ce8fc…`） |
 
 - `checkout` と `setup-node` には v7 もあります。v6 で必要なことは足り、v7 の変更（ESM への移行・`pull_request_target` のときのフォークの扱い）はこのリポジトリに関係しないので、変更を小さくするために v6 にしました。
-- SHA は、公開されている各リポジトリの更新の記録から集めたもので、当方の環境からは GitHub に直接つないで確かめられていません（`docs/phase0/UNVERIFIED.md` U-39）。マージの前に、GitHub の API で確かめます。
+- SHA は、公開されている各リポジトリの更新の記録から集めたもので、第三者監査が、公式リリースとの一致を確かめました（`docs/phase0/UNVERIFIED.md` U-39）。
 
 ## 反映の照合（第2回のインシデントの再発防止・第3回）
 
@@ -91,7 +91,23 @@ CI は、PR のブランチに**届いた**ファイルを検査します。届�
 - `npm run repo:manifest -- --compare <期待> <実際>`: 不足・余分・内容の不一致・実行権限の違い・重複したパス・大文字小文字だけが違うパス（途中のフォルダを含む）・ファイルとフォルダの衝突（空のフォルダの項目を含む）を報告する。終了コードは 0=一致・1=違いがある・2=実行できない（壊れた ZIP・危険なパスなど）。**マージの前後の必須の照合は、監査済みの全体 ZIP と Download ZIP で行う**（一覧ファイルには実行権限が無いので、一覧との照合では実行権限の違いが分からない。そのときは `WARN` を出す。第三者監査 P1-R3-M01）。
 - `<元>`・`<期待>`・`<実際>` には、ディレクトリ・ZIP（GitHub の Download ZIP。先頭のフォルダは自動で取り除く）・一覧ファイルのどれでも渡せます。ZIP は展開せずにメモリ上で読みます（`scripts/lib/zip-read.mjs`。暗号化・ZIP64・未対応の圧縮・シンボリックリンク・CRC32 の不一致・危険なパス・中央ディレクトリとローカルヘッダの食い違い（ディレクトリの項目も）は読まずに止める）。
 - この照合は CI では動かしません。PR のブランチの中のコードで、そのブランチを照合しても、ブランチのコードが違っていれば照合も信用できないためです。照合は、監査済みの全体 ZIP を持っている側（Claude の作業環境）で行います。
-- git のツリー番号は、GitHub の API（`/repos/<owner>/<repo>/commits/<番号>` の `commit.tree.sha`）と同じ計算です。GitHub 側の値と比べれば ZIP を取ってこなくても照合できる見込みですが、まだ実際に比べていません（`docs/phase0/UNVERIFIED.md` U-38）。
+- git のツリー番号は、GitHub の API（`/repos/<owner>/<repo>/commits/<番号>` の `commit.tree.sha`）と同じ計算です。第3回で、GitHub 側の値と一致することを確かめました（`docs/phase0/UNVERIFIED.md` U-38）。
+
+## 衣装追加の PR の範囲（Phase 1A-8・第4回）
+
+`npm run pr:scope`（`scripts/check-pr-scope.mjs`）は、`data/events-add.json` を変える PR に、ほかの変更が混ざっていないことを確かめます。`ci.yml` の `static` の中で、PR のときに動きます。
+
+| PR の種類 | 一緒に変えてよいファイル |
+|---|---|
+| `events-add.json` を変えない（コードの PR） | 対象外（そのまま合格） |
+| 衣装の追加 | `docs/data-corrections.json` だけ |
+| 追加分をマスターへ移す（`data/events.json` も変える） | 上に加えて、`data/events.json`・`data/config.json`・`docs/baseline-changes.json`・マスターとランタイムの基準ファイル |
+
+- 比べるのは、CI が検査する仮のマージコミットと、その1つ目の親（main）です。main が先に進んでいても、main の分は数えません。GitHub の API は使わず、トークンも渡しません。
+- 名前の変更は、削除と追加の両方を数えます。`events-add.json` の削除・リンクへの置き換え・実行権限の変更は止めます。
+- 親を読めない・コミットが `GITHUB_SHA` と違う・差が1件も無い・知らないイベントのときは、合格にせず止めます（終了コード 2）。
+- main への push では確かめません（main に入る前の PR で確かめるため）。
+- 限界: 検査は PR のコードで動くので、検査ごと書き換える PR は止められません。監査で確かめます。
 
 ## 権限・安全性の方針
 
@@ -100,7 +116,7 @@ CI は、PR のブランチに**届いた**ファイルを検査します。届�
   - `ci.yml` の `static` と `deploy-pages.yml` の `build`: `contents: read`＋`deployments: read`（公開版との比較のため）
   - `deploy-pages.yml` の `deploy`: `contents: read`・`deployments: read`（配信直前の比較）、`actions: read`（公開物の照合）と `pages: write`・`id-token: write`（配信）のちょうど5つ。このジョブで動かすのは、checkout・setup-node（SHA 固定）と、依存のない自前スクリプト2つ（`node scripts/check-published.mjs --require`・`node scripts/check-artifact.mjs`）だけで、`npm ci` はせず、npm も通しません（`package.json` の pre・post スクリプトが動かないように。第三者監査 L01）。`id-token` の取得に使う値はジョブ内の手順から見えるため、それ以外のコマンドは検査（`check-workflows`）で禁止しています。
   - `deploy-pages.yml` の `test`: ジョブ単位の権限を加えません（トップレベルの `contents: read` だけ）。トークンも渡しません。
-- `actions/checkout` は `persist-credentials: false` だけを入力にします（`ref` などは不可）。
+- `actions/checkout` は `persist-credentials: false` だけを入力にします（`ref` などは不可）。例外は `ci.yml` の `static` の `fetch-depth: 2` だけです（main との差を読むため。第4回）。
 - `scripts/check-workflows.mjs`（`npm run workflows:check`）は、各ワークフローの「あるべき姿」を完全に書き下した仕様（SPEC）と、実物を1項目ずつ照合します（r8）。
   - ファイル、トップレベルのキー、トリガー、`concurrency`
   - ジョブの集合と設定（`runs-on`・`timeout-minutes`・`needs`・`permissions`・`environment`）
@@ -111,9 +127,9 @@ CI は、PR のブランチに**届いた**ファイルを検査します。届�
 ## リポジトリの設定（推奨）
 
 1. Settings → Actions → General で、ワークフロー権限（Workflow permissions）を **Read repository contents permission** にする。
-2. Settings → Rules → Rulesets で main に、**削除の禁止（Restrict deletions）** と **force push の禁止（Block force pushes）** を設定する。
-   - 「PR を必須」「ステータスチェック必須」は、Phase 0 の時点では付けません。iPhone の追加ツールは main へ直接コミットするためです。Phase 1 で、PR 必須＋自動マージ（auto-merge）を iPhone で試し、採否を決めます。
-   - **このため現時点では、main への直接コミットが可能で、ロックファイル・アプリ本体・ワークフローの変更を PR 経由に限定することは、技術的に強制されていません**（RESIDUAL_RISKS R-17）。直接コミットされた変更も、公開前の検査・テストは通ります。
+2. main を保護する（Phase 1A-8・第4回）。設定・確認の方法・緊急時の手順は `docs/MAIN_PROTECTION.md`。
+   - PR・CI の2つのジョブ・CodeQL の結果を必須にし、main への直接のコミットを止める。例外（Bypass）は管理者にも付けない。
+   - 必須のチェックは、`ci.yml` のジョブの `name` で指定する。**ジョブの名前を変えるときは、GitHub の設定も同時に変える**。
    - ファイル・パス単位で push を止める push rulesets は、GitHub のドキュメント上、Team / Enterprise プランの private・internal リポジトリ向けで、このリポジトリでは使えません。
 3. Settings → Code security（Advanced Security）で **Dependabot alerts** を有効にする（開発依存の脆弱性情報の通知）。
 4. Action の版を上げるときは、新しいタグが指すコミットSHAを公開リポジトリで確認し、ワークフローと `scripts/check-workflows.mjs` の許可リスト（ACTIONS・SPEC）を同時に更新する。
@@ -137,4 +153,5 @@ CI は、PR のブランチに**届いた**ファイルを検査します。届�
 - 公開用ワークフローの3ジョブ構成（1A-4）は、Deploy #4（2026-12-16・PR #136 のマージ後）と Deploy #5（同日・同期修正 PR のマージ後・コミット 98f3b29）で動きました。Deploy #4 は、第2回の反映の取りこぼし（`docs/phase1/PROGRESS.md`「第2回のインシデント」）のため、deploy ジョブが第2回 fix1 の版（npm 経由・公開物の名前 `github-pages`）で動いたものです。3ジョブ構成の最終版（公開物の名前が一意・`node` で直接実行）を確かめたのは Deploy #5 です。確かめたことと、残り（「Re-run all jobs」の後の公開）は `docs/phase0/UNVERIFIED.md` U-35。
 - **未公開の追加との比較（1A-2）とデプロイの状態の記録（1A-3）を、実際の GitHub で確かめたのは正常系だけです**（U-34）。消失・衣装名の変更・behind・404・上限などは、手元の模擬 API でのみ試験しています。
 - 上の「比較先を決められずに止まったとき」の手順は、試していません。
-- E2E のコンテナ化と Action の更新（第3回）は、PR の CI とマージ後の最初の公開で初めて動きます（`docs/phase0/UNVERIFIED.md` U-40）。Action の SHA とイメージの digest の出どころは U-39。
+- E2E のコンテナ化と Action の更新（第3回）は、PR の CI とマージ後の最初の公開（2026-12-27）で動きました（`docs/phase0/UNVERIFIED.md` U-40）。残りは U-39・U-40 の追記。
+- main の保護と、衣装追加の PR の流れ（第4回）は、`docs/phase0/UNVERIFIED.md` U-41〜U-43。

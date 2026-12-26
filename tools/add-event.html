@@ -270,8 +270,10 @@ ul.entry-list button{min-height:38px;padding:7px 12px;font-size:12px;margin-top:
     <ol class="steps">
       <li>「ファイル全文をコピー」を押す</li>
       <li>「GitHubで編集」を開き、中身を全部消して貼り付ける</li>
-      <li>Commit changes を押す（1〜2分でアプリに出ます）</li>
+      <li>Commit changes を押し、「Create a new branch…」を選んで Pull Request を作る（main には直接入りません）</li>
+      <li>自動の検査がすべて緑になり、監査が終わったら、Pull Request をマージする（5〜10分ほどでアプリに出ます）</li>
     </ol>
+    <p class="note" style="margin:12px 0 0">前の衣装がアプリに出てから、次の衣装を追加してください。一度公開したセットは後から消せないので、テスト用・架空の衣装は追加しないでください。</p>
     <div class="button-row two" style="margin-top:14px">
       <button type="button" class="primary" id="copyButton">ファイル全文をコピー</button>
       <button type="button" id="githubButton">GitHubで編集</button>
