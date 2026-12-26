@@ -69,6 +69,8 @@ const DEPLOY_RUNS = ['node scripts/check-published.mjs --require', 'node scripts
  * @typedef {{triggers: Record<string, string[]>, concurrency: Record<string, string>, jobs: Record<string, JobSpec>}} FileSpec
  */
 const CHECKOUT = { sig: 'uses:actions/checkout', with: { 'persist-credentials': 'false' } };
+// static だけ: 仮のマージコミットの親（main）との差を読むため、2コミット分を取る（衣装追加の PR の範囲の検査。第4回）
+const CHECKOUT_WITH_BASE = { sig: 'uses:actions/checkout', with: { 'persist-credentials': 'false', 'fetch-depth': '2' } };
 // package-manager-cache: false: setup-node v5 以降は条件しだいで npm のキャッシュを自動で使うので、明示して止める（キャッシュ経由の改ざんを避ける）
 const SETUP_NODE = { sig: 'uses:actions/setup-node', with: { 'node-version-file': '.nvmrc', 'package-manager-cache': 'false' } };
 
@@ -81,8 +83,9 @@ const SPEC = {
       static: {
         permissions: { contents: 'read', deployments: 'read' },
         steps: [
-          CHECKOUT, SETUP_NODE,
+          CHECKOUT_WITH_BASE, SETUP_NODE,
           { sig: `run:${LOCK_CHECK}` },
+          { sig: 'run:npm run pr:scope' },
           { sig: 'run:npm run published:check', env: TOKEN_ENV },
           { sig: 'run:npm ci --ignore-scripts' },
           { sig: 'run:npm audit --audit-level=high' },
@@ -169,7 +172,7 @@ const SPEC = {
 };
 
 /** ci.yml が必ず含むコマンド（並びの検査に加えて、欠落を分かりやすく報告するため）。 */
-const CI_REQUIRED = ['npm ci --ignore-scripts', 'npm audit --audit-level=high', 'npm run published:check', 'npm run check', 'npm run lint', 'npm run typecheck', 'npm run test:unit', 'npm run test:static', 'npm run build', 'npm run test:e2e', 'npm run test:e2e:webkit', 'npm run test:security'];
+const CI_REQUIRED = ['npm ci --ignore-scripts', 'npm audit --audit-level=high', 'npm run pr:scope', 'npm run published:check', 'npm run check', 'npm run lint', 'npm run typecheck', 'npm run test:unit', 'npm run test:static', 'npm run build', 'npm run test:e2e', 'npm run test:e2e:webkit', 'npm run test:security'];
 /** ci.yml で使ってよいコマンド。 */
 const CI_ALLOWED_RUNS = Object.values(SPEC[CI_FILE].jobs).flatMap((j) => j.steps.filter((s) => s.sig.startsWith('run:')).map((s) => s.sig.slice(4)));
 
@@ -553,7 +556,7 @@ export function checkWorkflows(root) {
         if (step.keys.with !== undefined && !want2.with) err(`${where} ${step.uses || step.run} に with は付けないでください（入力の変更は不可）`);
         else if (want2.with && (!sameMap(w, wantWith) || Boolean(step.deep.has('with')) !== Boolean(want2.deepWith))) {
           if (step.uses === 'actions/upload-pages-artifact') err(`${where} upload-pages-artifact の入力は path: dist と、実行・試行ごとに一意の name だけにしてください（許可: ${JSON.stringify(wantWith)}・現状: ${JSON.stringify(w)}）`);
-          else if (step.uses === 'actions/checkout') err(`${where} actions/checkout の入力は persist-credentials: false だけにしてください（ref・repository・path などは不可。現状: ${JSON.stringify(w)}）`);
+          else if (step.uses === 'actions/checkout') err(`${where} actions/checkout の入力は persist-credentials: false だけにしてください（${file} の ${job.name} で許可するのは ${JSON.stringify(wantWith)}。ref・repository・path などは不可。現状: ${JSON.stringify(w)}）`);
           else err(`${where} ${step.uses} の入力（with）が許可されたものと違います（許可: ${JSON.stringify(wantWith)}・現状: ${JSON.stringify(w)}）`);
         }
         // env

@@ -1,0 +1,22 @@
+CAUGHT  混ざったファイルを報告しない
+CAUGHT  追加データの削除を通す
+CAUGHT  実行権限の変更を通す
+CAUGHT  名前の変更をまとめて読む
+CAUGHT  親の数を確かめない
+CAUGHT  GITHUB_SHA を確かめない
+CAUGHT  差が0件でも合格にする
+CAUGHT  pull_request 以外でも動かす
+CAUGHT  知らないイベントを対象外で合格にする
+CAUGHT  main ではなく PR の側と比べる
+CAUGHT  比べられないときに合格にする
+CAUGHT  衣装の追加でも移行用の一覧を使う
+CAUGHT  移行の PR を認めない
+CAUGHT  差分の終わりを確かめない
+EQUIV   差分の項目の数を確かめない（等価: 奇数なら最後の項目の相手が無く、次の行の確認（!parts[i + 1]）で必ず例外になる）
+CAUGHT  空の名前を通す
+CAUGHT  知らない状態を通す
+CAUGHT  並びから検査を外す
+CAUGHT  必須の一覧から検査を外す
+CAUGHT  fetch-depth の期待値を変える
+CAUGHT  static の checkout を元に戻す
+変異 21 件: 捕まえた 20 件・等価 1 件・見逃し 0 件

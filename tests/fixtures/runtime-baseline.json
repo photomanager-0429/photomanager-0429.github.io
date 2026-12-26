@@ -21,7 +21,7 @@
     "js/storage.js": "f94296d73115a30bd1ab720557964de3b1892c5afe8e8c0bc1f781cf34db5eca",
     "manifest.webmanifest": "2b34589bb7ed6e6addbb67247bc67449967c18e6586eadc8c8133eb8c5de9ee6",
     "service-worker.js": "57272e36e2a9628fb12c9c6c72b301899e319b3e649a9feaae7770ab5a48318c",
-    "tools/add-event.html": "9e1f03ca73ef0947166fe978388627d2d0ba52e6e5377095878e2373c0bae376",
+    "tools/add-event.html": "122fd9230bd76c2a2b03687cb1db2f402b827197a9294a1bbcf64b57c8dba9b2",
     "tools/add-event.js": "44c9914cbcf7e868e06e38f6dd42537d83d99eec51553e63f8b4391fb1643fd2"
   }
 }

@@ -26,12 +26,15 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
+          fetch-depth: 2 # 仮のマージコミットと main の差を読むため（衣装追加の PR の範囲の検査）
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: ロックファイルの存在確認
         run: test -f package-lock.json || (echo "package-lock.json がありません。ローカルで npm install を実行してコミットしてください" && exit 1)
+      - name: 衣装追加の PR の範囲（events-add.json を変える PR に、ほかの変更が混ざっていないこと）
+        run: npm run pr:scope
       - name: 公開版との比較（最後に公開に成功したデータの ID が消えていないこと）
         run: npm run published:check
         env:

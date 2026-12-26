@@ -1,0 +1,15 @@
+CAUGHT  コンテナの照合を外す
+CAUGHT  深い行（続きの行）を確かめない
+EQUIV   1行の container を許す（等価: 1行の書き方では子の項目が無く、image・options の照合で必ず失敗する）
+CAUGHT  ほかのジョブの container を許す
+CAUGHT  版の照合を呼ばない
+CAUGHT  版の違いを見逃す
+CAUGHT  playwright-core を見ない
+CAUGHT  ロックが無いときに通す
+CAUGHT  壊れたロックで通す
+CAUGHT  版が無いロックで通す
+CAUGHT  期待する options から --user を外す
+CAUGHT  setup-node のキャッシュ無効を求めない
+CAUGHT  checkout の許可 SHA を古い版に戻す
+CAUGHT  deploy-pages の許可 SHA を古い版に戻す
+変異 14 件: 捕まえた 13 件・等価 1 件・見逃し 0 件

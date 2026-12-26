@@ -19,18 +19,16 @@
 ## Pages
 
 - Settings → Pages → Enforce HTTPS を有効にする
-- 公開元を main ブランチの /root に固定する
+- 公開元（Source）を「GitHub Actions」にする（検査を通した `dist/` だけを配信する。`docs/CI.md`）
 - 公開URLが `https://photomanager-0429.github.io/` であることを確認する
 
 ## Ruleset（main）
 
-- Enforcement status: Active
-- Target: Include default branch
-- Restrict deletions: ON
-- Block force pushes: ON
-- Require a pull request before merging: ON
-- Required approvals: 一人運用なら0、信頼できる共同管理者がいるなら1
-- CodeQLを有効にした後、可能であればCode scanning resultsを必須にする
+設定の値・確認の方法・緊急時の手順は `docs/MAIN_PROTECTION.md` にまとめています。
+
+- 削除の禁止・force push の禁止
+- PR 必須・CI の2つのジョブ必須・CodeQL の結果必須（例外は管理者にも付けない）
+- マージの方法は「Create a merge commit」だけ。自動マージは使わない
 
 ## Security
 

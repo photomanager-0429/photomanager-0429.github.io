@@ -35,11 +35,14 @@
 - [ ] 【手動】Pull Request の変更ファイルを確認した（意図しないファイル・`.github/workflows` の変更がない）
   - 注: Phase 0 以降は `.github/workflows/ci.yml` が**意図して**存在する。旧チェックリストの「`.github/workflows` が存在しないこと」は読み替える（内容が `docs/CI.md` の想定と同じか確認）
 - [ ] 【手動】CodeQL と Secret scanning の結果を確認した
+- [ ] 【手動】main の保護（`docs/MAIN_PROTECTION.md`）が有効で、必須のチェックがすべて通った。`ci.yml` のジョブの名前を変えたときは、GitHub の設定も変えた
 - [ ] 【手動】Action の版・E2E のコンテナのイメージを変えたときは、Action の SHA が公式のリポジトリのタグと同じであること（`https://api.github.com/repos/actions/<名前>/commits/<タグ>` の `sha`）と、イメージの digest が CI の「Initialize containers」のログと同じであることを確かめた（`docs/CI.md`「E2E のコンテナと Action の版」・`docs/phase0/UNVERIFIED.md` U-39）
 - [ ] 【手動】`dist/` の中身が公開用ファイルだけ（`dist-manifest.json` の一覧と一致）であることを確認した
 - [ ] 【手動】公開方式を確認した。現在は、検査を通した `dist/` だけを GitHub Actions で配信する（`docs/CI.md`。`docs/phase0/RESIDUAL_RISKS.md` R-03 は解消済み）
 
 ## C2. 反映の照合（Phase 1 第3回から必須。第2回のインシデントの再発防止）
+
+**対象は、コード・文書の PR です。** 衣装の追加だけの PR は、変わったファイルが `data/events-add.json` だけであることを CI（`pr:scope`）と PR の「Files changed」で確かめるので、ZIP の照合は要りません（手順は `HOW_TO_ADD_EVENT.md`）。
 
 監査を通ったのは「Claude が納品した全体 ZIP」です。リポジトリに届いた中身がそれと同じであることを、マージの前と後に全件で確かめます。照合のコマンドは `npm run repo:manifest`（`docs/CI.md`「反映の照合」）。
 
@@ -53,7 +56,7 @@
 - [ ] 【手動】マージは「Create a merge commit」で行った
 - [ ] 【自動】マージの後、main の Download ZIP を、**監査済みの全体 ZIP** と照合した（`npm run repo:manifest -- --compare <監査済みの全体 ZIP> <main の ZIP>`）。main が base から進んでいなければ一致（0）。進んでいた場合は、main で増えた分（衣装のデータなど）だけが違いとして出ることを確かめた
 - [ ] 【手動】公開（Actions の Deploy）の実行が対象にしたコミットが、マージのコミットであることを確かめた
-- [ ] 【試行】git のツリー番号: 監査済みの全体 ZIP のツリー番号と、PR の head のツリー番号（`https://api.github.com/repos/photomanager-0429/photomanager-0429.github.io/commits/<head の番号>` の `commit.tree.sha`）を記録した。ZIP の照合と同じ結論になることを確かめるまでは、ZIP の照合の代わりにしない（`docs/phase0/UNVERIFIED.md` U-38）
+- [ ] 【手動】git のツリー番号: 監査済みの全体 ZIP のツリー番号と、PR の head のツリー番号（`https://api.github.com/repos/photomanager-0429/photomanager-0429.github.io/commits/<head の番号>` の `commit.tree.sha`）が同じことを確かめて、記録した。第3回で、ZIP の照合と同じ結論になることを確かめた（`docs/phase0/UNVERIFIED.md` U-38）。必須の照合は、引き続き ZIP どうしで行う
 
 ## D. 公開後（本番URL）
 
