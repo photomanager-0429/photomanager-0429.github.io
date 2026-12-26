@@ -4,7 +4,7 @@
 #        公開物の要約（全ファイルの SHA-256 の一覧の SHA-256）をジョブの出力にする。第三者のコードは動かない。
 # test:  依存を入れて検査・テストする。同じコミットから dist を作り直し、要約が build のものと一致することを確かめてから
 #        E2E（Chromium・WebKit）・セキュリティ回帰をかけ、最後にもう一度要約を確かめる（検査した dist＝配信する dist）。
-#        トークンは渡さず、権限はトップレベルの contents: read だけ。
+#        トークンは渡さず、権限はトップレベルの contents: read だけ。Playwright 公式イメージ（digest で固定・root 以外）の中で動かす（第3回）。
 # deploy: 配信の直前に、公開版との比較をもう一度行う（公開中より古いコミット・未公開の追加の消失・衣装の入れ替わりを止める。
 #        deploy ジョブだけを再実行しても素通りされない。M-07）。続けて、配信する公開物を照合する。公開物の名前は
 #        build ジョブが実行・試行ごとに一意に決め（github-pages-<run_id>-<run_attempt>）、ジョブの出力で deploy に渡す。
@@ -43,12 +43,13 @@ jobs:
       artifact_id: ${{ steps.upload.outputs.artifact_id }}
       artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - name: 公開版との比較（配信中の版のデータの ID が消えていないこと。依存のインストール前に実行）
         run: npm run published:check
         env:
@@ -61,7 +62,7 @@ jobs:
         id: digest
         run: npm run dist:digest -- --output
       - id: upload
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
@@ -71,13 +72,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     needs: build
+    # Playwright 公式イメージ（Chromium・WebKit と、その動作に要る部品を含む）の中で動かす（第3回）。毎回の apt での取得をやめる。
+    # 版は package-lock.json の playwright と同じにし、digest で固定する（scripts/check-workflows.mjs が両方を確かめる）。
+    # root では動かさない（1001 は GitHub のランナーの利用者番号。Playwright の公式の例と同じ）。共有メモリは Chromium のために広げる。
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001 --shm-size=1g
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - run: npm ci --ignore-scripts
       - name: 開発依存の既知脆弱性（high 以上で公開を止める）
         run: npm audit --audit-level=high
@@ -93,7 +101,6 @@ jobs:
         run: npm run dist:digest -- --expect
         env:
           PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
-      - run: npm run browsers:install:ci
       - name: E2E（dist を対象）
         run: npm run test:e2e
         env:
@@ -128,12 +135,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - name: 配信直前の公開版との比較（公開中より古いコミットは配信しない。deploy だけの再実行でも動く）
         run: node scripts/check-published.mjs --require
         env:
@@ -145,6 +153,6 @@ jobs:
           PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
           PM_PAGES_ARTIFACT: ${{ needs.build.outputs.artifact_name }}
       - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
         with:
           artifact_name: ${{ needs.build.outputs.artifact_name }}
