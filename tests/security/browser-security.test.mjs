@@ -8,7 +8,6 @@ import { loadMasterData, positionIdsOf } from '../../scripts/lib/master-data.mjs
 before(async () => { env = await launch(); });
 after(async () => { await env.close(); });
 
-const GA = /^https:\/\/(www\.googletagmanager\.com|www\.google-analytics\.com|[a-z0-9.-]*\.google-analytics\.com|[a-z0-9.-]*\.analytics\.google\.com)\//;
 const PAYLOAD = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>';
 const EMPTY = { format: 1, revision: 1, countVersions: {}, countEpoch: 0, history: [], signNotesDone: true, preferences: {}, oshis: {}, notes: {}, counts: {}, signs: {}, wants: {} };
 
@@ -60,7 +59,7 @@ test('CSP の実効: ページ内のスクリプトから見て、インライ�
   }
 });
 
-test('外部通信: 主要画面を一通り操作しても、許可リスト外のホストへの通信を試みない', async () => {
+test('外部通信: 主要画面を一通り操作しても、外部のホストへの通信を1件も試みない', async () => {
   const s = await env.newSession();
   const { page } = await openApp(s);
   await page.locator('#openSettingsButton').click();
@@ -70,8 +69,7 @@ test('外部通信: 主要画面を一通り操作しても、許可リスト外
   await page.locator('#eventMatrixDashboardButton').click();
   await page.locator('#matrixEventSelect').waitFor();
   await page.waitForTimeout(1500);
-  const unexpected = s.blocked.filter((u) => !GA.test(u));
-  assert.deepEqual(unexpected, [], '許可リスト外の外部通信');
+  assert.deepEqual(s.blocked, [], '外部通信の試行がある');
   const document = s.requests.filter((p) => !/^\/(?:$|index\.html|css\/|js\/|data\/|icons\/|manifest\.webmanifest|service-worker\.js)/.test(p));
   assert.deepEqual(document, [], '想定外のパスへのリクエスト');
 });
@@ -247,9 +245,49 @@ test('XSS: members.json の emoji に HTML があっても、スクリプトは�
   assert.equal(state.pwned, undefined, 'ペイロードが実行された（CSP の script-src-attr が効いていない）');
 });
 
-// 既知の問題 KI-004: members.json の emoji が HTML エスケープされずに挿入される。実行は CSP が阻止するが、要素は生成される。
-// データは開発者が管理するため悪用経路は限定的。Phase 0 は実行コードを変更しないため todo として記録（修正は次フェーズ）。
-test('XSS: members.json の emoji から要素が生成されない', { todo: '既知の問題 KI-004（次フェーズで修正）' }, async () => {
-  const state = await observeMembersJson({ emoji: '<img src=x onerror="window.__pwned=1">' });
-  assert.equal(state.injected, 0, 'emoji の HTML がそのまま要素になった');
+test('XSS（KI-004）: members.json の emoji・名前に HTML があっても、どの画面でも要素が生成されず、文字として表示される', async () => {
+  const data = loadMasterData(env.root);
+  const evil = '<img src=x class="pm-injected">';
+  const first = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status === 'active'));
+  const graduated = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status !== 'active'));
+  const members = data.members.map((m) => (m.id === first.id || m.id === graduated.id ? { ...m, name: `${m.name}${evil}`, emoji: evil } : m));
+  env.server.override('/data/members.json', { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(members) });
+  try {
+    const { page, pageErrors } = await openApp(await env.newSession());
+    /** 画面の中に、差し込んだ HTML から生成された要素が無いこと（文字として出ていれば seen が true）。 @param {string} where */
+    const check = async (where) => {
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => ({ injected: document.querySelectorAll('.pm-injected').length, seen: document.body.innerText.includes('pm-injected') || [...document.querySelectorAll('option')].some((o) => (o.textContent || '').includes('pm-injected')) }));
+      assert.equal(r.injected, 0, `${where}: HTML がそのまま要素になった`);
+      assert.equal(r.seen, true, `${where}: 文字として表示されていない（空振りの可能性）`);
+    };
+    const home = async () => { await page.reload(); await waitReady(page); };
+    await page.locator('#openMemberSelectorButton').click(); await check('メンバー選択');
+    await page.locator('#memberGrid > *', { hasText: first.name }).first().click(); await check('メンバーの一覧');
+    await page.locator('nav [data-page="stats"], [data-page="stats"]').first().click(); await check('統計（1人）');
+    await home(); await page.locator('#allMembersDashboardButton').click(); await page.waitForTimeout(500);
+    // 全メンバー表示の開いた中（メンバーごとの行）
+    await page.locator('#eventList .event-card').first().locator('button, summary').filter({ hasText: /人分/ }).first().click(); await check('全メンバー表示');
+    await home(); await page.locator('#quickInputDashboardButton').click(); await page.locator('#memberGrid > *', { hasText: first.name }).first().click();
+    await page.locator('#quickPage .mode-page-head').waitFor(); await check('クイック入力');
+    assert.match(await page.locator('#quickPage .mode-page-head').innerText(), /pm-injected.*pm-injected/s, 'クイック入力の見出しに、絵文字と名前が文字として出ていない');
+    await home(); await page.locator('#eventMatrixDashboardButton').click(); await check('イベント表');
+    await home(); await page.locator('[data-home-page="missing"]').click(); await check('未所持一覧');
+    await page.locator('[data-open-filter="missing"]').first().click(); await page.locator('#sheetMissingMember').waitFor(); await check('未所持一覧の絞り込み');
+    /** 選択肢に、現役・卒業の2人の絵文字と名前が、文字として出ていること @param {string} selector @param {number} [selects] 選択欄の数 */
+    const options = async (selector, selects = 1) => assert.equal(await page.locator(`${selector} option`).evaluateAll((els) => els.filter((el) => ((el.textContent || '').match(/<img src=x class="pm-injected">/g) || []).length === 2).length), 2 * selects, `${selector}: 選択肢の文字が欠けている`);
+    await options('#sheetMissingMember');
+    await home(); await page.locator('[data-home-page="stats"]').click(); await check('統計');
+    await home(); await page.locator('[data-home-page="enclosed"]').click();
+    await page.locator('#enclosedAddButton').click(); await page.waitForTimeout(300); await check('封入生写真');
+    await options('select:has(optgroup[label="卒業メンバー"]):visible', 2); // 一覧の絞り込みと、記録の編集欄
+    await home(); await page.locator('#openSettingsButton').click(); await page.locator('[data-settings-page="memberImages"]').click(); await check('メンバー画像設定');
+    await home(); await page.locator('#openSettingsButton').click(); await page.locator('[data-settings-page="oshi"]').click(); await check('推し設定');
+    await page.locator(`.oshi-rank-select[data-member="${first.id}"]`).selectOption('favorite'); await page.waitForTimeout(500);
+    assert.equal(await page.locator('.oshi-focus-card').count(), 1, '推しのカードが出ていない（空振り）'); await check('推し設定（推しのカード）');
+    await home(); await check('TOP の推しの近道');
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    env.server.clearOverride('/data/members.json');
+  }
 });

@@ -23,7 +23,6 @@
   const MONTHS = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"];
   const ORDINAL_SUFFIX = ["", "-Ⅱ", "-Ⅲ", "-Ⅳ", "-Ⅴ", "-Ⅵ", "-Ⅶ", "-Ⅷ"];
-  const CATEGORIES = ["通常", "イベント", "コラボ"];
   const ALLOWED_HOSTS = ["equal-love.jp", "sp.equal-love.jp", "store.plusmember.jp"];
   const STORE_KEY = "equal-love-photo-add-tool-v1";
   // 5種セットの構成。yori / chuu / hiki はアプリ共通の目印なので、そのまま使う

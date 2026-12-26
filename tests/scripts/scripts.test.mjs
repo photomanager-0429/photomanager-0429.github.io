@@ -38,7 +38,7 @@ test('version: 現行ツリーは整合している（config・manifest・?v=・
 test('version: 1箇所だけ古い ?v= が残ると失敗する', () => {
   const dir = copyApp();
   withDir(dir, () => {
-    edit(dir, 'index.html', (t) => t.replace('./js/app.js?v=1.01.14', './js/app.js?v=1.01.13'));
+    edit(dir, 'index.html', (t) => t.replace(/\.\/js\/app\.js\?v=[\d.]+/, './js/app.js?v=1.01.13'));
     const r = run('version.mjs', ['check', '--root', dir]);
     assert.notEqual(r.code, 0);
     assert.match(r.out, /1\.01\.13|不一致|index\.html/);
@@ -48,12 +48,13 @@ test('version: 1箇所だけ古い ?v= が残ると失敗する', () => {
 test('version: CACHE_NAME が版と食い違うと失敗する（旧キャッシュが更新されない事故の防止）', () => {
   const dir = copyApp();
   withDir(dir, () => {
-    edit(dir, 'service-worker.js', (t) => t.replace('public-v10114', 'public-v10113'));
+    edit(dir, 'service-worker.js', (t) => t.replace(/public-v\d+/, 'public-v10113'));
     assert.notEqual(run('version.mjs', ['check', '--root', dir]).code, 0);
   });
 });
 
 test('version: write で全箇所が一括更新され、再チェックが通る（元の版には影響しない）', () => {
+  const original = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
   const dir = copyApp();
   withDir(dir, () => {
     const w = run('version.mjs', ['write', '1.01.99', '--root', dir]);
@@ -61,7 +62,8 @@ test('version: write で全箇所が一括更新され、再チェックが通�
     assert.equal(run('version.mjs', ['check', '--root', dir]).code, 0);
     assert.match(fs.readFileSync(path.join(dir, 'service-worker.js'), 'utf8'), /public-v10199/);
     assert.match(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /app\.js\?v=1\.01\.99/);
-    assert.match(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), /public-v10114/, '元のツリーが変更された');
+    assert.doesNotMatch(original, /public-v10199/, '試験の前提: 元の版が 1.01.99 ではない');
+    assert.equal(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), original, '元のツリーが変更された');
   });
 });
 

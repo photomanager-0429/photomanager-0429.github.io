@@ -1,6 +1,6 @@
 {
-  "version": "1.01.14",
-  "releaseDate": "2026-10-11",
+  "version": "1.01.15",
+  "releaseDate": "2026-12-27",
   "dataVersion": "2026-10-11.1",
   "newItemCount": 12,
   "pwaEnabled": true,
@@ -12,7 +12,7 @@
   "eventIdMigrations": {},
   "publicEdition": true,
   "official": false,
-  "analyticsEnabled": true,
+  "analyticsEnabled": false,
   "adsEnabled": false,
   "securityHardening": "transactional-storage-review",
   "releaseCandidate": true,

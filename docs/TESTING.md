@@ -7,7 +7,7 @@
   アプリ側コードの書き換えは行っていません。ページ内の確認は `page.evaluate(関数)` だけで行います（文字列評価は CSP が拒否します）。
 - ブラウザの外部通信は、テスト用コンテキストで**既定ですべて遮断**し、試行を記録します（許可リスト外への通信試行を検出）。
 - Playwright は**ライブラリ（`playwright`）だけ**を使い、`@playwright/test` は使いません。テストランナーは Node 標準の `node:test` です。
-- 既知の不具合を再現するテストは、失敗を隠さず `todo`（期待される失敗）として残しています（`docs/phase0/KNOWN_ISSUES.md`）。
+- 既知の不具合を再現するテストは、失敗を隠さず `todo`（期待される失敗）として残します（`docs/phase0/KNOWN_ISSUES.md`）。第5回で、残っていた `todo` は0件になりました。
 
 ## コマンド
 
@@ -37,13 +37,14 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 | `photos.test.mjs` | 写真付きバックアップの往復、壊れた/偽装バックアップの拒否と既存保持、画像形式偽装（SVG・HTML・テキスト・切り詰めPNG）の拒否、正常PNGの受理 |
 | `migration.test.mjs` | 旧版（localStorage）からの移行、旧キー保持、壊れた旧データでの安全な停止、移行後に新領域が消えた場合の自動復元停止、**実旧版アプリ（`tests/fixtures/legacy-v13.zip`）で+1した値が同一オリジンの現行版へ引き継がれる**こと |
 | `pwa.test.mjs` | Service Worker 登録とキャッシュ、オフライン起動・操作・保存、更新（旧キャッシュ削除・他アプリのキャッシュ保持）、更新後のデータ保持 |
-| `rollback.test.mjs` | **ロールバック**（Phase 1A-6・`docs/ROLLBACK.md`）: 正常版で保存した所持・直筆・欲しい・メモが、不具合版・復旧版へそのまま引き継がれる。正常版 → 不具合版 → 新しい版番号で復旧しても、不具合版の間に追加した衣装・保存データが残り、キャッシュが各段階でその版のものだけになり、復旧後は待機・インストール中の Service Worker が無く、復旧版の Service Worker が制御し、オフラインで動く。**R-22**: 更新時に追加データを取得できず、そのままオフラインになっても、追加した衣装の保存データが消えない（その間、追加した衣装は表示されず、マスターのセットは表示される。通信と追加データが戻れば表示も戻る）。**KI-007**（`todo`）: 更新直後に同じ版のバナーがもう一度出る既知の不具合 |
+| `rollback.test.mjs` | **ロールバック**（Phase 1A-6・`docs/ROLLBACK.md`）: 正常版で保存した所持・直筆・欲しい・メモが、不具合版・復旧版へそのまま引き継がれる。正常版 → 不具合版 → 新しい版番号で復旧しても、不具合版の間に追加した衣装・保存データが残り、キャッシュが各段階でその版のものだけになり、復旧後は、動いているものも待機しているものも復旧版の Service Worker で、オフラインで動く。**R-22**: 更新時に追加データを取得できず、そのままオフラインになっても、追加した衣装の保存データが消えない（その間、追加した衣装は表示されず、マスターのセットは表示される。通信と追加データが戻れば表示も戻る）。**KI-007**（第5回で修正）: 更新のお知らせが1回で済み、開き直すと待機も無くなり、その次の本当の更新は見落とさない。版を答えない Service Worker には、今までどおりお知らせを出す。**KI-008**（第5回で修正）: 更新の確認が失敗しても例外を出さない |
+| `update.test.mjs` | **更新のお知らせと再読み込み**（第5回 fix1）: 初めて開いたままのタブ、インストール中に開いた別のタブ、待機中の版の置き換え、制御の無いタブ。順番を細かく決めた試験は `tests/scripts/bootstrap-update.test.mjs`（模擬の環境） |
 | `consistency.test.mjs` | 全12メンバーの総所持枚数・所持種類・コンプ率分母・表示セット数、統計のカテゴリ別/年代別分母、検索、コンプ判定。**マスターから独立計算した期待値**と突き合わせ |
 
 ### WebKit（`tests/webkit/`。Phase 1A-5）
 `basic.test.mjs` は、`PM_BROWSER=webkit` にして E2E の `collection.test.mjs`（登録・削除・取り消し・連打）と `backup.test.mjs`（バックアップの生成・復元・不正バックアップの拒否）をそのまま WebKit で動かします。
-- Service Worker・オフラインは対象外です（Playwright の WebKit では Service Worker の扱いが限られるため）。
-- **WebKit のときは、既定で Service Worker の登録を止めます**（`tests/helpers/app.mjs` の `serviceWorkersFor`。第2回 fix3）。Service Worker は WebKit の対象外で、動かしたままにすると、復元後の再読み込みと更新確認が重なったときにアプリが扱っていない失敗（KI-008）がページの例外として出て、結果が時機によって変わったためです。Chromium は従来どおり Service Worker を動かして確かめます。
+- `service-worker.test.mjs`（第5回）は、Service Worker の登録・制御・キャッシュと、再読み込みを続けても例外が出ないこと（KI-008）、更新のお知らせが1回で済むこと（KI-007）を確かめます。オフラインは対象外です（Playwright の WebKit では扱いが限られるため）。
+- Service Worker は、WebKit でも有効にして動かします（第5回）。以前は、アプリが更新確認の失敗を受け止めていなかったため（KI-008）、止めていました。
 - **WebKit のときだけ、テスト用サーバーが HTML の CSP から `upgrade-insecure-requests` の1語を外して返します**（`tests/helpers/app.mjs` の `stripUpgradeInsecureRequests`）。WebKit は 127.0.0.1 にもこの指示を適用し、http のテスト用サーバーからの読み込みを https に書き換えて失敗させるためです（Chromium・Firefox は書き換えない。WebKit Bug 250776）。本番は https なので、この指示は本番では何も変えません。ほかの指示は1文字も変えないこと、CSP の書き方が変わったら黙って通さないことを `tests/static/csp.test.mjs` で確かめています。CSP の回避（`bypassCSP`）はしません。
 - Linux の WebKit は iOS Safari と同じではありません。iPhone での確認（`docs/phase0/DEVICE_CHECKS.md`）の代わりにはなりません。
 - 作業環境（Claude 側）では WebKit を取得できないため、**GitHub 上の CI（`ci.yml` の `e2e`・`deploy-pages.yml` の `test`）でだけ動かしています**（docs/phase0/UNVERIFIED.md）。
@@ -52,7 +53,7 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 ### セキュリティ回帰
 | ファイル | 内容 |
 |---|---|
-| `tests/static/csp.test.mjs` | CSP の主要ディレクティブ固定（緩和の検出）、インラインスクリプトのハッシュ一致、`on*=` 属性なし、外部スクリプトはGAのみ |
+| `tests/static/csp.test.mjs` | CSP の主要ディレクティブ固定（緩和の検出）、外部のホスト0件、インラインスクリプト・`on*=` 属性なし、外部のスクリプト・画像なし、アクセス解析の名残なし（第5回） |
 | `tests/security/browser-security.test.mjs` | CSP の実効（インライン・eval・`new Function`・文字列 `setTimeout`・インラインハンドラの拒否）、外部通信の許可リスト、悪意ある追加データ／メモによる XSS・プロトタイプ汚染、バックアップ件数上限、Service Worker のキャッシュ対象制限 |
 | `tests/scripts/scripts.test.mjs`（一部） | `security-scan` が `eval` / `new Function` / `document.write` / `outerHTML` / インラインハンドラ属性、未エスケープの `innerHTML` 増加を検出できること |
 

@@ -69,9 +69,7 @@ test('オフライン: 一度開いた後は通信なしで起動でき、操作
   await page.waitForTimeout(500);
   assert.equal((await readSnapshot(page)).counts[keyOf(event.id, member.id, 'yori')], 1);
   assert.deepEqual(pageErrors.filter((e) => !/Failed to fetch|NetworkError|Load failed/.test(e)), []);
-  // 既知: Google Analytics の読み込み試行（GA撤去は次フェーズ）。それ以外の外部通信は無いこと
-  const unexpected = s.blocked.filter((u) => !/^https:\/\/(www\.googletagmanager\.com|www\.google-analytics\.com|[a-z.-]*\.google-analytics\.com)\//.test(u));
-  assert.deepEqual(unexpected, [], '想定外の外部通信の試行');
+  assert.deepEqual(s.blocked, [], '外部通信の試行がある');
 });
 
 test('Service Worker 更新: 新版を検知→更新ボタン→旧キャッシュ削除・新キャッシュ作成・他アプリのキャッシュは保持', async () => {

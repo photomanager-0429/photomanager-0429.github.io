@@ -93,8 +93,6 @@ async function waitControlled(page) {
 }
 
 /** @param {import('playwright').Page} page */
-const bannerShown = (page) => page.evaluate(() => !document.getElementById('updateBanner')?.classList.contains('hidden'));
-/** @param {import('playwright').Page} page */
 async function tapUpdate(page) {
   await Promise.all([page.waitForNavigation({ timeout: 15000 }).catch(() => null), page.locator('#applyUpdateButton').click()]);
   await waitReady(page);
@@ -108,12 +106,28 @@ async function bannerWithin(page, ms) {
 }
 
 /**
- * 新しい版を検知させ、更新バナーから更新する（利用者の操作と同じ経路）。
- * 既知の不具合 KI-007: 更新した直後に、同じ内容の更新（登録 URL の ?v= が変わったため）がもう一度待機に入り、
- * バナーが2回出る。ここでは利用者と同じく、出たらもう一度押す。最後に、待機中の更新もバナーも無いことを確かめる。
- * @param {import('playwright').Page} page
+ * 待機中・動作中の Service Worker に、版（キャッシュ名）を尋ねる。
+ * @param {import('playwright').Page} page @param {'active'|'waiting'} which
+ * @returns {Promise<string>} 無ければ空文字
  */
-async function applyUpdate(page) {
+const workerCacheName = (page, which) => page.evaluate(async (w) => {
+  const worker = (await navigator.serviceWorker.getRegistration())?.[/** @type {'active'} */ (w)];
+  if (!worker) return '';
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (e) => resolve(String(e.data?.cacheName || ''));
+    setTimeout(() => resolve('（答えが無い）'), 3000);
+    worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+  });
+}, which);
+
+/**
+ * 新しい版を検知させ、更新バナーから1回だけ更新する（利用者の操作と同じ経路）。
+ * 更新した直後は、登録 URL の ?v= が変わるため、同じ版の Service Worker がもう一度待機に入る。Ver1.01.15 からは、
+ * 同じ版ならバナーを出さない（KI-007）。待機しているのが同じ版であることと、バナーが無いことを確かめる。
+ * @param {import('playwright').Page} page @param {string} version 更新後の版
+ */
+async function applyUpdate(page, version) {
   await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); await reg?.update(); });
   try {
     await pollPage(page, () => !document.getElementById('updateBanner')?.classList.contains('hidden'), { timeout: 20000, message: '更新バナーが表示されなかった' });
@@ -124,12 +138,13 @@ async function applyUpdate(page) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}（Service Worker: ${JSON.stringify(state)}・キャッシュ: ${JSON.stringify(caches)}）`);
   }
   await tapUpdate(page);
-  if (await bannerWithin(page, 5000)) await tapUpdate(page); // KI-007（2回目のバナー）
   await pollPage(page, async () => {
     const reg = await navigator.serviceWorker.getRegistration();
-    return !!reg && !reg.waiting && !reg.installing && !!navigator.serviceWorker.controller;
-  }, { timeout: 10000, message: '更新が待機・インストール中のまま残っているか、ページが Service Worker の制御下に無い' });
-  assert.equal(await bannerShown(page), false, '更新を終えても更新バナーが残っている');
+    return !!reg && !reg.installing && !!reg.waiting && !!navigator.serviceWorker.controller;
+  }, { timeout: 10000, message: '登録し直した Service Worker が待機に入らないか、ページが Service Worker の制御下に無い（この試験の前提が変わった）' });
+  assert.equal(await bannerWithin(page, 4000), false, '更新した直後に、同じ版の更新バナーがもう一度出た（KI-007）');
+  assert.equal(await workerCacheName(page, 'waiting'), cacheOf(version), '待機しているのが、同じ版ではない');
+  assert.equal(await workerCacheName(page, 'active'), cacheOf(version), '動いているのが、更新後の版ではない');
 }
 
 /** 現役メンバーと、そのメンバーが対象のマスターのセット */
@@ -189,7 +204,7 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     // 1) 正常版 → 不具合版（1.01.97）への更新
     writeVersion(dir, '1.01.97');
     markDefect(dir);
-    await applyUpdate(page);
+    await applyUpdate(page, '1.01.97');
     assert.ok(await shows(page, '1.01.97'), '不具合版に切り替わっていない');
     assert.ok(await hasDefect(page), '不具合版の目印が無い');
     assert.deepEqual(userData(await readSnapshot(page)), good, '不具合版への更新で、正常版の保存データが変わった');
@@ -210,7 +225,7 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     // 3) 復旧: 正常版の公開ファイルを戻す（衣装データは戻さない）→ 新しい版番号（1.01.98）
     copyPublic(env.root, dir, [ADDITIONS]);
     writeVersion(dir, '1.01.98');
-    await applyUpdate(page);
+    await applyUpdate(page, '1.01.98');
     assert.ok(await shows(page, '1.01.98'), '復旧版に切り替わっていない');
     assert.equal(await hasDefect(page), false, '不具合版の内容が残っている');
 
@@ -219,11 +234,10 @@ test('ロールバック: 正常版 → 不具合版 → 新しい版番号で�
     await openMemberByName(page, member.name);
     assert.equal(await slot(page, added.id, 'yori').count(), 1, '復旧後に、追加した衣装が表示されない');
 
-    // 5) キャッシュは新しい版のものだけ（不具合版・元の版のキャッシュは消えている）。Service Worker は復旧版が動いていて、待機・インストール中のものが無い
+    // 5) キャッシュは新しい版のものだけ（不具合版・元の版のキャッシュは消えている）。動いているのも待機しているのも復旧版（applyUpdate で確認）
     assert.deepEqual(await cacheNames(page), [cacheOf('1.01.98')], '復旧後のキャッシュが、復旧版のものだけになっていない');
     const sw = await swState(page);
-    assert.deepEqual({ waiting: sw.waiting, installing: sw.installing, controlled: sw.controlled }, { waiting: false, installing: false, controlled: true }, JSON.stringify(sw));
-    assert.match(String(sw.active), /service-worker\.js\?v=1\.01\.98$/, `動いている Service Worker が復旧版ではない: ${sw.active}`);
+    assert.deepEqual({ installing: sw.installing, controlled: sw.controlled }, { installing: false, controlled: true }, JSON.stringify(sw));
 
     // 6) 復旧後のオフライン動作（アプリ・追加した衣装・保存データ）
     await s.context.setOffline(true);
@@ -261,7 +275,7 @@ test('R-22: 更新時に追加データを取得できず、そのままオフ�
     const saved = fs.readFileSync(file);
     fs.rmSync(file);
     writeVersion(dir, '1.01.99');
-    await applyUpdate(page);
+    await applyUpdate(page, '1.01.99');
     assert.deepEqual(await cacheNames(page), [cacheOf('1.01.99')], '更新後のキャッシュが新しい版のものだけになっていない');
     await s.context.setOffline(true);
     await page.reload();
@@ -290,19 +304,71 @@ test('R-22: 更新時に追加データを取得できず、そのままオフ�
   }
 });
 
-test('KI-007（既知の不具合）: 更新ボタンを1回押せば、同じ版の更新バナーはもう出ない', { todo: 'Phase 1B で修正（docs/phase0/KNOWN_ISSUES.md KI-007）。現状は、更新直後に登録 URL（?v=）が変わるため、同じ内容の更新がもう一度待機し、バナーが2回出る' }, async () => {
+test('KI-007: 更新ボタンを1回押せば、同じ版の更新バナーはもう出ない。アプリを閉じて開き直すと、待機も無くなる。その次の本当の更新ではバナーが出る', async () => {
+  const dir = copyPublic(env.root);
+  env.server.setRoot(dir);
+  try {
+    const s = await env.newSession();
+    const { page, pageErrors } = await openApp(s);
+    await waitControlled(page);
+    writeVersion(dir, '1.01.96');
+    await applyUpdate(page, '1.01.96');
+    // 再読み込みしても出ない
+    await page.reload();
+    await waitReady(page);
+    assert.equal(await bannerWithin(page, 4000), false, '再読み込みで、同じ版の更新バナーが出た');
+
+    // 同じ版が待機したままでも、本当の更新（URL は同じ ?v=1.01.96 で、中身が 1.01.97）は見落とさない
+    writeVersion(dir, '1.01.97');
+    await applyUpdate(page, '1.01.97');
+    assert.ok(await shows(page, '1.01.97'));
+    assert.deepEqual(await cacheNames(page), [cacheOf('1.01.97')]);
+
+    // アプリを閉じて開き直すと、待機していたものに静かに切り替わる（URL も新しい版になり、待機は残らない）
+    await page.close();
+    const again = (await openApp(s)).page;
+    await pollPage(again, async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      return !!reg?.active?.scriptURL.endsWith('?v=1.01.97') && !reg.waiting && !reg.installing;
+    }, { timeout: 15000, message: '開き直しても、待機中の Service Worker が残っている' });
+    assert.equal(await bannerWithin(again, 3500), false);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    env.server.setRoot(env.root);
+  }
+});
+
+test('KI-007 の安全側: 版を答えない Service Worker（Ver1.01.14 以前の内容を戻した場合など）が待機したら、今までどおりバナーを出す', async () => {
   const dir = copyPublic(env.root);
   env.server.setRoot(dir);
   try {
     const s = await env.newSession();
     const { page } = await openApp(s);
     await waitControlled(page);
-    writeVersion(dir, '1.01.99');
+    writeVersion(dir, '1.01.98');
+    const worker = path.join(dir, 'service-worker.js');
+    const text = fs.readFileSync(worker, 'utf8');
+    const silent = text.split('\n').filter((line) => !line.includes('GET_VERSION')).join('\n');
+    assert.notEqual(silent, text, '試験の前提: GET_VERSION の行が無い');
+    fs.writeFileSync(worker, silent);
     await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); await reg?.update(); });
-    await pollPage(page, () => !document.getElementById('updateBanner')?.classList.contains('hidden'), { timeout: 15000, message: '更新バナーが表示されなかった' });
+    assert.equal(await bannerWithin(page, 15000), true, '答えない Service Worker の更新を見落とした');
     await tapUpdate(page);
-    assert.equal(await bannerWithin(page, 5000), false, '更新した直後に、同じ版の更新バナーがもう一度出た');
+    assert.ok(await shows(page, '1.01.98'));
   } finally {
     env.server.setRoot(env.root);
   }
+});
+
+test('KI-008: 更新の確認が失敗しても、例外を出さず、アプリは普段どおり動く', async () => {
+  const s = await env.newSession();
+  await s.context.addInitScript(() => {
+    ServiceWorkerRegistration.prototype.update = () => { /** @type {any} */ (window).__updateCalls = (/** @type {any} */ (window).__updateCalls || 0) + 1; return Promise.reject(new DOMException('load failed', 'SecurityError')); };
+  });
+  const { page, pageErrors, consoleErrors } = await openApp(s);
+  await pollPage(page, () => /** @type {any} */ (window).__updateCalls >= 1, { timeout: 10000, message: '更新の確認が呼ばれていない（空振り）' });
+  await page.waitForTimeout(500);
+  assert.deepEqual(pageErrors, [], '更新の確認の失敗が、受け止められていない例外になった');
+  assert.deepEqual(consoleErrors, []);
+  await openMemberByName(page, memberAndEvent().member.name);
 });

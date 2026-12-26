@@ -170,14 +170,28 @@ test('コンプ: あるセットの全ポジションを所持すると「コン
   assert.equal((await readSnapshot(page)).counts[keyOf(event.id, member.id, 'yori')], 1);
 });
 
-// 既知の不具合: 統計画面の「直筆あり」に undefined が表示される（js/app.js の統計ヘッダ）。
-// Phase 0 は実行コード・画面を変更しないため todo として記録し、修正は次フェーズで行う。
-test('統計: 「直筆あり」の欄に undefined が表示されない', { todo: '既知の不具合 KI-001（次フェーズで修正）' }, async () => {
+test('統計（KI-001）: 上の4つの欄が正しい値で、「コンプセット」は全種類そろったセットの数になる（undefined が出ない）', async () => {
   const s = await env.newSession();
   const { page } = await openApp(s);
-  await openMemberByName(page, /** @type {string} */ (data.members.find((m) => m.status === 'active')?.name));
+  const member = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status === 'active'));
+  const o = oracle(member);
+  /** @type {Record<string, number>} */ const counts = {};
+  const [a, b, c] = o.events;
+  for (const e of [a, b]) for (const p of positionIdsOf(e, data.positions)) counts[keyOf(e.id, member.id, p)] = 2; // 全種類そろったセットを2つ
+  counts[keyOf(c.id, member.id, positionIdsOf(c, data.positions)[0])] = 1; // そろっていないセット
+  await writeSnapshot(page, { ...EMPTY, counts });
+  await page.reload();
+  await waitReady(page);
+  await openMemberByName(page, member.name);
   await page.locator('[data-page="stats"]').first().click();
   await page.locator('#statsPage').waitFor({ state: 'visible' });
-  const text = await page.locator('#statsPage').innerText();
-  assert.doesNotMatch(text, /undefined/);
+  assert.doesNotMatch(await page.locator('#statsPage').innerText(), /undefined|NaN|直筆/);
+  const cells = await page.locator('#statsPage .big-stat').evaluateAll((els) => els.map((el) => [el.querySelector('span')?.textContent, el.querySelector('b')?.textContent]));
+  const types = Object.keys(counts).length;
+  assert.deepEqual(cells, [
+    ['総所持枚数', String(Object.values(counts).reduce((x, y) => x + y, 0))],
+    ['所持種類数', String(types)],
+    ['コンプセット', '2'],
+    ['全体コンプ率', `${Math.round((types / o.types) * 100)}%`],
+  ]);
 });
