@@ -16,7 +16,7 @@
 
 ```sh
 npm ci                     # 依存を、ロックファイルの内容どおりに入れる（※下の注を参照）
-npm run browsers:install   # Playwright 用 Chromium と WebKit を取得（E2E 等を動かす場合のみ。CI は browsers:install:ci で依存ライブラリも入れる）
+npm run browsers:install   # Playwright 用 Chromium と WebKit を取得（E2E 等を動かす場合のみ。CI は Playwright 公式イメージの中で動かすので取得しない。第3回）
 npm test                   # 検査・単体・静的テスト・E2E・セキュリティ回帰を一括実行
 ```
 

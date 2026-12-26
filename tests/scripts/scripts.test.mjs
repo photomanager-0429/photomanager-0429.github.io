@@ -240,11 +240,15 @@ test('check-workflows: 現行の CI は最小権限・checkout 認証情報な�
   assert.equal(r.code, 0, r.out);
 });
 
+/** 一時ルートに package-lock.json を置く（コンテナの Playwright の版の照合に使う。第3回）。 @param {string} dir */
+const seedLock = (dir) => fs.copyFileSync(path.join(REPO_ROOT, 'package-lock.json'), path.join(dir, 'package-lock.json'));
+
 /** ci.yml を変異させたものを検査し、終了コード1＋期待メッセージを確認する。 */
 function expectWorkflowFailure(/** @type {string} */ label, /** @type {string} */ text, /** @type {RegExp} */ pattern) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wf-'));
   withDir(dir, () => {
     fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+    seedLock(dir);
     fs.writeFileSync(path.join(dir, '.github/workflows/ci.yml'), text);
     const r = run('check-workflows.mjs', ['--root', dir]);
     assert.equal(r.code, 1, `${label} を検出できない（終了コード ${r.code}）\n${r.out}`);
@@ -294,6 +298,7 @@ function expectDeployFailure(/** @type {string} */ label, /** @type {string} */ 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfd-'));
   withDir(dir, () => {
     fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+    seedLock(dir);
     fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), path.join(dir, '.github/workflows/ci.yml'));
     fs.writeFileSync(path.join(dir, '.github/workflows/deploy-pages.yml'), text);
     const r = run('check-workflows.mjs', ['--root', dir]);
@@ -308,6 +313,7 @@ test('check-workflows: 公開用ワークフローは pages/id-token の write �
   const okDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfd-ok-'));
   withDir(okDir, () => {
     fs.mkdirSync(path.join(okDir, '.github/workflows'), { recursive: true });
+    seedLock(okDir);
     fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/deploy-pages.yml'), path.join(okDir, '.github/workflows/deploy-pages.yml'));
     fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), path.join(okDir, '.github/workflows/ci.yml'));
     const r = run('check-workflows.mjs', ['--root', okDir]);
@@ -324,7 +330,7 @@ test('check-workflows: 公開用ワークフローは pages/id-token の write �
     ['pull_request トリガ', base.replace('  push:\n    branches: [main]\n', '  pull_request:\n  push:\n    branches: [main]\n'), /push（main）だけ/],
     ['main 以外のブランチ', base.replace('branches: [main]', 'branches: [main, phase0]'), /branches: \[main\]/],
     ['deploy ジョブで別のシェル実行', base.replace('      - id: deployment\n', '      - run: echo hi\n      - id: deployment\n'), /実行してよいコマンドは node scripts\/check-published\.mjs --require・node scripts\/check-artifact\.mjs だけ/],
-    ['deploy ジョブで2回目のチェックアウト', base.replace('      - id: deployment\n', '      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n        with:\n          persist-credentials: false\n      - id: deployment\n'), /決められた並び/],
+    ['deploy ジョブで2回目のチェックアウト', base.replace('      - id: deployment\n', '      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10\n        with:\n          persist-credentials: false\n      - id: deployment\n'), /決められた並び/],
     ['dist 以外を公開（リポジトリ全体）', base.replace('          path: dist\n', '          path: .\n'), /path: dist/],
     ['公開前の check を省略', base.replace(/^.*npm run check.*\n/m, ''), /npm run check/],
     ['タグ固定', base.replace(/(actions\/deploy-pages)@[0-9a-f]{40}/, '$1@v4'), /コミットSHA/],
@@ -347,11 +353,11 @@ test('check-workflows（M-05）: 第三者監査で見逃しが確認された�
     ['workflow_dispatch を追加', base.replace('    branches: [main]\n', '    branches: [main]\n  workflow_dispatch:\n'), /push（main）だけ/],
     ['push にタグ条件を追加', base.replace('    branches: [main]\n', '    branches: [main]\n    tags: ["*"]\n'), /branches: \[main\]/],
     ['ビルド後に tests を dist へコピー（同じ行）', base.replace('        run: npm run build\n', '        run: npm run build && cp -r tests dist/\n'), /決められた並び/],
-    ['ビルド後に別の手順を追加', base.replace('      - run: npm run browsers:install:ci\n', '      - run: cp -r tests dist/\n      - run: npm run browsers:install:ci\n'), /決められた並び/],
+    ['ビルド後に別の手順を追加', base.replace('      - name: E2E（dist を対象）\n', '      - run: cp -r tests dist/\n      - name: E2E（dist を対象）\n'), /決められた並び/],
     ['dist:verify を省略', base.replace(/^.*\n.*npm run dist:verify\n/m, ''), /決められた並び/],
     ['E2E を省略', base.replace(/ {6}- name: E2E（dist を対象）\n.*\n.*\n.*\n/, ''), /決められた並び/],
     ['未知の Action を追加（SHA 固定でも不可）', base.replace('      - run: npm ci --ignore-scripts\n', '      - uses: someone/evil-action@0000000000000000000000000000000000000001\n      - run: npm ci --ignore-scripts\n'), /許可されていない Action/],
-    ['許可 Action の SHA 差し替え', base.replace('actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020', 'actions/setup-node@1111111111111111111111111111111111111112'), /SHAが許可リストと異なります/],
+    ['許可 Action の SHA 差し替え', base.replace('actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e', 'actions/setup-node@1111111111111111111111111111111111111112'), /SHAが許可リストと異なります/],
     ['E2E に continue-on-error', base.replace('        run: npm run test:e2e\n', '        run: npm run test:e2e\n        continue-on-error: true\n'), /continue-on-error は使えません/],
     ['E2E の対象をソースに変更', base.replace('        run: npm run test:e2e\n        env:\n          PM_ROOT: dist\n', '        run: npm run test:e2e\n        env:\n          PM_ROOT: .\n'), /PM_ROOT: dist/],
     ['ジョブ単位の env', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    env:\n      PM_ROOT: dist\n'), /許可されていない設定「env」/],
@@ -383,7 +389,7 @@ test('check-workflows（M-05）: CI の検査の省略・抜け道を検出す�
     ['許可外のコマンド', base.replace('      - run: npm run lint\n', '      - run: npm run lint\n      - run: echo hi\n'), /許可されていないコマンド/],
     ['検査コマンドの書き換え（|| true で握りつぶし）', base.replace('      - run: npm run check\n', '      - run: npm run check || true\n'), /許可されていないコマンド/],
     ['未知の Action', base.replace('      - run: npm run lint\n', '      - uses: someone/evil-action@0000000000000000000000000000000000000001\n      - run: npm run lint\n'), /許可されていない Action/],
-    ['公開用 Action を CI で使う', base.replace('      - run: npm run lint\n', '      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e\n      - run: npm run lint\n'), /許可されていない Action/],
+    ['公開用 Action を CI で使う', base.replace('      - run: npm run lint\n', '      - uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128\n      - run: npm run lint\n'), /許可されていない Action/],
     ['secrets の参照', base.replace('      - run: npm run lint\n', '      - run: npm run lint\n        env:\n          T: ${{ secrets.TOKEN }}\n'), /secrets|env/],
   ];
   for (const [label, text, pattern] of mutations) {
@@ -422,7 +428,7 @@ test('check-workflows（r8）: 第三者監査で見逃しが確認された4種
     ['トップレベルの defaults', base.replace('concurrency:\n', 'defaults:\n  run:\n    shell: bash\nconcurrency:\n'), /トップレベルに許可されていないキー「defaults」/],
     ['ジョブの defaults', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    defaults:\n      run:\n        working-directory: dist\n'), /許可されていない設定「defaults」/],
     ['ジョブの strategy', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    strategy:\n      fail-fast: false\n'), /許可されていない設定「strategy」/],
-    ['ジョブの container', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    container: node:22\n'), /許可されていない設定「container」/],
+    ['container の無いジョブ（build）に container', base.replace('    timeout-minutes: 15\n', '    timeout-minutes: 15\n    container: node:22\n'), /ジョブ build に container は付けないでください/],
     ['ジョブの if', base.replace('    timeout-minutes: 40\n', '    timeout-minutes: 40\n    if: false\n'), /許可されていない設定「if」/],
     ['ステップの shell', base.replace('        run: npm run check\n', '        run: npm run check\n        shell: sh -c "exit 0"\n'), /許可されていない設定「shell」/],
     ['ステップの timeout-minutes', base.replace('        run: npm run check\n', '        run: npm run check\n        timeout-minutes: 1\n'), /許可されていない設定「timeout-minutes」/],
@@ -454,13 +460,13 @@ test('check-workflows（1A-4）: 公開物の作成・照合・配信直前の�
   /** @type {[string, string, RegExp][]} */
   const mutations = [
     ['build ジョブで依存を入れる（第三者のコードが公開物の作成前に動く）', base.replace('      - name: 公開物（dist）の作成\n', '      - run: npm ci --ignore-scripts\n      - name: 公開物（dist）の作成\n'), /build ジョブで依存パッケージを入れてはいけません/],
-    ['test ジョブに deployments: read', base.replace('    needs: build\n    steps:', '    needs: build\n    permissions:\n      deployments: read\n    steps:'), /ジョブ単位の permissions は書かないでください/],
+    ['test ジョブに deployments: read', base.replace('    needs: build\n', '    needs: build\n    permissions:\n      deployments: read\n'), /ジョブ単位の permissions は書かないでください/],
     ['公開物の照合を省略', base.replace(digestStep, ''), /決められた並び/],
     ['テスト後の照合を省略', base.replace(lastDigest, ''), /決められた並び/],
     ['照合の期待値をすり替える', base.replace('          PM_EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}\n', '          PM_EXPECTED_DIGEST: 0000\n'), /env は .*PM_EXPECTED_DIGEST/],
     ['build の outputs を書き換える', base.replace('      digest: ${{ steps.digest.outputs.digest }}\n', '      digest: x\n'), /outputs は/],
     ['build の outputs を削除', base.replace('    outputs:\n      digest: ${{ steps.digest.outputs.digest }}\n', ''), /outputs は/],
-    ['test ジョブに outputs を付ける', base.replace('    needs: build\n    steps:', '    needs: build\n    outputs:\n      x: y\n    steps:'), /outputs は付けないで/],
+    ['test ジョブに outputs を付ける', base.replace('    needs: build\n', '    needs: build\n    outputs:\n      x: y\n'), /outputs は付けないで/],
     ['要約のステップの id を変える', base.replace('        id: digest\n', '        id: other\n'), /id は digest/],
     ['deploy の needs から test を外す', base.replace('    needs: [build, test]\n', '    needs: build\n'), /needs: \[build, test\]/],
     ['配信直前の確認を省略', base.replace(deployCheck, ''), /決められた並び/],
@@ -472,7 +478,7 @@ test('check-workflows（1A-4）: 公開物の作成・照合・配信直前の�
     ['build の outputs から公開物の名前を外す', base.replace('      artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}\n', ''), /outputs は/],
     ['deploy ジョブで依存を入れる', base.replace('      - id: deployment\n', '      - run: npm ci --ignore-scripts\n      - id: deployment\n'), /実行してよいコマンドは node scripts\/check-published\.mjs --require・node scripts\/check-artifact\.mjs だけ/],
     ['公開物の ID の照合を省略', base.replace(artifactStep, ''), /決められた並び/],
-    ['公開物の ID の照合を配信の後に回す', base.replace(artifactStep, '').replace(/( {8}uses: actions\/deploy-pages@[0-9a-f]{40} # v4\.0\.5\n)/, `$1${artifactStep}`), /決められた並び/],
+    ['公開物の ID の照合を配信の後に回す', base.replace(artifactStep, '').replace(/( {8}uses: actions\/deploy-pages@[0-9a-f]{40} # v5\.0\.0\n)/, `$1${artifactStep}`), /決められた並び/],
     ['公開物の ID の期待値をすり替える', base.replace('          PM_EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}\n', '          PM_EXPECTED_ARTIFACT_ID: 1\n'), /env は .*PM_EXPECTED_ARTIFACT_ID/],
     ['deploy の actions: read を外す', base.replace('      actions: read\n', ''), /ちょうど5つ/],
     ['deploy に actions: write', base.replace('      actions: read\n', '      actions: write\n'), /ちょうど5つ/],
@@ -514,10 +520,82 @@ test('check-workflows（r8）: CI の同類の見逃しも検出する', () => {
   }
 });
 
+test('check-workflows（第3回）: E2E のコンテナ（Playwright 公式イメージ・digest 固定・root 以外）を崩す変異をすべて検出する', () => {
+  const deploy = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/deploy-pages.yml'), 'utf8');
+  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const image = 'mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27';
+  const block = `    container:\n      image: ${image}\n      options: --user 1001 --shm-size=1g\n`;
+  assert.ok(deploy.includes(block) && ci.includes(block), '現行のワークフローにコンテナの設定が無い');
+  const wrong = /container は image: mcr\.microsoft\.com\/playwright:v1\.63\.0-noble@sha256:[0-9a-f]{64}・options: --user 1001 --shm-size=1g の2つだけ/;
+  /** @type {[string, string, RegExp][]} */
+  const deployMutations = [
+    ['digest を外す（タグだけ）', deploy.replace(`image: ${image}`, 'image: mcr.microsoft.com/playwright:v1.63.0-noble'), wrong],
+    ['digest を差し替える', deploy.replace(`image: ${image}`, `image: ${image.replace('eff16c30', 'aaaaaaaa')}`), wrong],
+    ['別のイメージ', deploy.replace(`image: ${image}`, `image: ${image.replace('mcr.microsoft.com/playwright', 'docker.io/someone/playwright')}`), wrong],
+    ['root で動かす（--user を外す）', deploy.replace('      options: --user 1001 --shm-size=1g\n', '      options: --shm-size=1g\n'), wrong],
+    ['特権を足す', deploy.replace('      options: --user 1001 --shm-size=1g\n', '      options: --user 1001 --shm-size=1g --privileged\n'), wrong],
+    ['options を外す', deploy.replace('      options: --user 1001 --shm-size=1g\n', ''), wrong],
+    ['コンテナに env を足す', deploy.replace('      options: --user 1001 --shm-size=1g\n', '      options: --user 1001 --shm-size=1g\n      env:\n        NODE_OPTIONS: --require ./x.js\n'), wrong],
+    ['options を次の行へ続けて特権を足す（YAML では1つの値としてつながる）', deploy.replace('      options: --user 1001 --shm-size=1g\n', '      options: --user 1001 --shm-size=1g\n        --privileged\n'), wrong],
+    ['コンテナに volumes を足す（深い行）', deploy.replace('      options: --user 1001 --shm-size=1g\n', '      options: --user 1001 --shm-size=1g\n      volumes:\n        - /:/host\n'), wrong],
+    ['test ジョブのコンテナを外す（apt で取得する元の形）', deploy.replace(block, ''), /ジョブ test の container は image: .*現状: なし/],
+    ['1行の container（短い書き方）', deploy.replace(block, `    container: ${image}\n`), wrong],
+    ['deploy ジョブに container', deploy.replace('    timeout-minutes: 10\n', '    timeout-minutes: 10\n    container: node:22\n'), /ジョブ deploy に container は付けないでください/],
+    ['setup-node の npm キャッシュを外す（既定に戻す）', deploy.replace('          package-manager-cache: false\n', ''), /setup-node の入力（with）が許可されたものと違います/],
+    ['setup-node の npm キャッシュを有効にする', deploy.replace('          package-manager-cache: false\n', '          package-manager-cache: true\n'), /setup-node の入力（with）が許可されたものと違います/],
+    ['test ジョブでブラウザを apt で取り直す', deploy.replace('      - name: E2E（dist を対象）\n', '      - run: npm run browsers:install:ci\n      - name: E2E（dist を対象）\n'), /決められた並び/],
+  ];
+  for (const [label, text, pattern] of deployMutations) {
+    assert.notEqual(text, deploy, `${label}: 変異が適用されていない`);
+    expectDeployFailure(label, text, pattern);
+  }
+  /** @type {[string, string, RegExp][]} */
+  const ciMutations = [
+    ['e2e のコンテナを外す', ci.replace(block, ''), /ジョブ e2e の container は image: .*現状: なし/],
+    ['static に container', ci.replace('    timeout-minutes: 15\n', `    timeout-minutes: 15\n${block}`), /ジョブ static に container は付けないでください/],
+    ['e2e でブラウザを apt で取り直す', ci.replace('      - run: npm run build\n      - name: E2E\n', '      - run: npm run browsers:install:ci\n      - run: npm run build\n      - name: E2E\n'), /許可されていないコマンドです: npm run browsers:install:ci/],
+    ['e2e を root で動かす', ci.replace('      options: --user 1001 --shm-size=1g\n', '      options: --user 0 --shm-size=1g\n'), wrong],
+  ];
+  for (const [label, text, pattern] of ciMutations) {
+    assert.notEqual(text, ci, `${label}: 変異が適用されていない`);
+    expectWorkflowFailure(label, text, pattern);
+  }
+});
+
+test('check-workflows（第3回）: コンテナの Playwright の版が package-lock.json と違う・確かめられないときは失敗する', () => {
+  /** @param {(lock: any) => void | 'remove'} change @param {RegExp} pattern */
+  const expectLockFailure = (change, pattern) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfl-'));
+    withDir(dir, () => {
+      fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+      for (const f of ['ci.yml', 'deploy-pages.yml']) fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows', f), path.join(dir, '.github/workflows', f));
+      const lock = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package-lock.json'), 'utf8'));
+      if (change(lock) !== 'remove') fs.writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify(lock));
+      const r = run('check-workflows.mjs', ['--root', dir]);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, pattern);
+    });
+  };
+  expectLockFailure((lock) => { lock.packages['node_modules/playwright'].version = '1.64.0'; }, /コンテナの Playwright の版（1\.63\.0）が package-lock\.json の playwright（1\.64\.0）と違います/);
+  expectLockFailure((lock) => { lock.packages['node_modules/playwright-core'].version = '1.62.0'; }, /package-lock\.json の playwright-core（1\.62\.0）と違います/);
+  expectLockFailure((lock) => { delete lock.packages['node_modules/playwright']; }, /package-lock\.json に playwright の版がありません/);
+  expectLockFailure(() => 'remove', /package-lock\.json が無いので、コンテナの Playwright の版を確かめられません/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfl-'));
+  withDir(dir, () => {
+    fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+    for (const f of ['ci.yml', 'deploy-pages.yml']) fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows', f), path.join(dir, '.github/workflows', f));
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), '{ broken');
+    const r = run('check-workflows.mjs', ['--root', dir]);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /package-lock\.json を読めないので/);
+  });
+});
+
 test('check-workflows: 許可リストに無いワークフローファイルは失敗する', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-wfx-'));
   withDir(dir, () => {
     fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+    seedLock(dir);
     fs.copyFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), path.join(dir, '.github/workflows/ci.yml'));
     fs.writeFileSync(path.join(dir, '.github/workflows/other.yml'), 'name: x\non:\n  push:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: npm run lint\n');
     const r = run('check-workflows.mjs', ['--root', dir]);

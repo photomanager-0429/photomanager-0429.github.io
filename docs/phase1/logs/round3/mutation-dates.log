@@ -1,0 +1,16 @@
+CAUGHT  修正前の Date.parse に戻す（check-published）
+CAUGHT  修正前の Date.parse に戻す（master-data）
+CAUGHT  月の日数を確かめない
+CAUGHT  24 時を受け付ける
+CAUGHT  うるう秒の 60 を受け付ける
+CAUGHT  60 分を受け付ける
+CAUGHT  時差の符号を無視する
+CAUGHT  時差を引かない
+EQUIV   時差の無い日時を受け付ける（等価: 時差が無いと offset が NaN になり、結果も NaN（受け付けない））
+CAUGHT  1970 年より前を受け付ける
+CAUGHT  時差の範囲を確かめない
+CAUGHT  小数秒の桁をそろえない
+CAUGHT  小数点だけを受け付ける
+CAUGHT  文字列以外を確かめない（isRealDate）
+CAUGHT  文字列以外を確かめない（parseTimestamp）
+変異 15 件: 捕まえた 14 件・等価 1 件・見逃し 0 件
