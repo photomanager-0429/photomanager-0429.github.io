@@ -9,12 +9,12 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { readText, exists } from './paths.mjs';
+import { isRealDate } from './dates.mjs';
 
 export const DEFAULT_POSITION_IDS = ['yori', 'chuu', 'hiki'];
 export const EVENT_CATEGORIES = ['通常', 'イベント', 'コラボ'];
 const POSITION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const EVENT_ADD_MAX = 300;
 
 /**
@@ -361,7 +361,7 @@ export function validateMasterData(root, options = {}) {
     for (const field of ['id', 'period', 'work', 'officialName', 'eventName']) {
       if (hasMarkup(/** @type {any} */ (event)[field])) fail(`${where}: ${field} に < > または制御文字が含まれています`);
     }
-    if (event.addedDate !== undefined && event.addedDate !== '' && (!DATE_PATTERN.test(event.addedDate) || Number.isNaN(Date.parse(event.addedDate)))) {
+    if (event.addedDate !== undefined && event.addedDate !== '' && !isRealDate(event.addedDate)) {
       fail(`${where}: addedDate が YYYY-MM-DD の実在日ではありません: ${event.addedDate}`);
     }
     if (event.officialUrl) {

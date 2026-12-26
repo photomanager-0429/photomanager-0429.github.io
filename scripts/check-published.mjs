@@ -58,6 +58,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveRoot, report, EXIT } from './lib/paths.mjs';
 import { loadMasterData, makeBaseline, validateMasterData } from './lib/master-data.mjs';
+import { parseTimestamp } from './lib/dates.mjs';
 
 const LABEL = '公開版との比較';
 const RANGE_LABEL = '未公開の追加との比較';
@@ -179,8 +180,8 @@ const DEPLOY_STATES = new Set(['ERROR', 'FAILURE', 'INACTIVE', 'IN_PROGRESS', 'P
 const isId = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 /** @param {unknown} v @returns {v is number} */
 const isCount = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
-/** @param {unknown} v */
-const timeOf = (v) => (typeof v === 'string' && v ? Date.parse(v) : NaN);
+/** 日時は形と範囲を厳しく確かめて読む（Date.parse の補正・環境の時間帯に頼らない。第三者監査 P1-R2-L05）。 @param {unknown} v */
+const timeOf = (v) => parseTimestamp(v);
 /** @param {number} t */
 const iso = (t) => new Date(t).toISOString();
 

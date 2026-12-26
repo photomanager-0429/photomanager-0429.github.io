@@ -23,6 +23,7 @@
     "build": "node scripts/build-dist.mjs",
     "dist:verify": "node scripts/verify-dist.mjs",
     "dist:digest": "node scripts/dist-digest.mjs",
+    "repo:manifest": "node scripts/repo-manifest.mjs",
     "artifact:check": "node scripts/check-artifact.mjs",
     "published:check": "node scripts/check-published.mjs --require",
     "test:unit": "node tests/unit-audit.cjs",

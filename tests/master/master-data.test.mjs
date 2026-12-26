@@ -171,6 +171,12 @@ test('検出: 不正なカテゴリ・色・日付', () => {
   });
   assert.ok(hasError(r, /category が不正/) && hasError(r, /addedDate/) && hasError(r, /accent/));
 });
+test('検出: 存在しない日付の addedDate（Date.parse は補正して通してしまう・L05）', () => {
+  for (const bad of ['2026-02-30', '2027-02-29', '2026-04-31']) {
+    const r = mutated((d) => editJson(d, 'events.json', (j) => { eventsOf(j)[1].addedDate = bad; }));
+    assert.ok(hasError(r, new RegExp(`addedDate が YYYY-MM-DD の実在日ではありません: ${bad}`)), bad);
+  }
+});
 test('検出: 既存IDの意図しない変更・削除（基準との比較）', () => {
   const r1 = mutated((d) => editJson(d, 'events.json', (j) => { eventsOf(j)[0].id = 'renamed-event'; }));
   assert.ok(hasError(r1, /既存のイベントID「.+」が消えました/));

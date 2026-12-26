@@ -1,0 +1,6 @@
+
+> equal-love-photo-manager@1.1.14 dist:verify
+> node scripts/verify-dist.mjs
+
+照合したファイル: 21
+OK    公開直前の dist 検証: エラー0件・警告0件

@@ -1,0 +1,6 @@
+
+> equal-love-photo-manager@1.1.14 typecheck
+> tsc -p tsconfig.json && node scripts/typecheck-runtime.mjs
+
+指摘 263 件（コード別: {"TS2339":253,"TS2322":8,"TS2345":1,"TS2551":1}）
+OK    ランタイムの型チェック: エラー0件・警告0件

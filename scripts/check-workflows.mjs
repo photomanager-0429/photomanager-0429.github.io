@@ -10,7 +10,8 @@
  *
  * 各ワークフローの「あるべき姿」を下の SPEC に完全に書き下し、実物と1項目ずつ照合する:
  *  - ファイル（ci.yml・deploy-pages.yml だけ）、トップレベルのキー、トリガー、concurrency
- *  - ジョブの集合（過不足なし）、ジョブの設定（runs-on・timeout-minutes・needs・permissions・environment・outputs）
+ *  - ジョブの集合（過不足なし）、ジョブの設定（runs-on・timeout-minutes・needs・permissions・environment・outputs・container）
+ *  - E2E のジョブのコンテナ（第3回）: Playwright 公式イメージを digest で固定し、--user 1001 で動かす。版は package-lock.json と一致
  *  - ステップの並び（欠落・重複・順序の入れ替え・追加をすべて検出）と、各ステップの設定
  *    （Action は名前と完全なコミットSHAの組、with・env・if・continue-on-error・id の値まで固定）
  *  - permissions: トップレベルは contents: read だけ。ジョブ単位は SPEC に書いたものと完全一致
@@ -32,12 +33,20 @@ const DEPLOY_JOB = 'deploy';
 
 /** 許可する Action（名前 → 完全なコミットSHA）。版を上げるときはここと各ワークフローを同時に更新する。 */
 const ACTIONS = Object.freeze({
-  'actions/checkout': '11bd71901bbe5b1630ceea73d27597364c9af683', // v4.2.2
-  'actions/setup-node': '49933ea5288caeca8642d1e84afbd3f7d6820020', // v4.4.0
-  'actions/upload-artifact': 'ea165f8d65b6e75b540449e92b4886f43607fa02', // v4.6.2
-  'actions/upload-pages-artifact': '7b1f4a764d45c48632c6b24a0339c27f5614fb0b', // v4.0.0
-  'actions/deploy-pages': 'd6db90164ac5ed86f2b6aed7e0febac5b3c0c03e', // v4.0.5
+  // 第3回: Node 24 で動く版へ更新（GitHub は Node 20 を 2026-09 に廃止。SHA の出どころと確認方法は docs/phase0/UNVERIFIED.md U-39）
+  'actions/checkout': 'df4cb1c069e1874edd31b4311f1884172cec0e10', // v6.0.3
+  'actions/setup-node': '48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e', // v6.4.0
+  'actions/upload-artifact': '043fb46d1a93c77aae656e7c1c64a875d1fc6a0a', // v7.0.1
+  'actions/upload-pages-artifact': 'fc324d3547104276b827a68afc52ff2a11cc49c9', // v5.0.0
+  'actions/deploy-pages': 'cd2ce8fcbc39b97be8ca5fce6e763baed58fa128', // v5.0.0
 });
+/**
+ * E2E を動かすコンテナ（第3回）。Playwright 公式イメージを digest で固定し、root では動かさない。
+ * イメージの版は package-lock.json の playwright と一致しなければならない（ブラウザの版がずれると E2E が動かない）。
+ */
+export const PLAYWRIGHT_IMAGE = 'mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27';
+const CONTAINER = Object.freeze({ image: PLAYWRIGHT_IMAGE, options: '--user 1001 --shm-size=1g' });
+const IMAGE_PATTERN = /^mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-noble@sha256:[0-9a-f]{64}$/;
 /** ファイルごとに使ってよい Action。 */
 const ACTIONS_BY_FILE = Object.freeze({
   [CI_FILE]: ['actions/checkout', 'actions/setup-node', 'actions/upload-artifact'],
@@ -56,11 +65,12 @@ const DEPLOY_RUNS = ['node scripts/check-published.mjs --require', 'node scripts
 
 /**
  * @typedef {{sig: string, with?: Record<string, string>, deepWith?: boolean, env?: Record<string, string>, if?: string, coe?: string, id?: string}} StepSpec
- * @typedef {{permissions?: Record<string, string>, needs?: string, environment?: Record<string, string>, outputs?: Record<string, string>, steps: StepSpec[]}} JobSpec
+ * @typedef {{permissions?: Record<string, string>, needs?: string, environment?: Record<string, string>, outputs?: Record<string, string>, container?: Record<string, string>, steps: StepSpec[]}} JobSpec
  * @typedef {{triggers: Record<string, string[]>, concurrency: Record<string, string>, jobs: Record<string, JobSpec>}} FileSpec
  */
 const CHECKOUT = { sig: 'uses:actions/checkout', with: { 'persist-credentials': 'false' } };
-const SETUP_NODE = { sig: 'uses:actions/setup-node', with: { 'node-version-file': '.nvmrc' } };
+// package-manager-cache: false: setup-node v5 以降は条件しだいで npm のキャッシュを自動で使うので、明示して止める（キャッシュ経由の改ざんを避ける）
+const SETUP_NODE = { sig: 'uses:actions/setup-node', with: { 'node-version-file': '.nvmrc', 'package-manager-cache': 'false' } };
 
 /** @type {Record<string, FileSpec>} */
 const SPEC = {
@@ -86,11 +96,11 @@ const SPEC = {
       },
       e2e: {
         needs: 'static',
+        container: CONTAINER,
         steps: [
           CHECKOUT, SETUP_NODE,
           { sig: 'run:test -f package-lock.json' },
           { sig: 'run:npm ci --ignore-scripts' },
-          { sig: 'run:npm run browsers:install:ci' },
           { sig: 'run:npm run build' },
           { sig: 'run:npm run test:e2e', env: DIST_ENV },
           { sig: 'run:npm run test:e2e:webkit', env: DIST_ENV },
@@ -121,6 +131,7 @@ const SPEC = {
       // test: 依存を入れて検査・テストする。公開物は build のものと要約で照合する（トークン・追加の権限なし）
       test: {
         needs: 'build',
+        container: CONTAINER,
         steps: [
           CHECKOUT, SETUP_NODE,
           { sig: 'run:npm ci --ignore-scripts' },
@@ -132,7 +143,6 @@ const SPEC = {
           { sig: 'run:npm run test:static' },
           { sig: 'run:npm run build' },
           { sig: 'run:npm run dist:digest -- --expect', env: DIGEST_ENV },
-          { sig: 'run:npm run browsers:install:ci' },
           { sig: 'run:npm run test:e2e', env: DIST_ENV },
           { sig: 'run:npm run test:e2e:webkit', env: DIST_ENV },
           { sig: 'run:npm run test:security', env: DIST_ENV },
@@ -164,7 +174,7 @@ const CI_REQUIRED = ['npm ci --ignore-scripts', 'npm audit --audit-level=high', 
 const CI_ALLOWED_RUNS = Object.values(SPEC[CI_FILE].jobs).flatMap((j) => j.steps.filter((s) => s.sig.startsWith('run:')).map((s) => s.sig.slice(4)));
 
 const TOP_KEYS = ['name', 'on', 'permissions', 'concurrency', 'jobs'];
-const JOB_KEYS = ['name', 'runs-on', 'timeout-minutes', 'needs', 'permissions', 'environment', 'outputs', 'steps'];
+const JOB_KEYS = ['name', 'runs-on', 'timeout-minutes', 'needs', 'permissions', 'environment', 'outputs', 'container', 'steps'];
 const STEP_KEYS = ['name', 'id', 'uses', 'with', 'run', 'env', 'if', 'continue-on-error'];
 
 const indentOf = (/** @type {string} */ line) => line.length - line.trimStart().length;
@@ -323,6 +333,29 @@ function findDuplicateKeys(lines) {
 /** @param {Record<string, string>} a @param {Record<string, string>} b */
 const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
+/**
+ * コンテナのイメージの Playwright の版が、package-lock.json の playwright と一致するか（第3回）。
+ * @param {string} root
+ * @returns {string[]} 問題
+ */
+export function checkPlaywrightImage(root) {
+  const m = IMAGE_PATTERN.exec(PLAYWRIGHT_IMAGE);
+  if (!m) return [`コンテナのイメージの形が正しくありません（mcr.microsoft.com/playwright:v<版>-noble@sha256:<64桁> だけ）: ${PLAYWRIGHT_IMAGE}`];
+  const lockPath = path.join(root, 'package-lock.json');
+  if (!fs.existsSync(lockPath)) return ['package-lock.json が無いので、コンテナの Playwright の版を確かめられません'];
+  /** @type {any} */ let lock;
+  try { lock = JSON.parse(fs.readFileSync(lockPath, 'utf8')); } catch (error) {
+    return [`package-lock.json を読めないので、コンテナの Playwright の版を確かめられません（${error instanceof Error ? error.message : String(error)}）`];
+  }
+  const problems = [];
+  for (const name of ['playwright', 'playwright-core']) {
+    const version = lock?.packages?.[`node_modules/${name}`]?.version;
+    if (typeof version !== 'string') problems.push(`package-lock.json に ${name} の版がありません（コンテナの版と照合できない）`);
+    else if (version !== m[1]) problems.push(`コンテナの Playwright の版（${m[1]}）が package-lock.json の ${name}（${version}）と違います。イメージのタグと digest を ${version} のものに更新してください（ブラウザの版がずれると E2E が動かない）`);
+  }
+  return problems;
+}
+
 /** @param {string} root */
 export function checkWorkflows(root) {
   /** @type {string[]} */ const errors = [];
@@ -455,6 +488,14 @@ export function checkWorkflows(root) {
         if (!o || o.inline || !sameMap(o.entries, jspec.outputs)) err(`ジョブ ${job.name} の outputs は ${JSON.stringify(jspec.outputs)} にしてください（公開物の要約の受け渡し。現状: ${o ? JSON.stringify(o.entries) : 'なし'}）`);
       } else if (oIndex >= 0) err(`ジョブ ${job.name} に outputs は付けないでください`);
 
+      // container（E2E を動かすジョブだけ。イメージ・起動の設定は SPEC と完全一致。第3回）
+      const cIndex = lines.findIndex((l, i) => i > job.start && i < job.end && /^ {4}container:/.test(l));
+      if (jspec.container) {
+        const c = cIndex < 0 ? null : readBlock(lines, cIndex);
+        const deeper = c ? lines.slice(cIndex + 1, c.end).some((l) => l.trim() && indentOf(l) > 6) : false;
+        if (!c || c.inline || deeper || !sameMap(c.entries, jspec.container)) err(`ジョブ ${job.name} の container は image: ${jspec.container.image}・options: ${jspec.container.options} の2つだけにしてください（Playwright 公式イメージを digest で固定し、root では動かさない。env・credentials・volumes・ports などは不可。現状: ${c ? JSON.stringify(c.entries) : 'なし'}${c && c.inline ? ` ${c.inline}` : ''}）`);
+      } else if (cIndex >= 0) err(`ジョブ ${job.name} に container は付けないでください（E2E を動かすジョブだけ）`);
+
       // steps
       const { steps, found } = parseSteps(lines, job.start, job.end);
       if (!found || !steps.length) { err(`ジョブ ${job.name} の steps を解析できませんでした`); continue; }
@@ -547,6 +588,7 @@ export function checkWorkflows(root) {
       for (const cmd of CI_REQUIRED) if (!runsInFile.has(cmd)) err(`CI に必須の手順がありません: ${cmd}（検査の省略防止）`);
     }
   }
+  errors.push(...checkPlaywrightImage(root));
   if (!files.includes(CI_FILE)) errors.push(`${CI_FILE} がありません`);
   if (!files.includes(DEPLOY_FILE)) warnings.push(`${DEPLOY_FILE} がありません（公開しない構成）`);
   return { errors: [...new Set(errors)], warnings, files: files.length };
