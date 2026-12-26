@@ -41,6 +41,20 @@ for (const value of [...LENIENT, ...BROKEN]) {
   });
 }
 
+test('dates: 1970 年より前かどうかは UTC に直してから判定する（第三者監査 P1-R3-L03）', () => {
+  // 監査の再現ケース: その土地では 1970 年でも、UTC では 1969 年
+  assert.ok(Number.isNaN(parseTimestamp('1970-01-01T00:00:00+01:00')), '1970-01-01T00:00:00+01:00 は UTC で 1969-12-31T23:00:00Z');
+  assert.ok(Number.isNaN(parseTimestamp('1970-01-01T00:59:59.999+01:00')));
+  assert.ok(Number.isNaN(parseTimestamp('1970-01-01T08:59:59+09:00')));
+  assert.equal(parseTimestamp('1970-01-01T01:00:00+01:00'), 0, 'UTC でちょうど 1970-01-01T00:00:00Z');
+  assert.equal(parseTimestamp('1970-01-01T00:00:00Z'), 0);
+  // 逆に、その土地では 1969 年でも、UTC で 1970 年なら受け付ける
+  assert.equal(parseTimestamp('1969-12-31T23:00:00-01:00'), 0);
+  assert.ok(Number.isNaN(parseTimestamp('1969-12-31T22:59:59-01:00')));
+  assert.ok(Number.isNaN(parseTimestamp('1969-12-30T23:00:00-23:59')), '1969-12-31 より前の日付は時差があっても 1970 年にならない');
+  assert.ok(Number.isNaN(parseTimestamp('1968-12-31T23:00:00-01:00')));
+});
+
 test('dates: 文字列でないものは NaN', () => {
   for (const value of [null, undefined, 0, 1797382800000, {}, [], new Date(), ['2026-12-16T01:23:45Z']]) assert.ok(Number.isNaN(parseTimestamp(value)), String(value));
 });

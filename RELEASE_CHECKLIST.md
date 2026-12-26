@@ -43,15 +43,17 @@
 
 監査を通ったのは「Claude が納品した全体 ZIP」です。リポジトリに届いた中身がそれと同じであることを、マージの前と後に全件で確かめます。照合のコマンドは `npm run repo:manifest`（`docs/CI.md`「反映の照合」）。
 
-- [ ] 【自動】納品のとき、Claude が全体 ZIP の一覧・一覧の要約・git のツリー番号を作り、監査依頼書に書いた（`npm run repo:manifest -- <全体 ZIP> --out <一覧>`）。全体 ZIP には `package-lock.json` も入れる（第3回から。別扱いにしない）
+**必須の照合は、監査済みの全体 ZIP と GitHub の Download ZIP を直接比べます**（第三者監査 P1-R3-M01）。SHA-256 の一覧ファイルには実行権限が無く、一覧との照合では実行権限だけの違いを見つけられないためです。一覧ファイルは、`sha256sum -c` などで中身を確かめるための補助として残します（照合に使うと、`WARN 実行権限は比べていません` が出ます）。
+
+- [ ] 【自動】納品のとき、Claude が全体 ZIP を作り、その一覧（補助）・一覧の要約・git のツリー番号を、監査依頼書に書いた（`npm run repo:manifest -- <全体 ZIP> --out <一覧>`）。全体 ZIP には `package-lock.json` も入れる（第3回から。別扱いにしない）。照合に使う全体 ZIP は、監査を通ったものと同じファイルであること（一覧の要約とツリー番号で確かめる）
 - [ ] 【手動】アップロードの前に、コミット先が **PR のブランチ**であることを確かめた（main ではない）。`.github` の中のファイルは別にアップロードし、行数を確かめた
-- [ ] 【自動】アップロードの後、PR のブランチの Download ZIP（ブランチを選んでから Code → Download ZIP）を、監査済みの一覧と照合した: `npm run repo:manifest -- --compare <監査済みの一覧> <ブランチの ZIP>`。**終了コードが 0 でなければマージしない**（不足・余分・内容の不一致・実行権限の違い・重複・大文字小文字・衝突がどれも 0 件）
+- [ ] 【自動】アップロードの後、PR のブランチの Download ZIP（ブランチを選んでから Code → Download ZIP）を、**監査済みの全体 ZIP** と照合した: `npm run repo:manifest -- --compare <監査済みの全体 ZIP> <ブランチの ZIP>`。**終了コードが 0 でなければマージしない**（不足・余分・内容の不一致・実行権限の違い・重複・大文字小文字・衝突がどれも 0 件で、git のツリー番号も一致し、`WARN 実行権限は比べていません` が出ていないこと）
 - [ ] 【手動】次の3つの番号を記録した。**PR の head**（ブランチの最後のコミット。ブランチの ZIP のコメントにも出る）、**base**（main の基準のコミット）、**CI が検査した仮のマージコミット**（CI の実行の checkout のログ「HEAD is now at …」）。CI が検査するのは head を main に合わせた仮のマージコミットなので、head とは番号が違う。照合したのは head
 - [ ] 【手動】照合の後に PR のブランチへコミットが増えたら、照合をやり直した。main が先に進んだら（衣装の追加など）、CI を再実行して合わせた結果を検査し直した。監査の後にコードが変わったら、監査し直した
 - [ ] 【手動】マージは「Create a merge commit」で行った
-- [ ] 【自動】マージの後、main の Download ZIP を照合した。main が base から進んでいなければ一致（0）。進んでいた場合は、main で増えた分（衣装のデータなど）だけが違いとして出ることを確かめた
+- [ ] 【自動】マージの後、main の Download ZIP を、**監査済みの全体 ZIP** と照合した（`npm run repo:manifest -- --compare <監査済みの全体 ZIP> <main の ZIP>`）。main が base から進んでいなければ一致（0）。進んでいた場合は、main で増えた分（衣装のデータなど）だけが違いとして出ることを確かめた
 - [ ] 【手動】公開（Actions の Deploy）の実行が対象にしたコミットが、マージのコミットであることを確かめた
-- [ ] 【試行】git のツリー番号: 監査済みの一覧と一緒に出したツリー番号と、PR の head のツリー番号（`https://api.github.com/repos/photomanager-0429/photomanager-0429.github.io/commits/<head の番号>` の `commit.tree.sha`）を記録した。ZIP の照合と同じ結論になることを確かめるまでは、ZIP の照合の代わりにしない（`docs/phase0/UNVERIFIED.md` U-38）
+- [ ] 【試行】git のツリー番号: 監査済みの全体 ZIP のツリー番号と、PR の head のツリー番号（`https://api.github.com/repos/photomanager-0429/photomanager-0429.github.io/commits/<head の番号>` の `commit.tree.sha`）を記録した。ZIP の照合と同じ結論になることを確かめるまでは、ZIP の照合の代わりにしない（`docs/phase0/UNVERIFIED.md` U-38）
 
 ## D. 公開後（本番URL）
 
@@ -75,7 +77,7 @@
 | E2E（Chromium・ソースと dist） | 成功・失敗・todo の件数 |
 | E2E（WebKit・CI） | 成功・失敗の件数（PR の CI の「E2E・WebKit」。Service Worker・オフラインは対象外） |
 | 第三者監査（公開前） | 点数・条件・指摘への対応 |
-| 反映の照合（C2） | 監査済みの一覧の要約・ツリー番号、ブランチの ZIP の照合結果、head・base・CI の仮のマージコミットの番号、マージ後の main の照合結果 |
+| 反映の照合（C2） | 監査済みの全体 ZIP の一覧の要約・ツリー番号、ブランチの ZIP と全体 ZIP の照合結果、head・base・CI の仮のマージコミットの番号、マージ後の main の照合結果 |
 | 公開（Actions の Deploy） | 実行番号・コミット・結果。deploy ジョブのログで「配信直前の公開版との比較」と「配信する公開物の照合」が OK であること |
 | iPhone 実機（公開後。Safari とホーム画面の PWA） | 更新バナー・データの保持・オフライン（`docs/phase0/DEVICE_CHECKS.md` と、1A-1 の比較基準との照合） |
 | ロールバックの準備 | 戻す先の版（`docs/ROLLBACK.md` の手順。新しい版番号で出し直す） |

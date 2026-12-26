@@ -4,8 +4,9 @@
  *
  * ファイルを展開せず、メモリ上で中身を取り出す（展開先の外へ書き出す危険が無い）。
  * 対応: 無圧縮(0)・deflate(8)。次は「読めない」として止める（fail closed）:
- *   暗号化・ZIP64・複数ディスク・未対応の圧縮方式・シンボリックリンク・
- *   中央ディレクトリとローカルヘッダの名前の食い違い・CRC32 の不一致・大きさの不一致・
+ *   暗号化（中央ディレクトリ・ローカルヘッダのどちらか）・ZIP64・複数ディスク・未対応の圧縮方式・シンボリックリンク・
+ *   中央ディレクトリとローカルヘッダの食い違い（名前・フラグ・圧縮方式・CRC32・大きさ。ディレクトリの項目も確かめる）・
+ *   CRC32 の不一致・大きさの不一致・
  *   危険なパス（絶対パス・ドライブ名・'..'・'.'・空の区切り・'\'・NUL）・UTF-8 の印の無い非 ASCII の名前。
  * 重複したパスは止めずにそのまま返す（重複の検出は呼び出し側の照合で「問題」として報告する）。
  */
@@ -113,16 +114,26 @@ export function readZipBuffer(buf) {
     const mode = host === HOST_UNIX ? external >>> 16 : 0;
     const type = mode & S_IFMT;
     if (type !== 0 && type !== S_IFREG && type !== S_IFDIR) throw new ZipReadError(`通常のファイルでない項目（シンボリックリンクなど）には対応していません: ${name}`);
+
+    // ローカルヘッダが中央ディレクトリと一致することを、ファイルとディレクトリの両方で確かめる（第三者監査 P1-R3-L01）。
+    // GitHub の Download ZIP は、両方が同じ値で、データ記述子（フラグ 0x8）も使わない。
+    if (localOffset + 30 > cdOffset || buf.readUInt32LE(localOffset) !== SIG_LOCAL) throw new ZipReadError(`ローカルヘッダが不正です: ${name}`);
+    const localFlags = buf.readUInt16LE(localOffset + 6);
+    const localNameLen = buf.readUInt16LE(localOffset + 26);
+    const localExtraLen = buf.readUInt16LE(localOffset + 28);
+    if (localOffset + 30 + localNameLen + localExtraLen > cdOffset) throw new ZipReadError(`ローカルヘッダが範囲外です: ${name}`);
+    if (!buf.subarray(localOffset + 30, localOffset + 30 + localNameLen).equals(nameBytes)) throw new ZipReadError(`中央ディレクトリとローカルヘッダで名前が違います: ${name}`);
+    if (localFlags & 0x1) throw new ZipReadError(`暗号化された項目には対応していません（ローカルヘッダ）: ${name}`);
+    if (localFlags !== flags) throw new ZipReadError(`中央ディレクトリとローカルヘッダでフラグが違います: ${name}`);
+    if (buf.readUInt16LE(localOffset + 8) !== method) throw new ZipReadError(`中央ディレクトリとローカルヘッダで圧縮方式が違います: ${name}`);
+    if (!(flags & 0x8) && (buf.readUInt32LE(localOffset + 14) !== crc || buf.readUInt32LE(localOffset + 18) !== compSize || buf.readUInt32LE(localOffset + 22) !== size)) {
+      throw new ZipReadError(`中央ディレクトリとローカルヘッダで CRC32・大きさが違います: ${name}`);
+    }
     if (isDirName || type === S_IFDIR) {
       if (!isDirName || compSize !== 0 || size !== 0) throw new ZipReadError(`ディレクトリの項目が不正です: ${name}`);
       directories.push(path);
       continue;
     }
-
-    if (localOffset + 30 > cdOffset || buf.readUInt32LE(localOffset) !== SIG_LOCAL) throw new ZipReadError(`ローカルヘッダが不正です: ${name}`);
-    const localNameLen = buf.readUInt16LE(localOffset + 26);
-    const localExtraLen = buf.readUInt16LE(localOffset + 28);
-    if (!buf.subarray(localOffset + 30, localOffset + 30 + localNameLen).equals(nameBytes)) throw new ZipReadError(`中央ディレクトリとローカルヘッダで名前が違います: ${name}`);
     const start = localOffset + 30 + localNameLen + localExtraLen;
     if (start + compSize > cdOffset) throw new ZipReadError(`データが範囲外です: ${name}`);
     totalBytes += size;

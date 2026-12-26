@@ -28,7 +28,7 @@ const FIXTURE_TREE = '83b3e19a33a29e5d47f52588f9ff63c3f84876bc';
 
 /**
  * 試験用の ZIP を作る。
- * @param {{name: string, data?: string|Buffer, mode?: number, host?: number, method?: number, flags?: number, crc?: number, localName?: string, dir?: boolean}[]} items
+ * @param {{name: string, data?: string|Buffer, mode?: number, host?: number, method?: number, flags?: number, crc?: number, localName?: string, dir?: boolean, localFlags?: number, localMethod?: number, localCrc?: number, localSize?: number}[]} items
  * @param {{comment?: string, trailing?: Buffer, total?: number}} [options]
  */
 function makeZip(items, options = {}) {
@@ -42,8 +42,8 @@ function makeZip(items, options = {}) {
     const flags = (item.flags ?? 0) | (/[^\x00-\x7f]/.test(item.name) ? 0x800 : 0);
     const localName = Buffer.from(item.localName ?? item.name);
     const l = Buffer.alloc(30);
-    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(flags, 6); l.writeUInt16LE(method, 8);
-    l.writeUInt32LE(crc, 14); l.writeUInt32LE(body.length, 18); l.writeUInt32LE(plain.length, 22); l.writeUInt16LE(localName.length, 26);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(item.localFlags ?? flags, 6); l.writeUInt16LE(item.localMethod ?? method, 8);
+    l.writeUInt32LE(item.localCrc ?? crc, 14); l.writeUInt32LE(body.length, 18); l.writeUInt32LE(item.localSize ?? plain.length, 22); l.writeUInt16LE(localName.length, 26);
     locals.push(l, localName, body);
     const c = Buffer.alloc(46);
     c.writeUInt32LE(0x02014b50, 0); c.writeUInt8(20, 4); c.writeUInt8(item.host ?? 3, 5); c.writeUInt16LE(20, 6); c.writeUInt16LE(flags, 8); c.writeUInt16LE(method, 10);
@@ -153,7 +153,7 @@ test('manifest: ZIP の重複したパス・大文字小文字だけが違うパ
   assert.deepEqual(dup.duplicates, ['a.txt']);
   assert.equal(dup.treeId, null, '重複があればツリー番号は計算しない');
   const cased = analyze(loadSource(zipFile(makeZip([{ name: 'r/Data/x.json', data: '1' }, { name: 'r/data/x.json', data: '1' }]))));
-  assert.deepEqual(cased.caseCollisions, [['Data/x.json', 'data/x.json']]);
+  assert.deepEqual(cased.caseCollisions, [['Data', 'data'], ['Data/x.json', 'data/x.json']], '途中のフォルダも報告する');
   const clash = analyze(loadSource(zipFile(makeZip([{ name: 'r/a', data: '1' }, { name: 'r/a/b.txt', data: '2' }]))));
   assert.deepEqual(clash.conflicts, ['a']);
   const r = compare(dup, analyze(loadSource(zipFile(makeZip([{ name: 'r/a.txt', data: '1' }, { name: 'r/b.txt', data: 'b' }])))));
@@ -246,6 +246,77 @@ test('manifest: ディレクトリはルート直下の手元だけのフォル�
   assert.match(source.notes.join('\n'), /node_modules\//);
   fs.symlinkSync(path.join(root, 'a.txt'), path.join(root, 'link.txt'));
   assert.throws(() => loadSource(root), /シンボリックリンク/);
+});
+
+// 第三者監査（第3回）の再現ケース。どれも終了コード 0 になってはいけない。
+test('zip（P1-R3-L01）: ローカルヘッダだけの暗号化・名前・フラグ・圧縮方式・CRC32・大きさの食い違いは止める（ディレクトリの項目も）', () => {
+  /** @type {[string, Buffer, RegExp][]} */
+  const cases = [
+    ['ローカルヘッダだけに暗号化フラグ（監査の再現ケース）', makeZip([{ name: 'a.txt', data: 'abc', localFlags: 1 }]), /暗号化された項目には対応していません（ローカルヘッダ）/],
+    ['ディレクトリのローカルヘッダの名前が違う（監査の再現ケース）', makeZip([{ name: 'd/', dir: true, localName: 'e/' }, { name: 'd/a.txt', data: 'x' }]), /中央ディレクトリとローカルヘッダで名前が違います: d\//],
+    ['ディレクトリのローカルヘッダだけに暗号化フラグ', makeZip([{ name: 'd/', dir: true, localFlags: 1 }]), /暗号化された項目には対応していません（ローカルヘッダ）: d\//],
+    ['フラグが違う（UTF-8 の印だけ）', makeZip([{ name: 'a.txt', data: 'abc', localFlags: 0x800 }]), /フラグが違います/],
+    ['圧縮方式が違う', makeZip([{ name: 'a.txt', data: 'abc', localMethod: 0 }]), /圧縮方式が違います/],
+    ['CRC32 が違う', makeZip([{ name: 'a.txt', data: 'abc', localCrc: 1 }]), /CRC32・大きさが違います/],
+    ['大きさが違う', makeZip([{ name: 'a.txt', data: 'abc', localSize: 99 }]), /CRC32・大きさが違います/],
+  ];
+  for (const [label, buf, pattern] of cases) assert.throws(() => readZipBuffer(buf), pattern, label);
+  // データ記述子（フラグ 0x8）を使う ZIP は、ローカルヘッダの CRC32・大きさが 0 でも、中央ディレクトリの値で確かめて読む（互換性）
+  const streamed = readZipBuffer(makeZip([{ name: 'a.txt', data: 'abc', flags: 0x8, localCrc: 0, localSize: 0 }]));
+  assert.equal(streamed.files[0].data.toString(), 'abc');
+});
+
+test('manifest（P1-R3-L01）: 同じ名前のファイルと空のフォルダが共存すれば、衝突として報告する', async () => {
+  const both = analyze(loadSource(zipFile(makeZip([{ name: 'r/a', data: '1' }, { name: 'r/a/', dir: true }, { name: 'r/b.txt', data: 'b' }]))));
+  assert.deepEqual(both.conflicts, ['a']);
+  assert.equal(both.treeId, null);
+  const under = analyze(loadSource(zipFile(makeZip([{ name: 'r/a', data: '1' }, { name: 'r/a/x/', dir: true }]))));
+  assert.deepEqual(under.conflicts, ['a'], '空のフォルダの途中がファイルと同じ名前');
+  const cli = await run([zipFile(makeZip([{ name: 'r/a', data: '1' }, { name: 'r/a/', dir: true }]))]);
+  assert.equal(cli.code, 1, cli.out);
+  assert.match(cli.out, /ERROR ファイルとフォルダが同じ名前（この元）: a/);
+});
+
+test('manifest（P1-R3-L02）: 途中のフォルダを含めて、大文字・小文字だけが違う名前を報告する', async () => {
+  const dirs = analyze(loadSource(zipFile(makeZip([{ name: 'r/Foo/a.txt', data: '1' }, { name: 'r/foo/b.txt', data: '2' }]))));
+  assert.deepEqual(dirs.caseCollisions, [['Foo', 'foo']], '監査の再現ケース: Foo/a.txt と foo/b.txt');
+  const fileAndDir = analyze(loadSource(zipFile(makeZip([{ name: 'r/Foo', data: '1' }, { name: 'r/foo/a.txt', data: '2' }]))));
+  assert.deepEqual(fileAndDir.caseCollisions, [['Foo', 'foo']], '監査の再現ケース: Foo と foo/a.txt');
+  const deep = analyze(loadSource(zipFile(makeZip([{ name: 'r/x/Y/z/a.txt', data: '1' }, { name: 'r/x/y/z/b.txt', data: '2' }]))));
+  assert.deepEqual(deep.caseCollisions, [['x/Y', 'x/y'], ['x/Y/z', 'x/y/z']]);
+  const emptyDir = analyze(loadSource(zipFile(makeZip([{ name: 'r/Foo/', dir: true }, { name: 'r/foo/a.txt', data: '2' }]))));
+  assert.deepEqual(emptyDir.caseCollisions, [['Foo', 'foo']], '空のフォルダの項目も数える');
+  for (const [name, items] of /** @type {const} */ ([['Foo/a.txt と foo/b.txt', [{ name: 'r/Foo/a.txt', data: '1' }, { name: 'r/foo/b.txt', data: '2' }]], ['Foo と foo/a.txt', [{ name: 'r/Foo', data: '1' }, { name: 'r/foo/a.txt', data: '2' }]]])) {
+    const cli = await run([zipFile(makeZip([...items]))]);
+    assert.equal(cli.code, 1, `${name}: ${cli.out}`);
+    assert.match(cli.out, /ERROR 大文字・小文字だけが違うパス（この元。Windows では同じファイルになる）: Foo と foo/);
+  }
+});
+
+test('manifest: GitHub の Download ZIP と同じ形（全フォルダの項目つき）は、問題なしで読み、ツリー番号も変わらない', () => {
+  const items = [{ name: 'repo-main/', dir: true }, { name: 'repo-main/b/', dir: true }, { name: 'repo-main/e/', dir: true }, { name: 'repo-main/e/f/', dir: true }, ...fixtureZipItems()];
+  const a = analyze(loadSource(zipFile(makeZip(items))));
+  assert.deepEqual([a.duplicates, a.caseCollisions, a.conflicts], [[], [], []]);
+  assert.equal(a.treeId, FIXTURE_TREE);
+  // 先頭のフォルダの外にフォルダの項目があれば、先頭のフォルダは取り除かない
+  const outside = loadSource(zipFile(makeZip([{ name: 'top/a.txt', data: '1' }, { name: 'other/', dir: true }])));
+  assert.deepEqual(outside.entries.map((e) => e.path), ['top/a.txt']);
+});
+
+test('manifest（P1-R3-M01）: 一覧ファイルとの照合では実行権限を比べないことを警告し、ZIP どうしなら実行権限の違いを見つける', async () => {
+  const list = path.join(tmp(), 'audited.txt');
+  const execZip = zipFile(makeZip([{ name: 'r/a.sh', data: 'x', mode: 0o100755 }]));
+  const plainZip = zipFile(makeZip([{ name: 'r/a.sh', data: 'x', mode: 0o100644 }]));
+  assert.equal((await run([execZip, '--out', list])).code, 0);
+  const viaList = await run(['--compare', list, plainZip]);
+  assert.equal(viaList.code, 0, '一覧ファイルには実行権限が無いので、違いは分からない（監査の再現ケース）');
+  assert.match(viaList.out, /WARN {2}実行権限は比べていません（一覧ファイルには実行権限が無い）。マージの前後の必須の照合は、監査済みの全体 ZIP と Download ZIP で行ってください/);
+  const viaZip = await run(['--compare', execZip, plainZip]);
+  assert.equal(viaZip.code, 1, viaZip.out);
+  assert.match(viaZip.out, /ERROR 実行権限の違い: a\.sh/);
+  assert.doesNotMatch(viaZip.out, /WARN {2}実行権限は比べていません/);
+  assert.equal(compare(analyze(loadSource(execZip)), analyze(loadSource(plainZip))).modeCompared, true);
+  assert.equal(compare(analyze(loadSource(list)), analyze(loadSource(plainZip))).modeCompared, false);
 });
 
 test('manifest: コマンドの終了コード（0=一致・1=違い・2=実行できない）と --out の一覧で照合できる', async (t) => {

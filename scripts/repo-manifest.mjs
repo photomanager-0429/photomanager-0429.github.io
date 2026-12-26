@@ -35,7 +35,7 @@ export const LOCAL_ONLY = Object.freeze(['.git', 'node_modules', 'dist', 'build'
 
 /**
  * @typedef {{path: string, sha256: string, size: number|null, exec: boolean|null, blob: string|null}} Entry
- * @typedef {{label: string, kind: 'dir'|'zip'|'list', entries: Entry[], notes: string[]}} Source
+ * @typedef {{label: string, kind: 'dir'|'zip'|'list', entries: Entry[], notes: string[], directories?: string[]}} Source
  * @typedef {{
  *   source: Source, byPath: Map<string, Entry>, duplicates: string[], caseCollisions: string[][],
  *   conflicts: string[], lines: string[], digest: string, treeId: string|null, treeNote: string, bytes: number|null
@@ -118,15 +118,18 @@ function loadZip(file, strip) {
   /** @type {string[]} */ const notes = [];
   if (/^[0-9a-f]{40}$/.test(comment.trim())) notes.push(`ZIP のコメント（GitHub の Download ZIP ではコミット番号）: ${comment.trim()}`);
   let names = files.map((f) => f.name);
+  let dirs = [...directories];
   if (strip && names.length && names.every((n) => n.includes('/'))) {
     const top = names[0].split('/')[0];
-    if (names.every((n) => n.split('/')[0] === top)) {
+    // 先頭のフォルダを取り除くのは、全ファイルと全フォルダの項目が、同じ1つのフォルダの下（かそのフォルダ自身）にあるときだけ
+    if (names.every((n) => n.split('/')[0] === top) && dirs.every((d) => d === top || d.startsWith(`${top}/`))) {
       names = names.map((n) => n.slice(top.length + 1));
+      dirs = dirs.filter((d) => d !== top).map((d) => d.slice(top.length + 1));
       notes.push(`先頭のフォルダ「${top}/」を取り除きました`);
     }
   }
-  if (directories.length) notes.push(`フォルダの項目 ${directories.length} 件は数えていません（中身のファイルだけを比べる）`);
-  return { label: `ZIP ${path.resolve(file)}`, kind: 'zip', entries: files.map((f, i) => entryOf(names[i], f.data, f.exec)), notes };
+  if (dirs.length) notes.push(`フォルダの項目 ${dirs.length} 件は、中身を比べず、名前の衝突（ファイルと同じ名前・大文字小文字だけの違い）だけを確かめます`);
+  return { label: `ZIP ${path.resolve(file)}`, kind: 'zip', entries: files.map((f, i) => entryOf(names[i], f.data, f.exec)), notes, directories: dirs };
 }
 
 /** @param {string} file @returns {Source} */
@@ -179,21 +182,28 @@ export function analyze(source) {
     if (!byPath.has(entry.path)) byPath.set(entry.path, entry);
   }
   const duplicates = [...counts].filter(([, c]) => c > 1).map(([p]) => p).sort(byteOrder);
+  // 名前の一覧: ファイル・途中のフォルダ（ファイルのパスから分かるもの）・ZIP のフォルダの項目（空のものも）
+  const explicitDirs = source.directories ?? [];
+  /** @type {Set<string>} */ const dirNames = new Set(explicitDirs);
+  /** @type {string[]} */ const conflicts = [];
+  for (const p of [...byPath.keys(), ...explicitDirs]) {
+    const parts = p.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      const prefix = parts.slice(0, i).join('/');
+      dirNames.add(prefix);
+      if (byPath.has(prefix)) conflicts.push(prefix);
+    }
+  }
+  // 同じ名前のファイルとフォルダの項目（空のフォルダを含む。第三者監査 P1-R3-L01）
+  for (const d of explicitDirs) if (byPath.has(d)) conflicts.push(d);
+  // 大文字・小文字だけが違う名前は、途中のフォルダも含めて調べる（Foo/a.txt と foo/b.txt、Foo と foo/a.txt。P1-R3-L02）
   /** @type {Map<string, Set<string>>} */ const folded = new Map();
-  for (const p of byPath.keys()) {
+  for (const p of new Set([...byPath.keys(), ...dirNames])) {
     const key = p.normalize('NFC').toLowerCase();
     if (!folded.has(key)) folded.set(key, new Set());
     /** @type {Set<string>} */ (folded.get(key)).add(p);
   }
-  const caseCollisions = [...folded.values()].filter((s) => s.size > 1).map((s) => [...s].sort(byteOrder));
-  /** @type {string[]} */ const conflicts = [];
-  for (const p of byPath.keys()) {
-    const parts = p.split('/');
-    for (let i = 1; i < parts.length; i++) {
-      const prefix = parts.slice(0, i).join('/');
-      if (byPath.has(prefix)) conflicts.push(prefix);
-    }
-  }
+  const caseCollisions = [...folded.values()].filter((s) => s.size > 1).map((s) => [...s].sort(byteOrder)).sort((a, b) => byteOrder(a[0], b[0]));
   const lines = [...byPath.values()].sort((a, b) => byteOrder(a.path, b.path)).map((e) => `${e.sha256}  ${e.path}`);
   const digest = sha256(Buffer.from(`${lines.join('\n')}\n`));
   let treeId = null;
@@ -222,7 +232,7 @@ export function ownProblems(a, name) {
 /**
  * @param {Analysis} expected
  * @param {Analysis} actual
- * @returns {{missing: string[], extra: string[], mismatch: string[], mode: string[], problems: string[], treeMatch: boolean|null}}
+ * @returns {{missing: string[], extra: string[], mismatch: string[], mode: string[], problems: string[], treeMatch: boolean|null, modeCompared: boolean}}
  */
 export function compare(expected, actual) {
   const dup = new Set([...expected.duplicates, ...actual.duplicates]);
@@ -241,7 +251,9 @@ export function compare(expected, actual) {
   const treeMatch = expected.treeId && actual.treeId ? expected.treeId === actual.treeId : null;
   const clean = !missing.length && !extra.length && !mismatch.length && !mode.length && !problems.length;
   if (clean && treeMatch === false) problems.push(`ファイルの一覧は一致したのに git のツリー番号が一致しません（期待 ${expected.treeId}・実際 ${actual.treeId}）`);
-  return { missing, extra, mismatch, mode, problems, treeMatch };
+  // 一覧ファイルには実行権限が無いので、どちらかが一覧ファイルなら実行権限は比べていない（第三者監査 P1-R3-M01）
+  const modeCompared = expected.source.kind !== 'list' && actual.source.kind !== 'list';
+  return { missing, extra, mismatch, mode, problems, treeMatch, modeCompared };
 }
 
 /** @param {Analysis} a @param {string} [name] */
@@ -272,6 +284,7 @@ export function main(argv) {
       for (const p of r.mode) console.log(`ERROR 実行権限の違い: ${p}`);
       for (const p of r.problems) console.log(`ERROR ${p}`);
       if (r.treeMatch !== null) console.log(`${r.treeMatch ? 'OK   ' : 'ERROR'} git のツリー番号が${r.treeMatch ? '一致しました' : '一致しません'}`);
+      if (!r.modeCompared) console.log('WARN  実行権限は比べていません（一覧ファイルには実行権限が無い）。マージの前後の必須の照合は、監査済みの全体 ZIP と Download ZIP で行ってください（RELEASE_CHECKLIST C2）');
       const total = r.missing.length + r.extra.length + r.mismatch.length + r.mode.length + r.problems.length;
       console.log(`${total ? 'FAIL' : 'OK  '}  照合: 不足 ${r.missing.length} 件・余分 ${r.extra.length} 件・内容の不一致 ${r.mismatch.length} 件・実行権限の違い ${r.mode.length} 件・その他 ${r.problems.length} 件`);
       return total ? EXIT.FINDING : EXIT.OK;
