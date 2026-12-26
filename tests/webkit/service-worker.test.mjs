@@ -18,16 +18,19 @@ const { writeVersion, currentVersion } = await import('../../scripts/version.mjs
 
 /** @type {Awaited<ReturnType<typeof launch>>} */ let env;
 /** @type {string} */ let dir;
-before(async () => {
-  env = await launch();
+/** @type {string[]} */ const temps = [];
+/** 公開ファイルの複製を作る（dir に覚える）。 */
+function copy() {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-webkit-sw-'));
+  temps.push(dir);
   for (const rel of collectPublicFiles(env.root).files) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(env.root, rel), path.join(dir, rel));
   }
-  env.server.setRoot(dir);
-});
-after(async () => { await env.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  return dir;
+}
+before(async () => { env = await launch(); });
+after(async () => { await env.close(); for (const d of temps) fs.rmSync(d, { recursive: true, force: true }); });
 
 const cacheOf = (/** @type {string} */ version) => `equal-love-photo-manager-public-v${version.replace(/\./g, '')}`;
 /** @param {import('playwright').Page} page */
@@ -35,7 +38,24 @@ const cacheNames = (page) => page.evaluate(() => caches.keys());
 /** @param {import('playwright').Page} page */
 const bannerShown = (page) => page.evaluate(() => !document.getElementById('updateBanner')?.classList.contains('hidden'));
 
+test('WebKit（P1-R5-M01）: 初めて開いたまま再読み込みしていないタブでも、更新の後に再読み込みされて新しい版になる', async () => {
+  env.server.setRoot(copy());
+  const { page, pageErrors } = await openApp(await env.newSession());
+  let loads = 0;
+  page.on('domcontentloaded', () => { loads++; });
+  await pollPage(page, () => !!navigator.serviceWorker.controller, { timeout: 20000, message: 'Service Worker の制御下に入らなかった' });
+  await page.waitForTimeout(1500);
+  assert.equal(loads, 0, '初めて制御が始まっただけで、画面が読み込み直された');
+  writeVersion(dir, '1.01.98');
+  await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); await reg?.update(); });
+  await pollPage(page, () => !document.getElementById('updateBanner')?.classList.contains('hidden'), { timeout: 20000, message: '更新のお知らせが出なかった' });
+  await page.locator('#applyUpdateButton').click();
+  await pollPage(page, () => !!document.querySelector('script[src*="bootstrap.js"]')?.getAttribute('src')?.endsWith('?v=1.01.98'), { timeout: 20000, message: '更新の後に、新しい版へ再読み込みされない' });
+  assert.deepEqual(pageErrors, []);
+});
+
 test('WebKit: Service Worker が登録・制御され、再読み込みを続けても例外が出ない（KI-008）。更新のお知らせは1回で済む（KI-007）', async () => {
+  env.server.setRoot(copy());
   const { page, pageErrors } = await openApp(await env.newSession());
   await pollPage(page, async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated', { timeout: 20000, message: 'Service Worker が有効にならなかった' });
   // 更新の確認と再読み込みを重ねる

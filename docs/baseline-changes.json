@@ -28,6 +28,14 @@
         "tests/fixtures/runtime-baseline.json": "83a896a7d7be30aa9f159c5ddee630a6e2b242911ba1cad4e4983e3bf9920fd6",
         "tests/fixtures/security-baseline.json": "dcd635ada10ef4d0515c5408b1a2158e4500c7348c7f234bc25967bbbef19ab5"
       }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.15",
+      "reason": "Phase 1 第5回 fix1（第三者監査 P1-R5-M01・M02・L01）: js/bootstrap.js の更新のお知らせと再読み込みの状態管理を直した。変えた公開ファイルはこの1つだけ。1.01.15 はまだ公開していないので、版番号は変えない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "29480d936ff97436b4bb1457b767688f16c37ff813cd35be65cdc5a2b4585ed7"
+      }
     }
   ]
 }

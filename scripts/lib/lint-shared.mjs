@@ -50,7 +50,7 @@ export const NODE_GLOBALS = {
   ...ES_BUILTINS,
   ...toGlobals(`
     process Buffer console URL URLSearchParams setTimeout clearTimeout setInterval clearInterval setImmediate clearImmediate
-    queueMicrotask structuredClone TextEncoder TextDecoder AbortController AbortSignal performance fetch Blob DOMException
+    queueMicrotask structuredClone TextEncoder TextDecoder AbortController AbortSignal performance fetch Blob DOMException EventTarget
     __dirname __filename module require exports global
   `),
 };

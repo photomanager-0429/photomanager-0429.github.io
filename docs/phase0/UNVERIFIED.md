@@ -62,4 +62,5 @@
 | U-43 | **衣装追加の PR の範囲の検査（`pr:scope`）を、実際の GitHub Actions で動かしていない**（第4回）。作業環境では、本物の git で main・PR・仮のマージコミットを作り、同じ浅い取得（depth 2）で確かめた | GitHub Actions を動かせない | 第4回の PR の CI のログで、「対象外（data/events-add.json を変えない PR）」で合格すること。衣装の追加としての合格は、最初の本物の衣装追加の PR |
 | U-43 追記 | **コードの PR では確認**（2026-12-27）: 第4回の PR の CI で、「変更 37 ファイル・対象外（data/events-add.json を変えない PR）」で合格した（利用者が貼ったログ）。残り: 衣装の追加としての合格 | — | 最初の本物の衣装追加の PR |
 | U-44 | **WebKit で Service Worker を有効にした E2E**（第5回）を、作業環境では動かしていない。登録・制御・キャッシュ、再読み込みを続けたときの例外（KI-008）、更新のお知らせ（KI-007）の試験を `tests/webkit/service-worker.test.mjs` に加え、ほかの WebKit の E2E も Service Worker を有効にした | 作業環境に WebKit が無い | 第5回の PR の CI |
+| U-44 追記 | **第5回の PR の CI で確認**（2026-12-27）: WebKit の E2E 27 件がすべて成功（利用者が貼ったログ）。Service Worker の登録・制御、KI-007・KI-008 を含む。fix1 で、初めて開いたままのタブの更新（P1-R5-M01）の試験を1件加えた | 作業環境に WebKit が無い（加えた試験の手順は、Chromium で動かして確かめた） | fix1 の PR の CI |
 | U-45 | **iPhone での Ver.1.01.14 → 1.01.15 の更新**（第5回）。作業環境の Chromium では、公開中の版の dist から今回の dist への更新で、お知らせが1回・保存データが同じ・オフラインで起動・外部通信0件を確かめた（ログ `docs/phase1/logs/round5/upgrade-from-1.01.14.log`） | 実機が必要 | 公開後に、`docs/phase0/DEVICE_CHECKS.md` の D-01〜D-03・D-06・D-08・D-09 |
