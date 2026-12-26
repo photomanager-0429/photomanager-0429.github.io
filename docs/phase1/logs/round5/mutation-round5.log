@@ -1,0 +1,30 @@
+CAUGHT  KI-007: 同じ版でもお知らせを出す（修正前）
+CAUGHT  KI-007: お知らせを一切出さない
+CAUGHT  KI-007: 版を比べず、答えがあれば同じ版とみなす
+CAUGHT  KI-007: 答えが無いとき、同じ版とみなす
+CAUGHT  KI-007: Service Worker が版を答えない
+CAUGHT  KI-008: 失敗を受け止めない（修正前）
+CAUGHT  KI-008: 更新の確認をしない
+CAUGHT  KI-001: 修正前の値
+CAUGHT  KI-001: 別の値
+CAUGHT  CSP: script-src に外部のホスト
+CAUGHT  CSP: connect-src に外部のホスト
+CAUGHT  CSP: img-src に https:
+CAUGHT  インラインスクリプトを足す
+CAUGHT  GA を戻す
+CAUGHT  KI-004: 577 行目のエスケープを外す
+CAUGHT  KI-004: 836 行目のエスケープを外す
+CAUGHT  KI-004: 840 行目のエスケープを外す
+CAUGHT  KI-004: 992 行目のエスケープを外す
+CAUGHT  KI-004: 993 行目のエスケープを外す
+CAUGHT  KI-004: 1475 行目のエスケープを外す
+CAUGHT  KI-004: 1546 行目のエスケープを外す
+CAUGHT  KI-004: 1729 行目のエスケープを外す
+CAUGHT  KI-004: 1983 行目のエスケープを外す
+CAUGHT  KI-004: 1984 行目のエスケープを外す
+CAUGHT  KI-004: 2009 行目のエスケープを外す
+CAUGHT  KI-004: 2083 行目のエスケープを外す
+CAUGHT  KI-004: 2099 行目のエスケープを外す
+CAUGHT  KI-004: 2809 行目のエスケープを外す
+CAUGHT  KI-004: 3308 行目のエスケープを外す
+変異 29 件: 捕まえた 29 件・見逃し 0 件

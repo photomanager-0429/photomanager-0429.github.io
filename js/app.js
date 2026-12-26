@@ -141,10 +141,10 @@ function skipOverflow(status, total) {
 
 async function loadAppData() {
   const [eventsResponse, membersResponse, positionsResponse, configResponse] = await Promise.all([
-    fetch("./data/events.json?v=1.01.14",{cache:"no-store"}),
-    fetch("./data/members.json?v=1.01.14",{cache:"no-store"}),
-    fetch("./data/positions.json?v=1.01.14",{cache:"no-store"}),
-    fetch("./data/config.json?v=1.01.14",{cache:"no-store"})
+    fetch("./data/events.json?v=1.01.15",{cache:"no-store"}),
+    fetch("./data/members.json?v=1.01.15",{cache:"no-store"}),
+    fetch("./data/positions.json?v=1.01.15",{cache:"no-store"}),
+    fetch("./data/config.json?v=1.01.15",{cache:"no-store"})
   ]);
 
   if (!eventsResponse.ok || !membersResponse.ok || !positionsResponse.ok || !configResponse.ok) {
@@ -574,7 +574,7 @@ async function initializeApp() {
 
   function memberAvatarMarkup(member,className="member-local-avatar"){
     const record=memberImageRecord(member.id),url=memberImageUrl(member.id);
-    if(!record||!url)return `<span class="${className} emoji-fallback">${member.emoji}</span>`;
+    if(!record||!url)return `<span class="${className} emoji-fallback">${esc(member.emoji)}</span>`;
     return `<span class="${className} has-photo"><img src="${esc(url)}" alt="" style="${memberImageStyle(record)}"></span>`;
   }
 
@@ -833,11 +833,11 @@ async function initializeApp() {
       const record=memberImageRecord(member.id),url=memberImageUrl(member.id);
       const preview=record&&url
         ?`<div class="member-image-setting-preview has-photo"><img src="${esc(url)}" alt="" style="${memberImageStyle(record)}"></div>`
-        :`<div class="member-image-setting-preview" style="background:${memberBackground(member)}"><span>${member.emoji}</span></div>`;
+        :`<div class="member-image-setting-preview" style="background:${memberBackground(member)}"><span>${esc(member.emoji)}</span></div>`;
       return `<article class="member-image-setting-card" style="${memberCssVars(member)}">
         ${preview}
         <div class="member-image-setting-info name-only">
-          <b>${member.emoji} ${esc(member.name)}</b>
+          <b>${esc(member.emoji)} ${esc(member.name)}</b>
         </div>
         <div class="member-image-setting-actions">
           <button data-image-select="${esc(member.id)}">${record?"画像を変更":"画像を選択"}</button>
@@ -950,7 +950,7 @@ async function initializeApp() {
     if(typeof text.normalize==="function")text=text.normalize("NFKC");
     return text.toLowerCase()
       .replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60))
-      .replace(/[\s　・･「」『』（）()【】\-_./、。,!?~〜♡♪"']/g,"");
+      .replace(/[\s\u3000・･「」『』（）()【】\-_./、。,!?~〜♡♪"']/g,"");
   }
   function eventSearchText(e){
     const derived=eventDerived(e);
@@ -989,8 +989,8 @@ async function initializeApp() {
     return state.oshiOnly?base.filter(m=>isOshi(m.id)):base;
   }
   function pageMemberOptions(){
-    const active=MEMBERS.filter(m=>!isGraduated(m)).map(m=>`<option value="${m.id}" ${state.pageMemberId===m.id?"selected":""}>${m.emoji} ${m.name}</option>`).join("");
-    const graduated=MEMBERS.filter(isGraduated).map(m=>`<option value="${m.id}" ${state.pageMemberId===m.id?"selected":""}>${m.emoji} ${m.name}</option>`).join("");
+    const active=MEMBERS.filter(m=>!isGraduated(m)).map(m=>`<option value="${esc(m.id)}" ${state.pageMemberId===m.id?"selected":""}>${esc(m.emoji)} ${esc(m.name)}</option>`).join("");
+    const graduated=MEMBERS.filter(isGraduated).map(m=>`<option value="${esc(m.id)}" ${state.pageMemberId===m.id?"selected":""}>${esc(m.emoji)} ${esc(m.name)}</option>`).join("");
     return `<option value="">全メンバー</option><optgroup label="現役メンバー">${active}</optgroup><optgroup label="卒業メンバー">${graduated}</optgroup>`;
   }
   function bindPageMemberFilter(){
@@ -1472,7 +1472,7 @@ function openMember(id,preset=null){
   function renderQuick(){
     const member=MEMBERS.find(m=>m.id===state.memberId);
     if(!member){openMemberSelector("quick");return}
-    $("quickPage").innerHTML=`<div class="page-head mode-page-head"><div><h2>⚡ クイック入力</h2><p>${member.emoji} ${esc(member.name)}｜購入後の登録を素早く行えます</p></div><button id="quickBackToList" class="mode-back-button">一覧へ</button></div>
+    $("quickPage").innerHTML=`<div class="page-head mode-page-head"><div><h2>⚡ クイック入力</h2><p>${esc(member.emoji)} ${esc(member.name)}｜購入後の登録を素早く行えます</p></div><button id="quickBackToList" class="mode-back-button">一覧へ</button></div>
       <div class="mode-filter-grid mode-filter-grid-with-sort"><div class="searchbox"><span>🔍</span><input id="quickSearchInput" type="search" value="${esc(state.quickSearch)}" placeholder="イベント名を検索"></div><select id="quickYearFilter">${yearOptions(state.quickYear)}</select><button id="quickSortButton" class="mode-sort-button"><span>↕</span>${sortLabel("quick")}</button><button type="button" id="quickMissingToggle" class="mode-sort-button mode-toggle-button${state.quickMissingOnly?" on":""}" aria-pressed="${state.quickMissingOnly}"><span>${state.quickMissingOnly?"✓":"○"}</span>未所持ありだけ</button></div>
       <div id="quickBody"></div>`;
     $("quickBackToList").onclick=()=>showPage("collection");
@@ -1543,7 +1543,7 @@ function openMember(id,preset=null){
       <div class="matrix-event-summary"><div><b>${esc(eventLabel(event))}</b><span>${esc(event.work||event.officialName)}</span></div><button id="matrixBulkButton" class="card-bulk-button">⋯ イベント一括操作</button></div>
       <div class="set-photo-area set-photo-area-event matrix-set-photo"></div>
       <div class="matrix-help">＋／−で枚数を変更。「${positions.length}種」はそのメンバーの未所持だけを1枚にします。</div>
-      <div class="matrix-table-wrap"><table class="matrix-table"${positions.length>3?` style="min-width:${104+positions.length*86}px"`:""}><thead><tr><th>メンバー</th>${positions.map(p=>`<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${members.map(m=>`<tr><th><span>${m.emoji} ${esc(m.name)}</span>${isGraduated(m)?'<small>卒業</small>':''}<button data-matrix-complete="${esc(m.id)}">${positions.length}種</button></th>${positions.map(p=>`<td><div class="matrix-stepper count-${Math.min(2,getCount(event.id,m.id,p.id))}"><button class="matrix-minus" data-member="${esc(m.id)}" data-position="${esc(p.id)}">−</button><b>${getCount(event.id,m.id,p.id)}</b><button class="matrix-plus" data-member="${esc(m.id)}" data-position="${esc(p.id)}">＋</button></div></td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<div class="empty-state"><span>🔍</span><h3>該当するイベントがありません</h3><p>検索語または年代を変更してください。</p></div>';
+      <div class="matrix-table-wrap"><table class="matrix-table"${positions.length>3?` style="min-width:${104+positions.length*86}px"`:""}><thead><tr><th>メンバー</th>${positions.map(p=>`<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${members.map(m=>`<tr><th><span>${esc(m.emoji)} ${esc(m.name)}</span>${isGraduated(m)?'<small>卒業</small>':''}<button data-matrix-complete="${esc(m.id)}">${positions.length}種</button></th>${positions.map(p=>`<td><div class="matrix-stepper count-${Math.min(2,getCount(event.id,m.id,p.id))}"><button class="matrix-minus" data-member="${esc(m.id)}" data-position="${esc(p.id)}">−</button><b>${getCount(event.id,m.id,p.id)}</b><button class="matrix-plus" data-member="${esc(m.id)}" data-position="${esc(p.id)}">＋</button></div></td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<div class="empty-state"><span>🔍</span><h3>該当するイベントがありません</h3><p>検索語または年代を変更してください。</p></div>';
     if(!event)return;
     $("matrixEventSelect").onchange=e=>{state.matrixEventId=e.target.value;savePreferences();renderMatrixBody()};
     $("matrixBulkButton").onclick=()=>openBulkSheet(event.id,"");
@@ -1551,14 +1551,6 @@ function openMember(id,preset=null){
     body.querySelectorAll(".matrix-minus").forEach(button=>button.onclick=async()=>{await adjustCount(event.id,button.dataset.member,button.dataset.position,-1);if(state.page==="matrix"&&state.matrixEventId===event.id)renderMatrixBody()});
     body.querySelectorAll(".matrix-plus").forEach(button=>button.onclick=async()=>{await adjustCount(event.id,button.dataset.member,button.dataset.position,1);if(state.page==="matrix"&&state.matrixEventId===event.id)renderMatrixBody()});
     body.querySelectorAll("[data-matrix-complete]").forEach(button=>button.onclick=()=>applyBulkAction("complete",event.id,button.dataset.matrixComplete,true));
-  }
-  function refreshMatrixStepper(button,eventId){
-    const stepper=button.closest(".matrix-stepper");
-    if(!stepper)return;
-    const count=getCount(eventId,button.dataset.member,button.dataset.position);
-    stepper.className=`matrix-stepper count-${Math.min(2,count)}`;
-    const value=stepper.querySelector("b");
-    if(value)value.textContent=count;
   }
   let bulkTarget={eventId:"",memberId:""};
   function openBulkSheet(eventId,memberId=""){
@@ -1734,7 +1726,7 @@ function openMember(id,preset=null){
         // 行ごとに、そのメンバーの色でマスを塗る
         r.style.setProperty("--accent",readableAccent(m.accent||"#ef7fad"));
         r.style.setProperty("--soft",m.soft||"#fff0f6");
-        r.innerHTML=`<div class="all-name"><span>${m.emoji} ${esc(m.name)}</span>${isGraduated(m)?'<span class="mini-graduated">卒業</span>':''}<span class="all-row-complete"${complete(e,m)?"":" hidden"}>${esc(`${m.emoji||""} COMPLETE`.trim())}</span></div><div class="all-pos-grid"></div>`;
+        r.innerHTML=`<div class="all-name"><span>${esc(m.emoji)} ${esc(m.name)}</span>${isGraduated(m)?'<span class="mini-graduated">卒業</span>':''}<span class="all-row-complete"${complete(e,m)?"":" hidden"}>${esc(`${m.emoji||""} COMPLETE`.trim())}</span></div><div class="all-pos-grid"></div>`;
         const grid=r.querySelector(".all-pos-grid");
         eventPositions(e).forEach(p=>grid.appendChild(renderPositionRow(e,m,p)));
         box.appendChild(r);
@@ -1929,7 +1921,7 @@ function openMember(id,preset=null){
       const rows=[["complete","✅ コンプ済み"],["almost","🔸 あと1種でコンプ"],["unowned","🔎 未所持あり"],["none","⬜ 全部未所持"]];
       setStatusHtml=`<div class="panel stats-year-panel set-status-panel" style="${statsVars}"><h3>セットごとの状況</h3><p class="set-status-lead">押すと、そのセットだけの一覧を開きます。</p>${rows.map(([key,label])=>`<button type="button" class="set-status-row" data-set-status="${key}"><span>${label}</span><b>${tally[key]}セット</b><i>›</i></button>`).join("")}</div>`;
     }
-    $("statsPage").innerHTML=`<div class="page-head stats-themed-head" style="${statsVars}"><div class="stats-title-row">${title}</div></div><div class="page-filter dual-filter"><select id="pageMemberFilter">${pageMemberOptions()}</select><button id="statsOshiToggle" class="oshi-toggle ${state.oshiOnly?"on":""}">👑 推しだけ</button></div><div class="stat-grid stats-color-grid" style="${statsVars}"><div class="big-stat"><b>${all.total}</b><span>総所持枚数</span></div><div class="big-stat"><b>${all.types}</b><span>所持種類数</span></div><div class="big-stat"><b>${all.signed}</b><span>直筆あり</span></div><div class="big-stat"><b>${all.rate}%</b><span>全体コンプ率</span></div></div>${setStatusHtml}<div class="panel stats-year-panel" style="${statsVars}"><h3>カテゴリ別コンプ率</h3>${categoryHtml}</div><div class="panel stats-year-panel" style="${statsVars}"><h3>年代別コンプ率</h3>${yearHtml}</div>`;
+    $("statsPage").innerHTML=`<div class="page-head stats-themed-head" style="${statsVars}"><div class="stats-title-row">${title}</div></div><div class="page-filter dual-filter"><select id="pageMemberFilter">${pageMemberOptions()}</select><button id="statsOshiToggle" class="oshi-toggle ${state.oshiOnly?"on":""}">👑 推しだけ</button></div><div class="stat-grid stats-color-grid" style="${statsVars}"><div class="big-stat"><b>${all.total}</b><span>総所持枚数</span></div><div class="big-stat"><b>${all.types}</b><span>所持種類数</span></div><div class="big-stat"><b>${all.completeSets}</b><span>コンプセット</span></div><div class="big-stat"><b>${all.rate}%</b><span>全体コンプ率</span></div></div>${setStatusHtml}<div class="panel stats-year-panel" style="${statsVars}"><h3>カテゴリ別コンプ率</h3>${categoryHtml}</div><div class="panel stats-year-panel" style="${statsVars}"><h3>年代別コンプ率</h3>${yearHtml}</div>`;
     bindPageMemberFilter();
     document.getElementById("statsOshiToggle").onclick=()=>{state.oshiOnly=!state.oshiOnly;savePreferences();renderStats()};
     if(singleMember)$("statsPage").querySelectorAll("[data-set-status]").forEach(button=>button.onclick=()=>{
@@ -1988,8 +1980,8 @@ function openMember(id,preset=null){
 
 
   function missingMemberOptions(){
-    const active=MEMBERS.filter(m=>!isGraduated(m)).map(m=>`<option value="${m.id}" ${state.missingMemberId===m.id?"selected":""}>${m.emoji} ${m.name}</option>`).join("");
-    const graduated=MEMBERS.filter(isGraduated).map(m=>`<option value="${m.id}" ${state.missingMemberId===m.id?"selected":""}>${m.emoji} ${m.name}</option>`).join("");
+    const active=MEMBERS.filter(m=>!isGraduated(m)).map(m=>`<option value="${esc(m.id)}" ${state.missingMemberId===m.id?"selected":""}>${esc(m.emoji)} ${esc(m.name)}</option>`).join("");
+    const graduated=MEMBERS.filter(isGraduated).map(m=>`<option value="${esc(m.id)}" ${state.missingMemberId===m.id?"selected":""}>${esc(m.emoji)} ${esc(m.name)}</option>`).join("");
     return `<option value="">全メンバー横断</option><optgroup label="現役メンバー">${active}</optgroup><optgroup label="卒業メンバー">${graduated}</optgroup>`;
   }
   function missingPositionOptions(){
@@ -2014,7 +2006,7 @@ function openMember(id,preset=null){
     return memberGroups.length?memberGroups.map(group=>`
       <section class="missing-member-section">
         <div class="missing-member-head" style="${memberCssVars(group.m)}">
-          <div><b>${group.m.emoji} ${group.m.name}</b>${isGraduated(group.m)?'<span class="mini-graduated">卒業</span>':''}</div>
+          <div><b>${esc(group.m.emoji)} ${esc(group.m.name)}</b>${isGraduated(group.m)?'<span class="mini-graduated">卒業</span>':''}</div>
           <span>${group.items.reduce((s,x)=>s+x.positions.length,0)}種類</span>
         </div>
         <div class="missing-event-list">${group.items.map(x=>{const photo=itemPhotoHtml(group.m,x.e);return `
@@ -2088,8 +2080,8 @@ function openMember(id,preset=null){
       const s=memberOshiStats(m),rank=oshiRank(m.id);
       return `<div class="oshi-setting-card ${rank?`selected rank-${rank}`:""}" style="${memberCssVars(m)}">
         <div class="oshi-setting-main">
-          <div class="oshi-setting-name">${memberAvatarMarkup(m,"oshi-setting-avatar")}<span class="oshi-setting-name-text"><b>${m.name}</b>${isGraduated(m)?'<span class="mini-graduated">卒業</span>':''}${oshiBadge(m)}</span></div>
-          <select class="oshi-rank-select" data-member="${m.id}">
+          <div class="oshi-setting-name">${memberAvatarMarkup(m,"oshi-setting-avatar")}<span class="oshi-setting-name-text"><b>${esc(m.name)}</b>${isGraduated(m)?'<span class="mini-graduated">卒業</span>':''}${oshiBadge(m)}</span></div>
+          <select class="oshi-rank-select" data-member="${esc(m.id)}">
             <option value="" ${!rank?"selected":""}>設定なし</option>
             <option value="favorite" ${rank==="favorite"?"selected":""}>👑 最推し</option>
             <option value="oshi" ${rank==="oshi"?"selected":""}>⭐ 推し</option>
@@ -2104,9 +2096,9 @@ function openMember(id,preset=null){
       const s=memberOshiStats(m),rank=OSHI_RANKS[oshiRank(m.id)];
       return `<article class="oshi-focus-card ${s.rate===100?"complete-oshi":""}" style="${memberCssVars(m)}">
         ${s.rate===100?'<div class="oshi-celebrate">🎉 推しメンコンプリート！</div>':""}
-        <div class="oshi-focus-head">${memberAvatarMarkup(m,"oshi-focus-avatar")}<div><span>${rank.icon} ${rank.label}</span><h3>${m.name}</h3></div><b>${s.rate}%</b></div>
+        <div class="oshi-focus-head">${memberAvatarMarkup(m,"oshi-focus-avatar")}<div><span>${rank.icon} ${rank.label}</span><h3>${esc(m.name)}</h3></div><b>${s.rate}%</b></div>
         <div class="oshi-focus-stats"><span>所持 <b>${s.total}枚</b></span><span>未所持 <b>${s.missing}種</b></span><span>コンプ <b>${s.completeSets}セット</b></span></div>
-        <div class="oshi-actions"><button data-missing="${m.id}">未所持を見る</button></div>
+        <div class="oshi-actions"><button data-missing="${esc(m.id)}">未所持を見る</button></div>
       </article>`;
     }).join("");
     $("oshiPage").innerHTML=`
@@ -2157,7 +2149,7 @@ function openMember(id,preset=null){
         </section>
         <section class="panel legal-card">
           <h3>保存データとプライバシー</h3>
-          <p>所持枚数、直筆、欲しい、推し設定などは利用者のブラウザ内に保存され、アクセス解析へ送信されません。本公開版にはログインや広告はありません。サイトの利用状況を把握するためGoogle Analyticsを利用し、閲覧ページ、端末・ブラウザ情報などのアクセス情報がGoogleへ送信される場合があります。</p>
+          <p>所持枚数、直筆、欲しい、推し設定などは利用者のブラウザ内だけに保存され、外部へ送信されません。本公開版にはログイン・広告・アクセス解析はありません（Google AnalyticsはVer1.01.15で取り外しました）。</p>
           <p>本サイトはGitHub Pagesを利用して配信しています。GitHubはサービスの運用・セキュリティ目的で、アクセス時のIPアドレスなどの技術情報を記録・保存する場合があります。本サイト運営者は、利用者の所持情報・推し設定・設定画像を収集または閲覧しません。</p>
           <p>ブラウザのサイトデータ削除、端末変更、URL変更などでデータが消失する場合があります。定期的にバックアップJSONを保存してください。メンバー画像は通常バックアップに含まれません。</p>
           <p>共有端末での利用は避け、端末ロックをご利用ください。端末内データについて、暗号化保管を保証するものではありません。</p>
@@ -2206,6 +2198,8 @@ function openMember(id,preset=null){
         <div class="panel"><b>${graduated}</b><span>卒業メンバー</span></div>
       </div>
       <div class="panel about-notes">
+        <h3>Ver1.01.15（安全性の強化・不具合の修正）</h3>
+        <p>Google Analytics（アクセス解析）を取り外し、外部との通信を無くしました。統計の「直筆あり」に「undefined」と出ていた欄を、「コンプセット」（全種類そろったセットの数）に直しました。更新ボタンを押した直後に、同じお知らせがもう一度出る不具合を直しました。登録済みのデータは変わりません。</p>
         <h3>Ver1.01.14（安全性・保存処理改善版）</h3>
         <p>所持記録を安全な端末内保存領域へ移行し、複数タブの更新、復元時の一括保存、画像とIDの検証を強化しました。旧版タブは閉じてからご利用ください。</p>
         <h3>公開版Ver1.01.13</h3>
@@ -2812,7 +2806,7 @@ function openMember(id,preset=null){
 
   // ---------- 一覧 ----------
   function enclosedMemberOptions(selected,allLabel){
-    const option=m=>`<option value="${esc(m.id)}" ${selected===m.id?"selected":""}>${m.emoji} ${esc(m.name)}</option>`;
+    const option=m=>`<option value="${esc(m.id)}" ${selected===m.id?"selected":""}>${esc(m.emoji)} ${esc(m.name)}</option>`;
     const active=rankedMembers(MEMBERS.filter(m=>!isGraduated(m))).map(option).join("");
     const graduated=rankedMembers(MEMBERS.filter(isGraduated)).map(option).join("");
     return `${allLabel?`<option value="">${allLabel}</option>`:""}<optgroup label="現役メンバー">${active}</optgroup><optgroup label="卒業メンバー">${graduated}</optgroup>`;
@@ -3311,7 +3305,7 @@ function openMember(id,preset=null){
     applyMemberVars(b,m);
     b.style.borderColor=`color-mix(in srgb,${m.accent} 48%,white)`;
     const memberStats=statsFor([m]);
-    b.innerHTML=`${memberCardPhotoMarkup(m)}<div class="member-card-info-panel"><span class="name"><span class="name-emoji" aria-hidden="true">${m.emoji}</span><span>${esc(m.name)}</span></span><span class="member-card-meta"><span>所持 ${memberTotal(m.id)}枚</span><i></i><span>コンプ率 ${memberStats.rate}%</span></span></div>`;
+    b.innerHTML=`${memberCardPhotoMarkup(m)}<div class="member-card-info-panel"><span class="name"><span class="name-emoji" aria-hidden="true">${esc(m.emoji)}</span><span>${esc(m.name)}</span></span><span class="member-card-meta"><span>所持 ${memberTotal(m.id)}枚</span><i></i><span>コンプ率 ${memberStats.rate}%</span></span></div>`;
     b.onclick=()=>openMember(m.id);
     return b;
   }

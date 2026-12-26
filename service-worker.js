@@ -1,20 +1,20 @@
 "use strict";
-const CACHE_NAME = "equal-love-photo-manager-public-v10114";
+const CACHE_NAME = "equal-love-photo-manager-public-v10115";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=1.01.14",
-  "./js/rules.js?v=1.01.14",
-  "./js/storage.js?v=1.01.14",
-  "./js/backup.js?v=1.01.14",
-  "./js/image-safety.js?v=1.01.14",
-  "./js/app.js?v=1.01.14",
-  "./js/bootstrap.js?v=1.01.14",
-  "./data/events.json?v=1.01.14",
-  "./data/members.json?v=1.01.14",
-  "./data/positions.json?v=1.01.14",
-  "./data/config.json?v=1.01.14",
-  "./manifest.webmanifest?v=1.01.14",
+  "./css/style.css?v=1.01.15",
+  "./js/rules.js?v=1.01.15",
+  "./js/storage.js?v=1.01.15",
+  "./js/backup.js?v=1.01.15",
+  "./js/image-safety.js?v=1.01.15",
+  "./js/app.js?v=1.01.15",
+  "./js/bootstrap.js?v=1.01.15",
+  "./data/events.json?v=1.01.15",
+  "./data/members.json?v=1.01.15",
+  "./data/positions.json?v=1.01.15",
+  "./data/config.json?v=1.01.15",
+  "./manifest.webmanifest?v=1.01.15",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"
@@ -69,6 +69,8 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("message", event => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  // Ver1.01.15：画面が、待機中の版が自分と同じかどうかを確かめるための問い合わせ
+  if (event.data?.type === "GET_VERSION") event.ports[0]?.postMessage({cacheName: CACHE_NAME});
 });
 
 self.addEventListener("fetch", event => {

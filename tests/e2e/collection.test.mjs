@@ -111,13 +111,18 @@ test('連続タップ: 20回連打しても表示と保存値が一致し、取�
   assert.ok(handle);
   // 待たずに連続でクリックイベントを送る（人間の連打より厳しい条件）
   await page.evaluate((el) => { for (let i = 0; i < 20; i++) /** @type {HTMLElement} */ (el).click(); }, handle);
-  const shown = await target.count();
-  await page.waitForTimeout(800);
-  const final = await target.count();
-  const snap = await readSnapshot(page);
-  const saved = snap.counts[keyOf(event.id, member.id, 'yori')] || 0;
-  assert.equal(final, saved, `表示(${final})と保存値(${saved})が不一致（初回表示 ${shown}）`);
-  assert.ok(final >= 1 && final <= 20, `想定範囲外: ${final}`);
+  // 保存は1枚ずつ順番に行い、表示は保存が終わるたびに更新する。混んでいると 0.8 秒では終わらないので、時間ではなく、
+  // 保存値が20になるまで待つ（第2回 fix3b で「表示19・保存20」になったのは、表示を読んだ後に最後の1枚の保存が終わったため）
+  const key = keyOf(event.id, member.id, 'yori');
+  const saved = async () => (await readSnapshot(page)).counts[key] || 0;
+  const start = Date.now();
+  while (await saved() < 20 && Date.now() - start < 20000) await page.waitForTimeout(50);
+  assert.equal(await saved(), 20, '20回押した分がすべて保存されていない（取りこぼし・二重計上）');
+  while (await target.count() !== 20 && Date.now() - start < 21000) await page.waitForTimeout(50);
+  assert.equal(await target.count(), 20, '表示が保存値に追いつかない');
+  // 落ち着いた後に、表示も保存値も動かない
+  await page.waitForTimeout(500);
+  assert.deepEqual([await target.count(), await saved()], [20, 20]);
   assert.deepEqual(pageErrors, []);
 });
 

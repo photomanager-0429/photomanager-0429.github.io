@@ -1,7 +1,6 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import { resolveRoot, readText } from '../../scripts/lib/paths.mjs';
 import { stripUpgradeInsecureRequests, serviceWorkersFor } from '../helpers/app.mjs';
 
@@ -18,10 +17,6 @@ function cspOf(html) {
   }
   return out;
 }
-
-/** 既知の許可: Google Analytics / Tag Manager（撤去は次フェーズ。ここに無いホストが増えたらテストが失敗する） */
-const GA_SCRIPT = ['https://www.googletagmanager.com'];
-const GA_CONNECT = ['https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://*.googletagmanager.com'];
 
 test('index.html の CSP: 禁止事項（unsafe-eval・script の unsafe-inline・ワイルドカード）が無い', () => {
   const csp = cspOf(readText(root, 'index.html'));
@@ -45,23 +40,18 @@ test('index.html の CSP: 主要ディレクティブが現行の厳格さを保
   assert.deepEqual(csp['manifest-src'], ["'self'"]);
   assert.deepEqual(csp['worker-src'], ["'self'"]);
   assert.ok('upgrade-insecure-requests' in csp);
-  const scriptHosts = csp['script-src'].filter((v) => !v.startsWith("'"));
-  assert.deepEqual(scriptHosts, GA_SCRIPT, 'script-src に許可リスト外のホストがある');
-  assert.deepEqual([...csp['connect-src']].filter((v) => v !== "'self'").sort(), [...GA_CONNECT].sort(), 'connect-src に許可リスト外のホストがある');
-  assert.ok(csp['connect-src'].includes("'self'"));
-  const imgHosts = csp['img-src'].filter((v) => !v.startsWith("'") && !/^(blob|data):$/.test(v));
-  assert.deepEqual(imgHosts.sort(), ['https://*.google-analytics.com', 'https://www.google-analytics.com'], 'img-src に許可リスト外のホストがある');
+  // Ver1.01.15（R-01）: Google Analytics を撤去し、外部のホストは1つも許可しない
+  assert.deepEqual(csp['script-src'], ["'self'"], 'script-src は同一サイトだけにする（外部のホスト・ハッシュ・unsafe-* を足さない）');
+  assert.deepEqual(csp['connect-src'], ["'self'"], 'connect-src は同一サイトだけにする');
+  assert.deepEqual(csp['img-src'], ["'self'", 'blob:', 'data:'], 'img-src に外部のホストがある');
+  assert.deepEqual(csp['style-src'], ["'self'", "'unsafe-inline'"]);
+  const hosts = Object.values(csp).flat().filter((v) => !v.startsWith("'") && !/^(blob|data):$/.test(v));
+  assert.deepEqual(hosts, [], 'CSP に外部のホストがある');
 });
 
-test('index.html: インラインスクリプトはGAの初期化1つだけで、そのSHA-256が CSP と一致する', () => {
-  const html = readText(root, 'index.html');
-  const csp = cspOf(html);
-  const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  assert.equal(inline.length, 1, `インラインスクリプトが ${inline.length} 個ある`);
-  const hash = `'sha256-${crypto.createHash('sha256').update(inline[0], 'utf8').digest('base64')}'`;
-  assert.ok(csp['script-src'].includes(hash), `CSP のハッシュと一致しない（期待 ${hash}）`);
-  assert.equal(csp['script-src'].filter((v) => v.startsWith("'sha256-")).length, 1, '不要なハッシュが残っている');
-  assert.match(inline[0], /gtag|dataLayer/, 'インラインスクリプトが GA 初期化以外の内容になっている');
+test('index.html: インラインスクリプトが1つも無い', () => {
+  const inline = [...readText(root, 'index.html').matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)];
+  assert.equal(inline.length, 0, `インラインスクリプトが ${inline.length} 個ある`);
 });
 
 test('HTML にインラインのイベントハンドラ属性・javascript: URL が無い', () => {
@@ -72,11 +62,15 @@ test('HTML にインラインのイベントハンドラ属性・javascript: URL
   }
 });
 
-test('外部スクリプトの読み込みは GA だけ（<script src> と <link href> の外部URL）', () => {
-  const html = readText(root, 'index.html');
-  const external = [...html.matchAll(/<(?:script|link|img|iframe)[^>]+(?:src|href)="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  assert.deepEqual([...new Set(external)], ['www.googletagmanager.com']);
-  assert.ok(!/<script[^>]+src="https:[^"]+"[^>]*integrity/.test(html), 'GA スクリプトに SRI は付けられない（GA 側が更新するため）。撤去は次フェーズ');
+test('外部のスクリプト・スタイル・画像を読み込まず、アクセス解析の名残が無い（公開する HTML・JS）', () => {
+  for (const file of ['index.html', 'tools/add-event.html']) {
+    const external = [...readText(root, file).matchAll(/<(?:script|link|img|iframe)[^>]+(?:src|href)="((?:https?:)?\/\/[^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(external, [], file);
+  }
+  for (const file of ['index.html', 'js/bootstrap.js', 'js/app.js', 'js/storage.js', 'js/backup.js', 'js/rules.js', 'js/image-safety.js', 'service-worker.js', 'tools/add-event.html', 'tools/add-event.js']) {
+    assert.doesNotMatch(readText(root, file), /googletagmanager|google-analytics\.com|\bgtag\b|\bdataLayer\b|G-385XD642LL/, file);
+  }
+  assert.equal(JSON.parse(readText(root, 'data/config.json')).analyticsEnabled, false);
 });
 
 test('管理ツール(tools/add-event.html)の CSP は外部通信・インラインスクリプトを許可しない', () => {
@@ -102,7 +96,7 @@ test('WebKit の E2E 用の変換は、index.html の CSP から upgrade-insecur
   assert.throws(() => stripUpgradeInsecureRequests(`${html}<!-- upgrade-insecure-requests -->`), /外せません/);
 });
 
-test('WebKit の E2E は既定で Service Worker の登録を止め、Chromium は許可する（対象外のものを確かめない。KI-008）', () => {
-  assert.equal(serviceWorkersFor('webkit'), 'block');
+test('E2E は、Chromium でも WebKit でも Service Worker を有効にして動かす（KI-008 を直したので、WebKit で止める必要が無くなった）', () => {
+  assert.equal(serviceWorkersFor('webkit'), 'allow');
   assert.equal(serviceWorkersFor('chromium'), 'allow');
 });

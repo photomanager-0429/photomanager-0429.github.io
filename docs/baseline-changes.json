@@ -19,6 +19,15 @@
       "files": {
         "tests/fixtures/runtime-baseline.json": "56e419684492dac94d1c89b102beb061fbc2b5e7d4cb80810a37c877b7ecbb7b"
       }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.15",
+      "reason": "Phase 1 第5回（Ver.1.01.15）: Google Analytics の撤去と CSP の強化（R-01）、KI-001・KI-003・KI-004・KI-007・KI-008 の修正、版番号の更新。未エスケープの可能性がある出力の件数は 39 から 36 に減ったので、基準を下げた。衣装データ・保存キー・バックアップの形式は変えていない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "83a896a7d7be30aa9f159c5ddee630a6e2b242911ba1cad4e4983e3bf9920fd6",
+        "tests/fixtures/security-baseline.json": "dcd635ada10ef4d0515c5408b1a2158e4500c7348c7f234bc25967bbbef19ab5"
+      }
     }
   ]
 }
