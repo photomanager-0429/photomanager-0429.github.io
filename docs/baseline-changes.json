@@ -36,6 +36,15 @@
       "files": {
         "tests/fixtures/runtime-baseline.json": "29480d936ff97436b4bb1457b767688f16c37ff813cd35be65cdc5a2b4585ed7"
       }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.16",
+      "reason": "Phase 1 第6回（Ver.1.01.16）: HTML に差し込む値を、すべて esc()（文字）か num()（数）に通した（R-02）。TOP の版番号の初期表示を直した（P1-R5-L02）。検査を、件数のラチェットから「安全だと確かめられない箇所は 0 件」に作り替えたので、security-baseline.json は許す件数 0 だけを持つ形に変えた（基準を書き換えても増やせない）。衣装データ・保存キー・バックアップの形式は変えていない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "30c063142b6a67cb9eb7ccceb6c8382d6d28c57d4300ff5bfa027a032257f635",
+        "tests/fixtures/security-baseline.json": "fdca2d161d4cb5847d027c4c1c966300ad03b8f39eaefbbd272b53dc05658588"
+      }
     }
   ]
 }

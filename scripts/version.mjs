@@ -10,6 +10,7 @@
  *   data/config.json / manifest.webmanifest / package.json（1.01.14 → 1.1.14）
  *   index.html・service-worker.js・js/bootstrap.js・js/app.js 内の ?v=<版数>
  *   service-worker.js の CACHE_NAME（…-public-v10114）
+ *   index.html の TOP の版番号の初期表示（versionLabel。設定を読み込むまでの間と、読み込めなかった時に見える）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +32,9 @@ const INDEX_RESOURCES = [
   'js/bootstrap.js',
 ];
 const CACHE_NAME_PATTERN = /(equal-love-photo-manager-public-v)(\d+)/;
+/** TOP の版番号の初期表示。 */
+const STALE_LABEL = 'index.html の TOP の版番号の初期表示';
+const LABEL_PATTERN = /(<div id="versionLabel"[^>]*>Ver )([^<]*)(<\/div>)/g;
 
 /** @param {string} version */
 export function cacheDigits(version) {
@@ -83,6 +87,9 @@ export function checkVersions(root) {
     const expected = `./${resource}?v=${version}`;
     if (!html.includes(`"${expected}"`)) errors.push(`index.html が "${expected}" を参照していません`);
   }
+  const labels = [...html.matchAll(LABEL_PATTERN)].map((match) => match[2]);
+  if (labels.length !== 1) errors.push(`index.html の TOP の版番号の初期表示（versionLabel）が1つではありません（${labels.length}箇所。想定外の構造変更）`);
+  else if (labels[0] !== version) errors.push(`${STALE_LABEL}(${labels[0]}) が ${version} と不一致`);
 
   const worker = readText(root, 'service-worker.js');
   const cacheMatch = worker.match(CACHE_NAME_PATTERN);
@@ -112,7 +119,9 @@ export function checkVersions(root) {
 export function writeVersion(root, next) {
   if (!VERSION_PATTERN.test(next)) throw new Error(`版数の形式が不正です（例: 1.01.15）: ${next}`);
   const before = checkVersions(root);
-  if (before.errors.length) throw new Error(`更新前の整合性エラーを先に解消してください:\n${before.errors.join('\n')}`);
+  // 初期表示の古い番号は、この更新で必ず直る。Ver.1.01.15 以前の内容へのロールバック（docs/ROLLBACK.md）を止めないため、ここでは問題にしない
+  const blocking = before.errors.filter((message) => !message.startsWith(`${STALE_LABEL}(`));
+  if (blocking.length) throw new Error(`更新前の整合性エラーを先に解消してください:\n${blocking.join('\n')}`);
   const previous = before.version;
   if (previous === next) return [];
   /** @type {string[]} */ const changed = [];
@@ -123,7 +132,7 @@ export function writeVersion(root, next) {
     const out = transform(text);
     if (out !== text) {
       fs.writeFileSync(full, out);
-      changed.push(file);
+      if (!changed.includes(file)) changed.push(file);
     }
   };
   update('data/config.json', (text) => text.replace(/("version"\s*:\s*")[^"]+(")/, `$1${next}$2`));
@@ -132,6 +141,7 @@ export function writeVersion(root, next) {
     update('package.json', (text) => text.replace(/("version"\s*:\s*")[^"]+(")/, `$1${semverOf(next)}$2`));
   }
   for (const file of QUERY_FILES) update(file, (text) => text.replaceAll(`?v=${previous}`, `?v=${next}`));
+  update('index.html', (text) => text.replace(LABEL_PATTERN, `$1${next}$3`));
   update('service-worker.js', (text) => text.replace(CACHE_NAME_PATTERN, `$1${cacheDigits(next)}`));
   const after = checkVersions(root);
   if (after.errors.length) throw new Error(`更新後に不整合が残りました:\n${after.errors.join('\n')}`);

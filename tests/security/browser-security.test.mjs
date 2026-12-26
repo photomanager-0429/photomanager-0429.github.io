@@ -291,3 +291,57 @@ test('XSS（KI-004）: members.json の emoji・名前に HTML があっても�
     env.server.clearOverride('/data/members.json');
   }
 });
+
+test('XSS（R-02）: マスターデータ・設定・端末の保存データの、文字でない項目（色・種類・件数・履歴）に HTML があっても、どの画面でも要素が生成されない', async () => {
+  const data = loadMasterData(env.root);
+  const evil = `"'><img src=x class="pm-injected">`;
+  const first = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status === 'active'));
+  const json = { 'content-type': 'application/json' };
+  const colors = ['accent', 'accent2', 'accent3', 'soft', 'soft2', 'soft3'];
+  const members = data.members.map((m) => (m.id === first.id ? { ...m, ...Object.fromEntries(colors.map((c) => [c, `#abcdef${evil}`])) } : m));
+  env.server.override('/data/members.json', { status: 200, headers: json, body: JSON.stringify(members) });
+  env.server.override('/data/positions.json', { status: 200, headers: json, body: JSON.stringify([...data.positions, { id: `x${evil}`, name: `種類${evil}` }]) });
+  const config = JSON.parse(await (await fetch(`${env.server.origin}/data/config.json`)).text());
+  env.server.override('/data/config.json', { status: 200, headers: json, body: JSON.stringify({ ...config, version: `1${evil}`, dataUpdatedAt: `2026${evil}`, appName: evil, maxAutoBackups: evil }) });
+  try {
+    const { page } = await openApp(await env.newSession());
+    const history = [{ app: 'equal-love-photo-manager', backupVersion: 2, schemaVersion: evil, exportedAt: '2026-01-01T00:00:00.000Z', reason: evil, data: { counts: { length: evil } } }];
+    await writeSnapshot(page, { ...EMPTY, revision: 5, oshis: { [first.id]: 'favorite' }, history, notes: { [`x${evil}`]: evil }, counts: { [`x${evil}`]: evil } });
+    let screens = 0;
+    /** @param {string} where */
+    const check = async (where) => {
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => document.querySelectorAll('.pm-injected').length), 0, `${where}: HTML がそのまま要素になった`);
+      screens++;
+    };
+    const home = async () => { await page.reload(); await waitReady(page); };
+    /** @param {string} name */
+    const settings = async (name) => { await home(); await page.locator('#openSettingsButton').click(); await page.locator(`[data-settings-page="${name}"]`).click(); await check(name); };
+    await home(); await check('TOP');
+    await openMemberByName(page, first.name); await check('メンバーの一覧');
+    await page.locator('nav [data-page="stats"]').click(); await check('統計（1人）');
+    await home(); await page.locator('[data-home-page="missing"]').click(); await check('未所持一覧');
+    assert.equal(await page.locator('.missing-pill', { hasText: 'pm-injected' }).count() > 0, true, '種類の名前が、文字として出ていない（空振り）');
+    await page.locator('[data-open-filter="missing"]').click(); await page.locator('#sheetPosition').waitFor(); await check('未所持一覧の絞り込み');
+    await home(); await page.locator('#eventMatrixDashboardButton').click(); await check('イベント表');
+    for (const name of ['oshi', 'memberImages', 'backup', 'about']) await settings(name);
+    assert.equal(screens, 10);
+  } finally {
+    for (const name of ['members', 'positions', 'config']) env.server.clearOverride(`/data/${name}.json`);
+  }
+});
+
+test('起動できなかった時の画面: 原因の文字に HTML があっても、文字として表示される', async () => {
+  const script = '/js/storage.js';
+  const original = await (await fetch(`${env.server.origin}${script}`)).text();
+  env.server.override(script, { status: 200, headers: { 'content-type': 'application/javascript' }, body: `${original}\n;window.PhotoStorage={LEGACY:{},createStore(){throw new Error('<img src=x class="pm-injected">')}};` });
+  try {
+    const s = await env.newSession();
+    const { page } = await openApp(s, { wait: false });
+    await page.locator('.fatal-error').waitFor();
+    assert.equal(await page.locator('.fatal-error code').evaluate((el) => el.textContent), '<img src=x class="pm-injected">');
+    assert.equal(await page.locator('.pm-injected').count(), 0);
+  } finally {
+    env.server.clearOverride(script);
+  }
+});

@@ -1,20 +1,20 @@
 "use strict";
-const CACHE_NAME = "equal-love-photo-manager-public-v10115";
+const CACHE_NAME = "equal-love-photo-manager-public-v10116";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=1.01.15",
-  "./js/rules.js?v=1.01.15",
-  "./js/storage.js?v=1.01.15",
-  "./js/backup.js?v=1.01.15",
-  "./js/image-safety.js?v=1.01.15",
-  "./js/app.js?v=1.01.15",
-  "./js/bootstrap.js?v=1.01.15",
-  "./data/events.json?v=1.01.15",
-  "./data/members.json?v=1.01.15",
-  "./data/positions.json?v=1.01.15",
-  "./data/config.json?v=1.01.15",
-  "./manifest.webmanifest?v=1.01.15",
+  "./css/style.css?v=1.01.16",
+  "./js/rules.js?v=1.01.16",
+  "./js/storage.js?v=1.01.16",
+  "./js/backup.js?v=1.01.16",
+  "./js/image-safety.js?v=1.01.16",
+  "./js/app.js?v=1.01.16",
+  "./js/bootstrap.js?v=1.01.16",
+  "./data/events.json?v=1.01.16",
+  "./data/members.json?v=1.01.16",
+  "./data/positions.json?v=1.01.16",
+  "./data/config.json?v=1.01.16",
+  "./manifest.webmanifest?v=1.01.16",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"

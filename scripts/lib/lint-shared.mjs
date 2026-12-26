@@ -126,12 +126,10 @@ export const FORBIDDEN_SELECTORS = [
   { id: 'inline-handler-attribute', selector: "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^on/i]" },
   { id: 'createContextualFragment', selector: "CallExpression[callee.property.name='createContextualFragment']" },
   { id: 'importScripts', selector: "CallExpression[callee.name='importScripts']" },
-];
-
-/** 現状は存在するが増やしてはならない構文（ラチェット）。 */
-export const RATCHET_SELECTORS = [
-  { id: 'innerHTML-assign', selector: "AssignmentExpression[left.type='MemberExpression'][left.property.name='innerHTML']" },
-  { id: 'insertAdjacentHTML', selector: "CallExpression[callee.type='MemberExpression'][callee.property.name='insertAdjacentHTML']" },
+  { id: 'computed-html-property', selector: "AssignmentExpression > MemberExpression.left[computed=true][property.value=/^(outerHTML|srcdoc)$/]" },
+  { id: 'html-property-key', selector: "ObjectExpression > Property[key.name=/^(innerHTML|outerHTML|srcdoc)$/], ObjectExpression > Property[key.value=/^(innerHTML|outerHTML|srcdoc)$/]" },
+  { id: 'html-parser', selector: "CallExpression[callee.property.name=/^(setHTMLUnsafe|parseHTMLUnsafe|parseFromString)$/]" },
+  { id: 'html-setter-alias', selector: "MemberExpression[property.name=/^(insertAdjacentHTML|setHTMLUnsafe)$/]:not(CallExpression > MemberExpression.callee)" },
 ];
 
 /** ESLint 標準ルールのうちセキュリティに関わるもの（常にエラー）。 */

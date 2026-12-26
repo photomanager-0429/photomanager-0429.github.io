@@ -15,6 +15,13 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 
 1. 戻す先の正常な版（例: 1.01.15）と、不具合のある版（例: 1.01.16）を決める。
 2. 正常な版のコミットから、アプリ本体のファイルだけを取り出す。対象は `index.html`・`js/`・`css/`・`service-worker.js`・`manifest.webmanifest`・`icons/`・`tools/` など公開ファイル。`data/events-add.json` は除く。
+   - `package.json` の `"version"` の行も、正常な版の番号にする（`data/config.json` と食い違うと、次の一括更新が止まる）。
+   - **Ver.1.01.15 以前の内容へ戻す場合だけ**: 第6回で厳しくした検査は、それより前のアプリを通さない（`esc()`・`num()` を通していない箇所が 94 件ある）。次のファイルも、第5回 fix1 の版（コミット `ddf070a`）のものに戻す。検査を弱めるのではなく、その版と一緒に監査を通った検査に戻すということ。
+     - `scripts/security-scan.mjs`・`scripts/lib/eslint-plugin-pm.mjs`・`scripts/lib/lint-shared.mjs`
+     - `tests/fixtures/security-baseline.json`（更新の理由を `docs/baseline-changes.json` に書く）
+     - `tests/scripts/scripts.test.mjs`・`tests/security/browser-security.test.mjs`。`tests/scripts/html-output.test.mjs` は消す
+     - `scripts/version.mjs` は戻さない（初期表示の古い番号を、一括更新で直せるのは新しいほう）。
+   - この手順は、第6回で 1.01.15 → 1.01.17 として予行演習し、検査・静的な試験・セキュリティ回帰・ビルドが通ることを確かめた（`docs/phase1/logs/round6/rollback-rehearsal.log`）。
 3. 取り出したファイルを今の main に重ね、`node scripts/version.mjs write <新しい版>` で版番号を上げる（例: 1.01.17。不具合のある版より大きい番号）。
 4. アプリ本体を変えたので、`npm run runtime:baseline` で基準を更新し、`docs/baseline-changes.json` に「1.01.16 の不具合を戻すため」と理由を追記する。
 5. いつもどおり、検査 → PR → 監査 → マージ → 公開。

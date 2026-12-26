@@ -78,7 +78,7 @@ node scripts/version.mjs check        # 全箇所の整合を検査（npm run ve
 node scripts/version.mjs write 1.01.15
 ```
 
-`write` が更新するもの: `data/config.json`・`manifest.webmanifest`・`package.json`・`index.html` / `service-worker.js` / `js/bootstrap.js` / `js/app.js` の `?v=`・`CACHE_NAME`（`public-v10115`）。
+`write` が更新するもの: `data/config.json`・`manifest.webmanifest`・`package.json`・`index.html` / `service-worker.js` / `js/bootstrap.js` / `js/app.js` の `?v=`・TOP の版番号の初期表示（`index.html` の `versionLabel`）・`CACHE_NAME`（`public-v10116`）。
 `js/app.js` のバージョン説明文と `CHANGELOG.md` は人が書きます（`check` が警告します）。
 
 ## 基準ファイルの扱い
@@ -86,7 +86,7 @@ node scripts/version.mjs write 1.01.15
 - `tests/fixtures/runtime-baseline.json` … 受領時点のランタイム20ファイルのSHA-256。`npm run runtime:verify` が現行と比較する。
   **アプリ本体を意図して変更したときだけ** `npm run runtime:baseline` で更新する。更新はレビューで「何をなぜ変えたか」と対にする。
 - `tests/fixtures/master-baseline.json` … 既存のイベントID・メンバーIDと、保存キーや参加資格に影響する項目。IDの変更・削除はエラー。追加したときだけ `npm run master:baseline`。
-- `tests/fixtures/security-baseline.json` … `innerHTML` 等の出力箇所の分類別件数。**増えるとエラー、減ると更新を促す**（ラチェット）。
+- `tests/fixtures/security-baseline.json` … 安全だと確かめられない HTML の出力箇所の、許す件数。**0 で固定**（書き換えても増やせない）。画面に値を出すときは、文字なら `esc()`、数なら `num()` を通す（`npm run security:scan` が全部の箇所を確かめる）。
 
 - `tests/fixtures/typecheck-baseline.json` … ランタイムの型の指摘（ラチェット）。TypeScript の版を上げたときなどに `npm run typecheck:baseline` で更新する。
 

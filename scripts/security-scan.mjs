@@ -1,12 +1,13 @@
 // @ts-check
 /**
- * ランタイム（公開ファイル）のセキュリティ静的スキャン（ラチェット方式）。
+ * ランタイム（公開ファイル）のセキュリティ静的スキャン。
  *   node scripts/security-scan.mjs [--root <dir>] [--update-baseline]
  *
  * - 禁止構文（FORBIDDEN_SELECTORS）と eval 系は 0 件でなければ失敗。
- * - innerHTML / insertAdjacentHTML の出力箇所は、補間の分類ごとに件数を数え、
- *   基準（tests/fixtures/security-baseline.json）を超えて増えたら失敗する。減るのは歓迎（警告）。
- * これは静的解析のヒューリスティックであり、XSS が無いことの証明ではない（docs/phase0/RESIDUAL_RISKS.md 参照）。
+ * - innerHTML / insertAdjacentHTML に渡す HTML は、差し込む値の出どころを全部たどり（lib/eslint-plugin-pm.mjs）、
+ *   安全だと確かめられない箇所が1件でもあれば失敗する。基準（tests/fixtures/security-baseline.json）の
+ *   「許す件数」は 0 で固定。基準を書き換えても、増やすことはできない。
+ * これは静的解析で、限界は lib/eslint-plugin-pm.mjs の先頭と docs/phase0/RESIDUAL_RISKS.md R-02 に書いている。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +26,6 @@ try {
 }
 
 const SCAN_FILES = ['js/**/*.js', 'service-worker.js', 'tools/add-event.js'];
-const UNSAFE = ['data', 'other', 'whole-data', 'whole-other', 'whole-helper'];
 
 /** @param {string} root */
 export async function scan(root) {
@@ -37,54 +37,46 @@ export async function scan(root) {
         files: SCAN_FILES,
         plugins: { pm },
         languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...BROWSER_GLOBALS, ...WORKER_GLOBALS, ...APP_MODULE_GLOBALS } },
-        rules: { ...SECURITY_CORE_RULES, 'no-restricted-syntax': ['error', ...restrictedSyntax(FORBIDDEN_SELECTORS)], 'pm/html-sink-interpolation': 'warn' },
+        rules: { ...SECURITY_CORE_RULES, 'no-restricted-syntax': ['error', ...restrictedSyntax(FORBIDDEN_SELECTORS)], 'pm/html-output': 'warn' },
       },
     ],
   });
   const results = await eslint.lintFiles(SCAN_FILES);
-  /** @type {Record<string, number>} */ const counts = {};
+  /** @type {Record<string, number>} */ const sinks = {};
   /** @type {string[]} */ const forbidden = [];
-  /** @type {string[]} */ const details = [];
+  /** @type {string[]} */ const unproven = [];
   for (const result of results) {
     const rel = path.relative(root, result.filePath);
     for (const message of result.messages) {
-      if (message.ruleId === 'pm/html-sink-interpolation') {
-        const [, category, sink] = message.message.split(':');
-        const key = `${sink}:${category}`;
-        counts[key] = (counts[key] || 0) + 1;
-        if (UNSAFE.includes(category)) details.push(`${rel}:${message.line} [${key}] ${message.message.split(':').slice(3).join(':')}`);
+      if (message.ruleId === 'pm/html-output') {
+        const [, kind, label, ...rest] = message.message.split(':');
+        if (kind === 'sink') sinks[label] = (sinks[label] || 0) + 1;
+        else unproven.push(`${rel}:${message.line} ${label}: ${rest.join(':')}`);
       } else if (message.severity === 2 || message.fatal) {
         forbidden.push(`${rel}:${message.line} ${message.ruleId || 'parse'}: ${message.message}`);
       }
     }
   }
-  return { counts, forbidden, details, files: results.length };
+  return { sinks, forbidden, unproven, files: results.length };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argv = process.argv.slice(2);
   const root = resolveRoot(argv);
   const result = await scan(root);
+  /** @type {string[]} */ const errors = result.forbidden.map((m) => `禁止構文/危険API: ${m}`);
+  errors.push(...result.unproven.map((m) => `安全だと確かめられない HTML の出力: ${m}（文字は esc()、数は num() を通す）`));
   if (argv.includes('--update-baseline')) {
-    fs.mkdirSync(path.dirname(DEFAULT_BASELINE), { recursive: true });
-    fs.writeFileSync(DEFAULT_BASELINE, `${JSON.stringify({ note: '未エスケープの可能性がある出力箇所の件数。増やさない（ラチェット）', counts: result.counts }, null, 2)}\n`);
-    console.log(`基準を更新: ${JSON.stringify(result.counts)}`);
-  } else {
-    /** @type {string[]} */ const errors = result.forbidden.map((m) => `禁止構文/危険API: ${m}`);
-    /** @type {string[]} */ const warnings = [];
-    const baseline = fs.existsSync(DEFAULT_BASELINE) ? JSON.parse(fs.readFileSync(DEFAULT_BASELINE, 'utf8')).counts : null;
-    if (!baseline) errors.push('基準ファイル tests/fixtures/security-baseline.json がありません（増加検出ができない。--update-baseline で作成）');
-    else {
-      for (const key of new Set([...Object.keys(baseline), ...Object.keys(result.counts)])) {
-        const now = result.counts[key] || 0;
-        const before = baseline[key] || 0;
-        const unsafe = UNSAFE.includes(key.split(':')[1]);
-        if (now > before) (unsafe ? errors : warnings).push(`${key}: ${before} → ${now}件に増加${unsafe ? '（未エスケープの可能性。esc() を通すか、基準更新の理由を記録）' : ''}`);
-        else if (now < before) warnings.push(`${key}: ${before} → ${now}件に減少。npm run security:baseline で基準を下げてください`);
-      }
+    if (errors.length) {
+      process.exitCode = report('セキュリティ静的スキャン（基準は更新していません）', { errors, warnings: [] }, []);
+    } else {
+      fs.writeFileSync(DEFAULT_BASELINE, `${JSON.stringify({ note: '安全だと確かめられない HTML の出力箇所の、許す件数。0 で固定（増やせない）', counts: { unproven: 0 } }, null, 2)}\n`);
+      console.log('基準を更新: unproven 0');
     }
-    const info = [`対象 ${result.files} ファイル`, `出力箇所の分類: ${JSON.stringify(result.counts)}`];
-    if (argv.includes('--details')) info.push(...result.details);
-    process.exitCode = report('セキュリティ静的スキャン', { errors, warnings }, info);
+  } else {
+    const baseline = fs.existsSync(DEFAULT_BASELINE) ? JSON.parse(fs.readFileSync(DEFAULT_BASELINE, 'utf8')).counts : null;
+    if (!baseline || baseline.unproven !== 0 || Object.keys(baseline).length !== 1) errors.push('基準ファイル tests/fixtures/security-baseline.json が無いか、許す件数が 0 ではありません');
+    const info = [`対象 ${result.files} ファイル`, `HTML を渡す箇所: ${JSON.stringify(result.sinks)}`, `安全だと確かめられない箇所: ${result.unproven.length}件`];
+    process.exitCode = report('セキュリティ静的スキャン', { errors, warnings: [] }, info);
   }
 }

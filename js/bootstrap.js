@@ -17,7 +17,7 @@
 
   if (!("serviceWorker" in navigator)) return;
 
-  const WORKER_URL = "./service-worker.js?v=1.01.15";
+  const WORKER_URL = "./service-worker.js?v=1.01.16";
   // Ver1.01.15：Service Worker に版（キャッシュ名）を尋ねる。3秒以内に答えが無い時は空文字
   const askCacheName = worker => new Promise(resolve => {
     const channel = new MessageChannel();
