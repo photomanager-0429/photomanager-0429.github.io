@@ -22,19 +22,10 @@ import { resolveRoot, report, EXIT } from './lib/paths.mjs';
 
 const LABEL = '衣装追加の PR の範囲';
 export const ADDITIONS = 'data/events-add.json';
+/** 追加データと同じ PR で変えてはいけないマスター（第三者監査 P1-R4-M01・M02） */
 export const MASTER = 'data/events.json';
 /** 衣装を追加する PR で変えてよいファイル（HOW_TO_ADD_EVENT.md） */
 export const ADDITION_FILES = Object.freeze([ADDITIONS, 'docs/data-corrections.json']);
-/** 追加分をマスターへ移す PR で変えてよいファイル（HOW_TO_ADD_EVENT.md「追加分が増えてきたら」。PC での作業） */
-export const MIGRATION_FILES = Object.freeze([
-  ...ADDITION_FILES,
-  MASTER,
-  'data/config.json',
-  'docs/baseline-changes.json',
-  'tests/fixtures/master-baseline.json',
-  'tests/fixtures/runtime-baseline.json',
-]);
-
 /** @typedef {{path: string, status: string, mode: string}} Change status は git の1文字（A・M・D・T）。mode は変更後 */
 
 /**
@@ -57,22 +48,23 @@ export function parseRawDiff(raw) {
 }
 
 /**
+ * 追加データを変える PR は、衣装追加の PR として確かめる。例外の一覧は持たない（第三者監査 P1-R4-M01）。
  * @param {Change[]} changes
- * @returns {{errors: string[], warnings: string[], kind: 'other'|'addition'|'migration'}}
+ * @returns {{errors: string[], warnings: string[], kind: 'other'|'addition'}}
  */
 export function checkScope(changes) {
   /** @type {string[]} */ const errors = [];
-  const additions = changes.find((c) => c.path === ADDITIONS);
-  if (!additions) return { errors, warnings: [], kind: 'other' };
-  const kind = changes.some((c) => c.path === MASTER) ? 'migration' : 'addition';
-  if (additions.status !== 'M' || additions.mode !== '100644') {
-    errors.push(`${LABEL}: ${ADDITIONS} は、中身の変更だけにしてください（削除・リンクへの置き換え・実行権限の変更は不可。状態 ${additions.status}・モード ${additions.mode}）`);
-  }
-  const allowed = kind === 'migration' ? MIGRATION_FILES : ADDITION_FILES;
+  if (!changes.some((c) => c.path === ADDITIONS)) return { errors, warnings: [], kind: 'other' };
   for (const c of changes) {
-    if (!allowed.includes(c.path)) errors.push(`${LABEL}: ${ADDITIONS} と一緒に変えられないファイルが混ざっています: ${JSON.stringify(c.path)}（別の PR に分けてください。一緒に変えてよいのは ${allowed.filter((f) => f !== ADDITIONS).join('・')} だけ）`);
+    if (c.path === MASTER) {
+      errors.push(`${LABEL}: ${ADDITIONS} と ${MASTER}（マスター）は、同じ PR で変えられません。追加分をマスターへ移す作業は、当面禁止です（古い Service Worker が残る端末で、移した衣装が消えるため。docs/phase0/RESIDUAL_RISKS.md R-29）`);
+    } else if (!ADDITION_FILES.includes(c.path)) {
+      errors.push(`${LABEL}: ${ADDITIONS} と一緒に変えられないファイルが混ざっています: ${JSON.stringify(c.path)}（別の PR に分けてください。一緒に変えてよいのは ${ADDITION_FILES.filter((f) => f !== ADDITIONS).join('・')} だけ）`);
+    } else if (c.status !== 'M' || c.mode !== '100644') {
+      errors.push(`${LABEL}: ${c.path} は、中身の変更だけにしてください（追加・削除・リンクへの置き換え・実行権限の変更は不可。状態 ${c.status}・モード ${c.mode}）`);
+    }
   }
-  return { errors, warnings: [], kind };
+  return { errors, warnings: [], kind: 'addition' };
 }
 
 /**
@@ -100,7 +92,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const { changes, base, head } = readMergeDiff(resolveRoot(), process.env.GITHUB_SHA || '');
       if (!changes.length) throw new Error('main との差が1件もありません（比べ方の誤りの疑い）');
       const result = checkScope(changes);
-      const kinds = { other: `対象外（${ADDITIONS} を変えない PR）`, addition: '衣装の追加', migration: '追加分をマスターへ移す変更' };
+      const kinds = { other: `対象外（${ADDITIONS} を変えない PR）`, addition: '衣装の追加' };
       process.exitCode = report(LABEL, result, [`比較: main ${base} → PR の head ${head}`, `変更 ${changes.length} ファイル・種類: ${kinds[result.kind]}`]);
     } catch (error) {
       console.error(`ENV   ${LABEL}を確かめられません: ${error instanceof Error ? error.message.trim() : String(error)}`);

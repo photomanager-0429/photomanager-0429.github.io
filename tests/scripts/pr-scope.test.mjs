@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
-import { ADDITIONS, ADDITION_FILES, MIGRATION_FILES, checkScope, parseRawDiff } from '../../scripts/check-pr-scope.mjs';
+import { ADDITIONS, ADDITION_FILES, MASTER, checkScope, parseRawDiff } from '../../scripts/check-pr-scope.mjs';
 
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-pr-scope.mjs');
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
@@ -17,7 +17,9 @@ const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, env: GIT_ENV
 /** @param {string} dir @param {string} rel @param {string} text */
 const write = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
 
-const BASE_FILES = [...MIGRATION_FILES, 'js/app.js', 'js/backup.js', '.github/workflows/ci.yml', 'scripts/check-pr-scope.mjs', 'docs/CI.md'];
+/** マスターへの移行で変わるファイル（第4回の最初の版では、一緒に変えることを許していた） */
+const MIGRATION_LIKE = [...ADDITION_FILES, MASTER, 'data/config.json', 'docs/baseline-changes.json', 'tests/fixtures/master-baseline.json', 'tests/fixtures/runtime-baseline.json'];
+const BASE_FILES = [...MIGRATION_LIKE, 'js/app.js', 'js/backup.js', '.github/workflows/ci.yml', 'scripts/check-pr-scope.mjs', 'docs/CI.md'];
 
 /**
  * main から PR のブランチを作って change を適用し、main も1つ進めてから、仮のマージコミットを作る。CI と同じ浅い取得をして返す。
@@ -75,7 +77,7 @@ test('pr-scope: 追加データと一緒に、ほかのファイルを変える 
     ['名前の変更（元）', (d) => fs.renameSync(path.join(d, 'js/app.js'), path.join(d, 'js/app2.js')), 'js/app.js'],
     ['名前の変更（先）', (d) => fs.renameSync(path.join(d, 'js/app.js'), path.join(d, 'js/app2.js')), 'js/app2.js'],
     ['実行権限だけの変更', (d) => fs.chmodSync(path.join(d, 'docs/CI.md'), 0o755), 'docs/CI.md'],
-    ['基準ファイル（マスターは変えない）', (d) => write(d, 'tests/fixtures/runtime-baseline.json', 'x\n'), 'tests/fixtures/runtime-baseline.json'],
+    ['基準ファイル', (d) => write(d, 'tests/fixtures/runtime-baseline.json', 'x\n'), 'tests/fixtures/runtime-baseline.json'],
   ];
   for (const [label, change, file] of cases) {
     const r = check((d) => { write(d, ADDITIONS, '追加した\n'); change(d); });
@@ -90,25 +92,47 @@ test('pr-scope: 追加データを変えない PR（コードの PR）は対象�
   assert.match(r.out, /種類: 対象外/);
 });
 
-test('pr-scope: 追加分をマスターへ移す PR は、決まったファイルだけなら合格し、コードが混ざれば止める', () => {
-  const ok = check((d) => { for (const f of MIGRATION_FILES) write(d, f, '移した\n'); });
-  assert.equal(ok.code, 0, ok.out);
-  assert.match(ok.out, /種類: 追加分をマスターへ移す変更/);
-  const ng = check((d) => { for (const f of MIGRATION_FILES) write(d, f, '移した\n'); write(d, 'js/app.js', 'x\n'); });
-  assert.equal(ng.code, 1, ng.out);
-  assert.match(ng.out, /"js\/app\.js"/);
+test('pr-scope（P1-R4-M01・M02）: 追加データとマスターを同時に変える PR は、ほかに何を変えても変えなくても止める', () => {
+  const only = check((d) => { write(d, ADDITIONS, 'x\n'); write(d, MASTER, 'x\n'); });
+  assert.equal(only.code, 1, only.out);
+  assert.match(only.out, /マスター）は、同じ PR で変えられません。追加分をマスターへ移す作業は、当面禁止です/);
+  // 監査の再現ケース: 両方に改行を足し、config.json の設定を変え、基準と記録も更新する
+  const audit = check((d) => { for (const f of MIGRATION_LIKE.filter((x) => x !== 'docs/data-corrections.json')) fs.appendFileSync(path.join(d, f), '\n'); });
+  assert.equal(audit.code, 1, audit.out);
+  for (const f of ['data/config.json', 'docs/baseline-changes.json', 'tests/fixtures/master-baseline.json', 'tests/fixtures/runtime-baseline.json']) {
+    assert.ok(audit.out.includes(`一緒に変えられないファイルが混ざっています: ${JSON.stringify(f)}`), `${f}: ${audit.out}`);
+  }
+  const removed = check((d) => { write(d, ADDITIONS, 'x\n'); fs.rmSync(path.join(d, MASTER)); });
+  assert.equal(removed.code, 1, removed.out);
+  assert.match(removed.out, /同じ PR で変えられません/);
+  // マスターの代わりに設定・基準だけを混ぜても止まる
+  for (const f of ['data/config.json', 'docs/baseline-changes.json', 'tests/fixtures/master-baseline.json']) {
+    const r = check((d) => { write(d, ADDITIONS, 'x\n'); write(d, f, 'x\n'); });
+    assert.equal(r.code, 1, `${f}: ${r.out}`);
+  }
 });
 
-test('pr-scope: 追加データの削除・リンクへの置き換え・実行権限の変更は止める', () => {
-  const removed = check((d) => fs.rmSync(path.join(d, ADDITIONS)));
-  assert.equal(removed.code, 1, removed.out);
-  assert.match(removed.out, /中身の変更だけにしてください.*状態 D/);
-  const linked = check((d) => { fs.rmSync(path.join(d, ADDITIONS)); fs.symlinkSync('events.json', path.join(d, ADDITIONS)); });
-  assert.equal(linked.code, 1, linked.out);
-  assert.match(linked.out, /モード 120000/);
-  const exec = check((d) => { write(d, ADDITIONS, 'x\n'); fs.chmodSync(path.join(d, ADDITIONS), 0o755); });
-  assert.equal(exec.code, 1, exec.out);
-  assert.match(exec.out, /モード 100755/);
+test('pr-scope（P1-R4-L01）: 許可したファイルでも、削除・リンクへの置き換え・実行権限の変更は止める', () => {
+  for (const f of ADDITION_FILES) {
+    // 補助のファイルは、追加データの中身の変更と一緒に試す
+    const also = (/** @type {string} */ d) => { if (f !== ADDITIONS) write(d, ADDITIONS, 'x\n'); };
+    /** @type {[string, (d: string) => void, RegExp][]} */
+    const cases = [
+      ['削除', (d) => fs.rmSync(path.join(d, f)), /状態 D/],
+      ['リンクへの置き換え', (d) => { fs.rmSync(path.join(d, f)); fs.symlinkSync('other.json', path.join(d, f)); }, /状態 T・モード 120000/],
+      ['実行権限だけ', (d) => fs.chmodSync(path.join(d, f), 0o755), /状態 M・モード 100755/],
+      ['中身と実行権限', (d) => { write(d, f, 'y\n'); fs.chmodSync(path.join(d, f), 0o755); }, /状態 M・モード 100755/],
+    ];
+    for (const [label, change, pattern] of cases) {
+      const r = check((d) => { also(d); change(d); });
+      assert.equal(r.code, 1, `${f} ${label}: ${r.out}`);
+      assert.ok(r.out.includes(`${f} は、中身の変更だけにしてください`), `${f} ${label}: ${r.out}`);
+      assert.match(r.out, pattern, `${f} ${label}`);
+    }
+  }
+  // main に無いファイルを足す形（状態 A）も、中身の変更ではないので止める
+  const added = checkScope([{ path: ADDITIONS, status: 'M', mode: '100644' }, { path: 'docs/data-corrections.json', status: 'A', mode: '100644' }]);
+  assert.equal(added.errors.length, 1);
 });
 
 test('pr-scope: 比べられないときは、合格にせず止める（終了コード 2）', () => {

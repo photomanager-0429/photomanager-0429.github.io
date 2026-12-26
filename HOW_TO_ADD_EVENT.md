@@ -156,6 +156,10 @@ PR: （PR の URL）
 - `name`: 画面に出る名前
 - `group`: 未所持一覧の「ヨリ／チュウ／ヒキ」絞り込みで、どれに含めるか
 
-## 追加分が増えてきたら（任意）
+## 追加分をマスターへ移さない（当面禁止）
 
-`events-add.json` が20〜30件と増えてきたら、`data/events.json` の末尾へ移してもかまいません。その時は **`id` と `sort` をそのまま**にしてください。移したあとは `events-add.json` を `{"events": []}` に戻し、`data/config.json` の `dataUpdatedAt` を更新します。これは PC での作業で、1つの PR で行います（一緒に変えてよいファイルは `scripts/check-pr-scope.mjs` の `MIGRATION_FILES`）。移したセットが固定基準に無い場合は `npm run master:baseline` で基準を更新し、`docs/baseline-changes.json` に理由を追記します（`npm run check` が新しい SHA-256 を表示します）。
+`events-add.json` の衣装を `data/events.json`（マスター）へ移す作業は、**行わないでください**。件数が増えても、`events-add.json` に足し続けます（アプリが読み込めるのは 300 件まで。2026-12 時点で 4 件）。
+
+理由: アプリは、マスターを端末に保存した版（Service Worker のキャッシュ）から先に読み、追加データは通信から先に読みます。追加分をマスターへ移して `events-add.json` から消すと、古いマスターが残っている端末では、移した衣装が一覧から消えます（第三者監査 P1-R4-M02）。
+
+`events-add.json` と `data/events.json` を同時に変える PR は、CI の「衣装追加の PR の範囲」で止まります。将来移すときは、古い Service Worker との互換を含めた設計と検証が先に必要です（`docs/phase0/RESIDUAL_RISKS.md` R-29）。
