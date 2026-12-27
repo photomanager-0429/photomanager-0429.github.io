@@ -246,7 +246,7 @@ fd35ae73b3e27e07c9c420ec2d30d9c95f6234a98b433a332da56287c1c0bd2f  ./docs/phase1/
 056ab837a8b021032ca1f66cee590b165e8d0d3bcc690a67ddac18206ed2b453  ./docs/phase1/logs/test-static.log
 4c9d6a68971d8e96c08cfce0b3318af26c444d2f9a43dc5919a28bad4bbffe2c  ./docs/phase1/logs/test-unit.log
 2d02da26f508f4491669ddeb33a8be7c8b986eb107fe2b62ddf1546f8de480d7  ./docs/phase1/logs/typecheck.log
-8c6a6dc72518383a317ef79dab9907e26b2c2fba1b7598e559bde5fb44906acb  ./docs/phase2/PROGRESS.md
+f9144acc825c5144e06667bc18778ad158f205301e82952a4a6e5d3c76f58f1f  ./docs/phase2/PROGRESS.md
 118c5d128abb8d88a91c4faedbc5d95024f0465933cffdee4ce29b90da0151a1  ./docs/phase2/logs/round1-fix1/compare-release.log
 e11a014947a67f38aaaf003d22f4e1b7fc6a8e7d303342db112c175c2d3a62e2  ./docs/phase2/logs/round1-fix1/mutation.log
 6b36a4f937d7a11b8127dbfd0516c841bea0e5528581986b4538dba13b59fdaf  ./docs/phase2/logs/round1-fix1/summary.txt
@@ -254,6 +254,7 @@ e11a014947a67f38aaaf003d22f4e1b7fc6a8e7d303342db112c175c2d3a62e2  ./docs/phase2/
 118c5d128abb8d88a91c4faedbc5d95024f0465933cffdee4ce29b90da0151a1  ./docs/phase2/logs/round1-fix2/compare-release.log
 0714d30cda4c1fb4b6fd77f8f10da291e4a429529689d59d343e7e6c7d38c298  ./docs/phase2/logs/round1-fix2/mutation.log
 ac8b327d5fbaf7466f1e5b4e8a7a479f015b865d0ddd1a56ce0dc2dc27963306  ./docs/phase2/logs/round1-fix2/summary.txt
+3c33c3c93140032c872bf28d59e645c84a21777649fd07ecdd6885ebfc9341c8  ./docs/phase2/logs/round1-fix3/compare-release.log
 ac6533484ad8183114b80ec2f1b162a8a472e2f558bc5dddd3678b6113227387  ./docs/phase2/logs/round1/compare-detects-change.log
 118c5d128abb8d88a91c4faedbc5d95024f0465933cffdee4ce29b90da0151a1  ./docs/phase2/logs/round1/compare-release.log
 af3916bf961169899950b1289f3ff83d721b435fc3b68f78e0942342402b493c  ./docs/phase2/logs/round1/mutation-round1.log
@@ -299,7 +300,7 @@ f56a026d8bf66ceafc8ba2bb842872789816574dfcaa8af16e24206d589332bd  ./scripts/type
 69defffb44457c74a25e71013c1092afdf32291a8510def6b914d79359cbe69c  ./scripts/version.mjs
 93befcef2f3782141c19219fcef37f48256430cc5c9f2216b76fc37793b5363e  ./service-worker.js
 33ad172ddfd209c37c7df236bd4f4349a6c7d224ac5207c933b12ee41a32fb77  ./tests/browser_audit.py
-02911c922dfb08f8fb1db9a97d6e751cdcd5eb25297222d0445cfc5313e7f18a  ./tests/compare/compare-release.mjs
+5617cbdf67585fed3be90a5f98c8db2e5cb689592719eeb6f54918848364d6d4  ./tests/compare/compare-release.mjs
 79bf2b1a057d97bf29075898c3e3a3a0f42bc046a5c66ffe4a0a0182c3ec9a7b  ./tests/e2e/backup.test.mjs
 38b1cb29e6e14291b0b839773d5c9a492c22987621a5a24e651728eea59eab0b  ./tests/e2e/collection.test.mjs
 da4ec3be9306f8806e9bbf125a687e2d71901b41778398d9d1de7c44a01124e0  ./tests/e2e/consistency.test.mjs

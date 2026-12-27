@@ -1,0 +1,15 @@
+# 1.01.16 と 1.01.17（1回目）
+比べたもの 63（画面 55・保存データほか 8）・合計 10123360 文字・違い 0
+# 1.01.16 と 1.01.17（2回目）
+比べたもの 63（画面 55・保存データほか 8）・合計 10123360 文字・違い 0
+# 1.01.17 と、画面の文を1か所わざと変えたもの
+違う: 画面 未所持
+  前 "ssingPage\" class=\"\">\n      <div class=\"page-head\"><h2>🔎 未所持一覧</h2><p id=\"missingSummary\">12人・2777イベント・8255種類が未所持です</p></div>\n      <div class=\"searchbox missing-search\"><span>🔍</"
+  後 "ssingPage\" class=\"\">\n      <div class=\"page-head\"><h2>🔎 未所持の一覧</h2><p id=\"missingSummary\">12人・2777イベント・8255種類が未所持です</p></div>\n      <div class=\"searchbox missing-search\"><span>🔍<"
+違う: 画面 未所持の絞り込み
+  前 "ssingPage\" class=\"\">\n      <div class=\"page-head\"><h2>🔎 未所持一覧</h2><p id=\"missingSummary\">12人・2777イベント・8255種類が未所持です</p></div>\n      <div class=\"searchbox missing-search\"><span>🔍</"
+  後 "ssingPage\" class=\"\">\n      <div class=\"page-head\"><h2>🔎 未所持の一覧</h2><p id=\"missingSummary\">12人・2777イベント・8255種類が未所持です</p></div>\n      <div class=\"searchbox missing-search\"><span>🔍<"
+違う: 画面 未所持の絞り込み後
+  前 "ssingPage\" class=\"\">\n      <div class=\"page-head\"><h2>🔎 未所持一覧</h2><p id=\"missingSummary\">1人・34イベント・34種類が未所持です</p></div>\n      <div class=\"searchbox missing-search\"><span>🔍</span>"
+  後 "ssingPage\" class=\"\">\n      <div class=\"page-head\"><h2>🔎 未所持の一覧</h2><p id=\"missingSummary\">1人・34イベント・34種類が未所持です</p></div>\n      <div class=\"searchbox missing-search\"><span>🔍</span"
+比べたもの 63（画面 55・保存データほか 8）・合計 10123360 文字・違い 3

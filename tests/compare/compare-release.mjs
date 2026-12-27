@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { launch, openApp, openBackupPage, openMemberByName, readSnapshot, writeSnapshot, waitReady, keyOf, slot } from '../helpers/app.mjs';
+import { launch, openApp, openBackupPage, openMemberByName, readSnapshot, writeSnapshot, waitReady, keyOf, slot, pollPage } from '../helpers/app.mjs';
 import { loadMasterData, positionIdsOf } from '../../scripts/lib/master-data.mjs';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
 import { makePng } from '../helpers/png.mjs';
@@ -40,6 +40,17 @@ const settle = (text) => text
   .replace(/1\.01\.1[67]/g, 'V')
   .replace(/20\d\d-\d\d-\d\dT[\d:.]+Z/g, (m) => (m === EXPORTED ? m : 'TIME'));
 
+/** 画面の HTML。読み込む js の数は版で違うので、<script src> と、その後ろの改行は除く（ページの中で動く） */
+function bodyWithoutScripts() {
+  const body = /** @type {HTMLElement} */ (document.body.cloneNode(true));
+  for (const script of body.querySelectorAll('script[src]')) {
+    const next = script.nextSibling;
+    if (next?.nodeType === Node.TEXT_NODE && !(next.textContent || "").trim()) next.remove();
+    script.remove();
+  }
+  return body.innerHTML;
+}
+
 /** @param {string} root @returns {Promise<Record<string, string>>} */
 async function tour(root) {
   const env = await launch({ root });
@@ -52,8 +63,9 @@ async function tour(root) {
   const base = await readSnapshot(page);
   await writeSnapshot(page, { ...(base || {}), format: 1, revision: (base?.revision || 0) + 1, countVersions: {}, countEpoch: 0, history: [backup], signNotesDone: true, preferences: {}, oshis: { [a.id]: 'favorite', [b.id]: 'oshi', [g.id]: 'interest' }, notes, counts, signs: {}, wants: {} });
   const home = async () => { await page.reload(); await waitReady(page); };
+  // 自動で閉じる帯（使い方の案内など）は、閉じてから写す。閉じる瞬間と重なると、同じ版どうしでも違いが出るため
   /** @param {string} name */
-  const snap = async (name) => { await page.waitForTimeout(1200); out[`画面 ${name}`] = settle(await page.evaluate(() => document.body.innerHTML)).replace(/<script src[^>]*><\/script>\s*/g, ''); };
+  const snap = async (name) => { await page.waitForTimeout(1200); await pollPage(page, () => !document.querySelector('.undo-snack.open'), { timeout: 15000 }); out[`画面 ${name}`] = settle(await page.evaluate(bodyWithoutScripts)); };
   /** @param {string} selector */
   const click = (selector) => page.locator(selector).first().click();
 
