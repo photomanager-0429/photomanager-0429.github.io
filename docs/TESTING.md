@@ -42,6 +42,8 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 | `update.test.mjs` | **更新のお知らせと再読み込み**（第5回 fix1）: 初めて開いたままのタブ、インストール中に開いた別のタブ、待機中の版の置き換え、制御の無いタブ。順番を細かく決めた試験は `tests/scripts/bootstrap-update.test.mjs`（模擬の環境） |
 | `consistency.test.mjs` | 全12メンバーの総所持枚数・所持種類・コンプ率分母・表示セット数、統計のカテゴリ別/年代別分母、検索、コンプ判定。**マスターから独立計算した期待値**と突き合わせ |
 | `groups.test.mjs` | **グループ別の記録とバックアップ形式3**（Phase 2 第1回）: ＝LOVE の操作でほかのグループの記録・写真が1バイトも変わらないこと、形式3の往復・途中の失敗・空での上書き・5MB 超、1.01.16 へ戻して上げ直しても差が無いこと、1.01.16 のタブとの同時利用、`?group=`、KI-006・KI-010。1.01.16 の公開物は `tests/fixtures/release-1.01.16.zip`（要約 `adb00635…5802` を確かめてから使う） |
+| `three-groups.test.mjs` | **3グループ対応**（Phase 3 第2回）: トップの集計（別に計算した値と一致）、≠ME・≒JOY の全操作でほかの2グループの記録と写真が変わらないこと、保存の途中の切り替え、「戻る」と複数のタブ、まとめて保存 → 全削除 → 復元、公開の停止、1.02.00 → 1.01.17 → 1.02.00、オフライン、大きなデータ |
+| `add-tool.test.mjs` | 追加ツールのグループの選択（Phase 3 第2回）: 選ぶまで入力できない、別のグループの ID を作れない、作ったファイルが公開前の検査を通る |
 
 ### WebKit（`tests/webkit/`。Phase 1A-5）
 `basic.test.mjs` は、`PM_BROWSER=webkit` にして E2E の `collection.test.mjs`（登録・削除・取り消し・連打）と `backup.test.mjs`（バックアップの生成・復元・不正バックアップの拒否）をそのまま WebKit で動かします。
@@ -76,14 +78,13 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 **合否の閾値は設けていません**。値の読み方は「参考値（この環境のヘッドレス Chromium）」であり、実機の性能ではありません。
 
 ### 前の公開物との比較（`tests/compare/compare-release.mjs`。Phase 2 第1回）
-前の版と今の版の公開物を同じデータで動かし、画面の HTML（版番号・更新の履歴の文を除く）と保存データ・書き出したファイルを1文字ずつ比べます。画面を変えない回に使います。`dist` を作ってから、`npm run compare:release -- <前の dist>` で動かします。CI では動かしません。
+前の版と今の版の公開物を同じデータで動かし、画面の HTML（版番号・更新の履歴の文を除く）と保存データ・書き出したファイルを1文字ずつ比べます。決めた変更は `tests/compare/decided.mjs` に1つずつ書き、それ以外の違いは全部「違う」と出ます。`dist` を作ってから、`npm run compare:release -- <前の dist>` で動かします。CI では動かしません。
 
 ## 注意事項
 
 - E2E は端末内のデータ（IndexedDB・localStorage）をテストごとに新しいブラウザコンテキストで隔離して使います。実データには触れません。
 - E2E の「旧版データ」は、`js/storage.js` の旧キーと検証条件から**再構築した固定データ**です。実際の旧版ビルドが出力したデータではありません（`docs/phase0/UNVERIFIED.md`）。
 - 画面の描画は非同期です。テストは「表示が期待値になるまで待つ」関数（`waitCount` 等）を使います。固定の待ち時間だけに頼ると間欠失敗の原因になります。
-- `tests/browser_audit.py`（旧・Python 製）は、CSP が文字列評価を拒否するため現行アプリでは動きません。**置き換え済み**で、削除せず原本のまま残しています（`docs/phase0/KNOWN_ISSUES.md` KI-002）。
 
 ## テストが失敗したとき
 
@@ -92,17 +93,17 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 3. E2E が失敗 → 失敗したテスト名と `AssertionError` を確認。再現しない場合は `--test-concurrency=1` で再実行し、結果を記録する（原因不明のまま「通った」と扱わない）。
 
 
-## イベントを追加したとき（`tools/add-event.html` → `data/events-add.json`）
+## イベントを追加したとき（`tools/add-event.html` → そのグループの `events-add.json`）
 **基準ファイルの更新は不要です**（r7 以降）。`events-add.json` への追記は、検査で「基準に無い追加イベント」という**警告**になるだけで、CI と公開は通ります。
 
 既存 ID の保護は二重です（r8）。
 1. **公開版との比較（`npm run published:check`）**: GitHub のデプロイ履歴から「最後に公開に成功したデプロイ」のコミットを特定し、そのコミット時点の `events.json`・`events-add.json` と比べます。公開済みのセットの ID・sort・カテゴリ・ポジション・除外メンバーの変更や削除は、公開前に止まります。追加したセットも、公開に成功した時点から保護されます。CDN のキャッシュには頼りません。GitHub Actions の中でだけ動き（公開用ワークフローと CI の static ジョブ）、ローカルではスキップします。API の失敗・レート制限・公開成功の記録が無い場合は、公開を止めます（fail closed）。
    - **未公開の追加との比較**（Phase 1A-2）: 最後に公開に成功したコミットから現在のコミットまでの全コミットの `events-add.json` に現れた未公開の ID が、現在のデータに残っていることを確かめます（続けて追加したときの上書きを止める）。同じ ID の衣装名の変更（別の端末・古い公開データからの ID 衝突）も止めます。意図した取り下げ・衣装名の変更は `docs/data-corrections.json`。現在のコミットが公開中より古い・履歴が分かれている場合も止めます。公開版の基準更新の記録が書き換えられていないこと（追記のみ）も確かめます。試験は `tests/scripts/published.test.mjs`（模擬 API）。
-2. **固定基準との比較（`master:validate`）**: 受領時の 260 件と、これまでに取り込んだ追加分（2026年12月時点で計 264 件）を、`tests/fixtures/master-baseline.json` で保護します。
+2. **固定基準との比較（`master:validate`）**: 受領時の 260 件と、これまでに取り込んだ追加分（2026年12月時点で計 264 件）を、`tests/fixtures/master-baseline.json` で保護します。≠ME・≒JOY は、最初に公開する 173 件・86 件を `master-baseline.<グループID>.json` で保護します。
 
 その他:
 - エラーのまま: マスター（`data/events.json`）への追加（追加は `events-add.json` で行う運用）、アプリ本体（HTML・JS・CSS・Service Worker など）の変更。
-- `runtime:verify` は、`data/events-add.json` の中身を比較しません（存在だけ確認）。中身は上の2つの検査が担当します。
+- `runtime:verify` は、`data/events-add.json`（≠ME・≒JOY は `data/<グループ>/events-add.json`）の中身を比較しません（存在だけ確認）。中身は上の2つの検査が担当します。
 - 一度公開したセットを、どうしても削除・変更する必要がある場合は、保存データへの影響を確認した上で、検査の仕組みそのものを変更する必要があります（通常の運用では行いません）。
 
 テストの数値（件数・合計）は、受領時の260セットの値だけを固定しています。追加分は、基準ファイルと、別の書き方の独立計算との一致で確認します。

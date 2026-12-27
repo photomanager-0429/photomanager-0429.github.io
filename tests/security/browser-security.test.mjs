@@ -1,7 +1,7 @@
 // @ts-check
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, openApp, openMemberByName, openBackupPage, readSnapshot, writeSnapshot, waitReady, pollPage, keyOf } from '../helpers/app.mjs';
+import { launch, openApp, openMemberByName, openBackupPage, readSnapshot, writeSnapshot, waitReady, waitTop, pollPage, keyOf } from '../helpers/app.mjs';
 import { loadMasterData, positionIdsOf } from '../../scripts/lib/master-data.mjs';
 
 /** @type {Awaited<ReturnType<typeof launch>>} */ let env;
@@ -362,6 +362,10 @@ test('XSS（形式3）: 復元したメモ・表示設定・作成元の版・�
   await page.locator('#restoreBackupButton').waitFor(); await clean('復元の確認');
   await Promise.all([page.waitForEvent('load'), page.locator('#restoreBackupButton').click()]); await waitReady(page); await clean('TOP');
   for (const open of ['[data-home-page="missing"]', '[data-home-page="stats"]', '#eventMatrixDashboardButton', '#quickInputDashboardButton', '#allMembersDashboardButton']) { await page.locator(open).click(); await clean(open); await page.reload(); await waitReady(page); }
-  await page.locator('#openSettingsButton').click(); await page.locator('[data-settings-page="backup"]').click(); await page.locator('#otherGroupsPanel').waitFor(); await clean('バックアップ');
+  await page.locator('#openSettingsButton').click(); await page.locator('[data-settings-page="backup"]').click(); await page.locator('[data-scope-group="not-equal-me"]').waitFor(); await clean('バックアップ');
+  // ≠ME の画面と、3グループを選ぶトップでも同じ
+  await page.goto(`${s.origin}/?group=not-equal-me`); await waitReady(page); await clean('≠ME の TOP');
+  for (const open of ['[data-home-page="missing"]', '[data-home-page="stats"]', '#eventMatrixDashboardButton', '#quickInputDashboardButton', '#allMembersDashboardButton']) { await page.locator(open).click(); await clean(`≠ME ${open}`); await page.reload(); await waitReady(page); }
+  await page.goto(`${s.origin}/?group=%22%3E%3Cimg%20src%3Dx%20onerror%3D%22window.__probe%3D1%22%3E#backup`); await waitTop(page); await clean('トップ');
   assert.deepEqual(pageErrors, []);
 });

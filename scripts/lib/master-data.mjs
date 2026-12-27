@@ -1,16 +1,18 @@
 // @ts-check
 /**
- * マスターデータ（data/*.json）の検証と、期待値の独立計算。
+ * マスターデータ（data/*.json と、≠ME・≒JOY の data/<グループ>/*.json）の検証と、期待値の独立計算。
  *
  * - ID の形式判定は、アプリ本体と同じ js/rules.js を VM 上で読み込んで使う（二重定義しない）。
  * - 参加資格・ポジション構成・年の判定は js/app.js の実装を読んだ上での独立した再実装。
  *   E2E テストが UI の数値（コンプ率の分母など）と突き合わせて、再実装の誤りも検出する。
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
 import { readText, exists } from './paths.mjs';
 import { isRealDate } from './dates.mjs';
 
+export const DEFAULT_GROUP = 'equal-love';
 export const DEFAULT_POSITION_IDS = ['yori', 'chuu', 'hiki'];
 export const EVENT_CATEGORIES = ['通常', 'イベント', 'コラボ'];
 const POSITION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
@@ -55,11 +57,45 @@ function listOf(json, key) {
 }
 
 /**
- * JSON を読み込む。構文エラーはファイル名つきで投げる。
+ * js/groups.js の GROUPS の定義を、文字として読む（公開版のファイルも読むので、実行はしない）。
+ * 書き方が想定と違えば例外（読めないまま合格にしない）。since は、1.01.17 には無い。
+ * @typedef {{id: string, name: string, prefix: string, published: boolean, since: string | null}} Group
+ * @param {string} text
+ * @returns {Group[]}
+ */
+export function parseGroups(text) {
+  const list = /const GROUPS=Object\.freeze\(\[\n([\s\S]*?)\n {2}\]\);/.exec(text);
+  const defaultId = /const DEFAULT_ID="([a-z-]+)";/.exec(text);
+  if (!list || !defaultId) throw new Error('js/groups.js のグループの定義を読み取れません');
+  const groups = list[1].split('\n').map((line) => {
+    const m = /^ {4}Object\.freeze\(\{id:(DEFAULT_ID|"[a-z-]+"),name:"([^"\\]+)",(?:kana:"[^"\\]+",mark:"[^"\\]+",)?prefix:"([a-z]+-|)"(?:,published:(true|false))(?:,since:"(\d+\.\d{2}\.\d{2})")?\}\),?$/.exec(line);
+    if (!m) throw new Error(`js/groups.js のグループの定義を読み取れません: ${line.trim()}`);
+    return { id: m[1] === 'DEFAULT_ID' ? defaultId[1] : m[1].slice(1, -1), name: m[2], prefix: m[3], published: m[4] === 'true', since: m[5] || null };
+  });
+  if (new Set(groups.map((g) => g.id)).size !== groups.length || new Set(groups.map((g) => g.prefix)).size !== groups.length || groups.filter((g) => !g.prefix).length !== 1 || groups[0].id !== DEFAULT_GROUP || groups[0].prefix) {
+    throw new Error('js/groups.js のグループの ID・接頭辞の組み合わせが想定外です');
+  }
+  return groups;
+}
+/** @param {string} root */
+export const readGroups = (root) => parseGroups(readText(root, 'js/groups.js'));
+/** グループのデータの場所。＝LOVE は data/ のまま @param {string} group */
+export const dataFolder = (group) => (group === DEFAULT_GROUP ? 'data/' : `data/${group}/`);
+/** その ID が、そのグループのものか（js/groups.js の owns と同じ決まり） @param {Group[]} groups @param {string} group @param {unknown} id */
+export function ownsId(groups, group, id) {
+  const prefix = groups.find((g) => g.id === group)?.prefix;
+  if (prefix === undefined || typeof id !== 'string' || !id) return false;
+  return prefix ? id.startsWith(prefix) && id.length > prefix.length : !groups.some((g) => g.prefix && id.startsWith(g.prefix));
+}
+
+/**
+ * JSON を読み込む。構文エラーはファイル名つきで投げる。種類・設定は3グループ共通、色の設定は ＝LOVE だけにある。
  * @param {string} root
+ * @param {string} [group]
  * @returns {MasterData}
  */
-export function loadMasterData(root) {
+export function loadMasterData(root, group = DEFAULT_GROUP) {
+  const folder = dataFolder(group);
   /** @param {string} rel */
   const load = (rel) => {
     try {
@@ -68,12 +104,12 @@ export function loadMasterData(root) {
       throw new Error(`${rel}: JSONを読み込めません（${error instanceof Error ? error.message : error}）`);
     }
   };
-  const events = listOf(load('data/events.json'), 'events');
-  const members = listOf(load('data/members.json'), 'members');
+  const events = listOf(load(`${folder}events.json`), 'events');
+  const members = listOf(load(`${folder}members.json`), 'members');
   const positions = listOf(load('data/positions.json'), 'positions');
   const config = load('data/config.json');
-  const theme = load('data/member-theme-config.json');
-  const additions = exists(root, 'data/events-add.json') ? listOf(load('data/events-add.json'), 'events') : [];
+  const theme = group === DEFAULT_GROUP ? load('data/member-theme-config.json') : null;
+  const additions = exists(root, `${folder}events-add.json`) ? listOf(load(`${folder}events-add.json`), 'events') : [];
   return { events, additions, members, positions, config, theme };
 }
 
@@ -100,15 +136,6 @@ function hostsFromTool(root) {
 }
 
 /**
- * js/groups.js に書いてある、≠ME・≒JOY の ID の接頭辞。
- * @param {string} root
- * @returns {string[]}
- */
-export function reservedPrefixes(root) {
-  return [...readText(root, 'js/groups.js').matchAll(/prefix:"([^"]+)"/g)].map((m) => m[1]);
-}
-
-/**
  * アプリ本体の判定ロジックが、この検証の前提（再実装元）から変わっていないか。
  * 変わっていたら、検証と期待値計算を見直す必要がある。
  * @param {string} root
@@ -117,10 +144,11 @@ export function checkAppAssumptions(root) {
   /** @type {string[]} */ const errors = [];
   /** @type {[string, string, string?][]} 3つ目は、その行があるファイル（省略すると js/app.js） */
   const expectedSnippets = [
-    ['参加資格の判定（卒業メンバーは sort<=maxSort）', 'return !isGraduated(m)||Number(e.sort)<=Number(m.maxSort);'],
-    ['イベント側の除外', 'if(Array.isArray(e.excludeMemberIds)&&e.excludeMemberIds.includes(m.id))return false;'],
-    ['メンバー側の除外', 'if(exclude.includes(e.id))return false;'],
-    ['メンバー側の追加', 'if(include.includes(e.id))return true;'],
+    ['参加資格の判定（卒業メンバーは sort<=maxSort）', 'return m.status!=="graduated"||Number(e.sort)<=Number(m.maxSort);', 'js/master.js'],
+    ['参加資格の判定は js/master.js のものを使う', 'return !m||PhotoMaster.available(e,m);'],
+    ['イベント側の除外', 'if(Array.isArray(e.excludeMemberIds)&&e.excludeMemberIds.includes(m.id))return false;', 'js/master.js'],
+    ['メンバー側の除外', 'if(exclude.includes(e.id))return false;', 'js/master.js'],
+    ['メンバー側の追加', 'if(include.includes(e.id))return true;', 'js/master.js'],
     ['卒業の判定', 'function isGraduated(m){return m?.status==="graduated"}'],
     ['年の判定', 'const s=(e.period||e.id||"").match(/20\\d{2}/);derived.year=s?s[0]:"不明"'],
     ['ポジションID形式', 'const POSITION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;', 'js/master.js'],
@@ -248,7 +276,8 @@ export function makeBaseline(data) {
 
 /**
  * @param {string} root
- * @param {{baseline?: Baseline | null, baselineLabel?: string, newAdditionNote?: string}} [options]
+ * @param {{group?: string, baseline?: Baseline | null, baselineLabel?: string, newAdditionNote?: string}} [options]
+ *   group: 調べるグループ（既定は ＝LOVE）
  *   baselineLabel: メッセージの見出し（既定「基準比較」。公開版との比較では「公開版との比較」）
  *   newAdditionNote: 比較先に無い追加イベントの警告に添える説明
  */
@@ -258,9 +287,13 @@ export function validateMasterData(root, options = {}) {
   /** @param {string} message */ const fail = (message) => errors.push(message);
   /** @param {string} message */ const warn = (message) => warnings.push(message);
 
+  const group = options.group || DEFAULT_GROUP;
+  const isDefault = group === DEFAULT_GROUP;
   /** @type {MasterData} */ let data;
+  /** @type {Group[]} */ let groups;
   try {
-    data = loadMasterData(root);
+    groups = readGroups(root);
+    data = loadMasterData(root, group);
   } catch (error) {
     return { errors: [error instanceof Error ? error.message : String(error)], warnings, data: null, expectations: null };
   }
@@ -288,11 +321,11 @@ export function validateMasterData(root, options = {}) {
     fail(`positions.json: 既定ポジションの構成・順序が ${DEFAULT_POSITION_IDS.join(' → ')} ではありません（表示順と保存キーに影響）`);
   }
 
-  // ---- ほかのグループのために予約した接頭辞（js/groups.js）。＝LOVE の衣装・メンバーには使えない
-  const reserved = reservedPrefixes(root);
-  if (!reserved.length) fail('js/groups.js のグループの接頭辞を読み取れません');
-  for (const id of [...data.events, ...data.additions, ...data.members].map((item) => String(item && item.id))) {
-    if (reserved.some((prefix) => id.startsWith(prefix))) fail(`${id}: 別のグループのために予約した接頭辞（${reserved.join('・')}）で始まる ID は、＝LOVE には使えません`);
+  // ---- ID の接頭辞（js/groups.js）。別のグループの衣装・メンバーが混ざっていないこと
+  const own = groups.find((g) => g.id === group);
+  if (!own) fail(`js/groups.js に、グループ「${group}」がありません`);
+  for (const item of [...data.events, ...data.additions, ...data.members]) {
+    if (own && !ownsId(groups, group, item && item.id)) fail(`${item && item.id}: ${own.name}の ID ではありません（${own.prefix ? `「${own.prefix}」で始める` : `ほかのグループの「${groups.filter((g) => g.prefix).map((g) => g.prefix).join('」「')}」では始められない`}）`);
   }
 
   // ---- members.json
@@ -336,6 +369,7 @@ export function validateMasterData(root, options = {}) {
   if (!data.members.some((m) => m.status === 'active')) fail('members.json: 現役メンバーが1人もいません');
 
   // ---- events.json / events-add.json
+  let withoutUrl = 0; // ≠ME・≒JOY は件数だけを知らせる（1件ずつの理由は docs/phase3/data-sources.csv）
   const eventIds = new Set();
   const sorts = new Set();
   let previousSort = -Infinity;
@@ -389,7 +423,8 @@ export function validateMasterData(root, options = {}) {
         fail(`${where}: officialUrl がURLとして不正です`);
       }
     } else if (!isAddition) {
-      warn(`${where}: officialUrl がありません`);
+      withoutUrl += 1;
+      if (isDefault) warn(`${where}: officialUrl がありません`);
     }
     if (event.excludeMemberIds !== undefined) {
       if (!Array.isArray(event.excludeMemberIds)) fail(`${where}: excludeMemberIds が配列ではありません`);
@@ -450,8 +485,9 @@ export function validateMasterData(root, options = {}) {
     if (!data.events.concat(data.additions).some((event) => eventAvailableForMember(member, event))) fail(`members.json[${member.id}]: 参加資格のあるセットが1件もありません`);
   }
 
-  // ---- テーマ設定
-  if (!isObject(data.theme) || !Array.isArray(data.theme.members)) fail('member-theme-config.json: members 配列がありません');
+  // ---- テーマ設定（＝LOVE だけ）
+  if (!isDefault) { /* ≠ME・≒JOY の色は members.json だけに書く */ }
+  else if (!isObject(data.theme) || !Array.isArray(data.theme.members)) fail('member-theme-config.json: members 配列がありません');
   else {
     const themeIds = new Set();
     for (const entry of data.theme.members) {
@@ -470,6 +506,7 @@ export function validateMasterData(root, options = {}) {
   else {
     for (const [from, to] of Object.entries(config.eventIdMigrations)) {
       if (!rules.keyPart(from) || typeof to !== 'string' || !rules.keyPart(to)) fail(`config.json: eventIdMigrations「${from}→${to}」のIDが不正です`);
+      else if (!isDefault) continue; // 旧 ID からの移行は ＝LOVE だけ
       else if (!eventIds.has(to)) fail(`config.json: eventIdMigrations の移行先「${to}」が存在しません`);
       else if (eventIds.has(from)) fail(`config.json: eventIdMigrations の移行元「${from}」が現存IDと衝突しています`);
     }
@@ -522,7 +559,47 @@ export function validateMasterData(root, options = {}) {
     if (JSON.stringify(current.positions) !== JSON.stringify(baseline.positions)) fail(`${label}: ポジションIDの構成が変わりました`);
   }
 
-  return { errors, warnings, data, expectations: computeExpectations(data), keyCount: keys.size };
+  return { errors, warnings, data, expectations: computeExpectations(data), keyCount: keys.size, withoutUrl };
+}
+
+/** 基準のファイルの名前。＝LOVE は今までの名前のまま @param {string} group */
+export const baselineFile = (group) => (group === DEFAULT_GROUP ? 'master-baseline.json' : `master-baseline.${group}.json`);
+
+/**
+ * js/groups.js にある全部のグループを調べる。メッセージの頭に、グループの名前を付ける（＝LOVE は今までどおり付けない）。
+ * 基準が無いグループは、既存 ID の変更に気づけないので失敗にする。
+ * @param {string} root
+ * @param {string} fixturesDir 基準のファイルがある場所
+ */
+export function validateAllGroups(root, fixturesDir) {
+  /** @type {string[]} */ const errors = [];
+  /** @type {string[]} */ const warnings = [];
+  /** @type {string[]} */ const info = [];
+  /** @type {Group[]} */ let groups;
+  try { groups = readGroups(root); } catch (error) { return { errors: [error instanceof Error ? error.message : String(error)], warnings, info }; }
+  /** @type {Map<string, string>} */ const seen = new Map();
+  let version = '';
+  try { version = String(loadMasterData(root).config.version); } catch { /* 下の検査が報告する */ }
+  for (const group of groups) {
+    if (group.published && !group.since) errors.push(`js/groups.js: ${group.name} を公開しているのに、since（初めて公開した版）がありません`);
+    else if (version && group.since && group.since > version) errors.push(`js/groups.js: ${group.name} の since（${group.since}）が、今の版（${version}）より先の番号です`);
+  }
+  if (groups[0].published === false) errors.push('js/groups.js: ＝LOVE の公開は止められません');
+  for (const group of groups) {
+    const label = group.id === DEFAULT_GROUP ? '' : `${group.name}: `;
+    const baseline = readBaseline(root, path.join(fixturesDir, baselineFile(group.id)));
+    if (!baseline) errors.push(`${label}基準のファイル ${baselineFile(group.id)} がありません（既存 ID の変更を検出できない）`);
+    const result = validateMasterData(root, { group: group.id, baseline });
+    errors.push(...result.errors.map((m) => label + m));
+    warnings.push(...result.warnings.map((m) => label + m));
+    for (const item of result.data ? [...result.data.events, ...result.data.additions, ...result.data.members] : []) {
+      const other = seen.get(item.id);
+      if (other && other !== group.id) errors.push(`${label}ID「${item.id}」が、ほかのグループ（${other}）と重複しています`);
+      seen.set(item.id, group.id);
+    }
+    if (result.expectations) info.push(`${group.name}: イベント${result.expectations.eventCount}件・メンバー${result.data?.members.length}名・保存キー（参加資格のある組み合わせ）${result.keyCount}件・公式リンクなし${result.withoutUrl}件`);
+  }
+  return { errors, warnings, info };
 }
 
 /** @param {string} root @param {string} baselinePath */

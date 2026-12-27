@@ -9,7 +9,7 @@
  *
  * 検査・更新の対象（アプリの挙動に関わる箇所のみ。履歴文・文書内の版数表記は対象外）:
  *   data/config.json / manifest.webmanifest / package.json・package-lock.json（1.01.14 → 1.1.14）
- *   index.html・service-worker.js・js/bootstrap.js・js/master.js 内の ?v=<版数>
+ *   index.html・service-worker.js・js/bootstrap.js・js/master.js・js/top.js 内の ?v=<版数>
  *   service-worker.js の CACHE_NAME（…-public-v10114）
  *   index.html の TOP の版番号の初期表示（versionLabel。設定を読み込むまでの間と、読み込めなかった時に見える）
  */
@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveRoot, readText, report } from './lib/paths.mjs';
 
 const VERSION_PATTERN = /^\d+\.\d{2}\.\d{2}$/;
-const QUERY_FILES = ['index.html', 'service-worker.js', 'js/bootstrap.js', 'js/master.js'];
+const QUERY_FILES = ['index.html', 'service-worker.js', 'js/bootstrap.js', 'js/master.js', 'js/top.js'];
 /** index.html が ?v= 付きで読み込むべき資源（取りこぼし検出用）。 */
 const INDEX_RESOURCES = [
   'manifest.webmanifest',
@@ -32,6 +32,7 @@ const INDEX_RESOURCES = [
   'js/image-safety.js',
   'js/photo-store.js',
   'js/master.js',
+  'js/top.js',
   'js/app.js',
   'js/bootstrap.js',
 ];

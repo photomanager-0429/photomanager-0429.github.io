@@ -1,11 +1,11 @@
 /* 衣装・追加分・メンバー・種類・設定（data/*.json）の読み込みと、追加分の形の確認。
-   Ver1.01.17 で js/app.js から移した（中身は同じ）。読み込むのは、今は ＝LOVE だけ。 */
+   Ver1.02.00：グループごとのファイルを読む。種類（positions.json）と設定（config.json）は3グループ共通。 */
 (() => {
   "use strict";
   // ===== Ver1.01.02：あとから発売された生写真セットを足すための追加データ =====
   // data/events.json（マスター248件）は編集せず、data/events-add.json へ追記する運用にする。
   // 追加ファイルは意図的にバージョン付きURLで取得しない（アプリのバージョンを上げずに反映させるため）。
-  const EVENT_ADD_URL = "./data/events-add.json";
+  const EVENT_ADD_FILE = "events-add.json";
   const EVENT_ADD_MAX = 300;
   const EVENT_CATEGORIES = ["通常", "イベント", "コラボ"];
 
@@ -13,8 +13,8 @@
     return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
   }
 
-  function validEventIdText(value) {
-    return PhotoRules.eventId(value) && PhotoGroups.owns(PhotoGroups.DEFAULT_ID, value);
+  function validEventIdText(groupId, value) {
+    return PhotoRules.eventId(value) && PhotoGroups.owns(groupId, value);
   }
 
   function validAddedDateText(value) {
@@ -41,12 +41,12 @@
     return out.length ? out : null;
   }
 
-  async function loadEventAdditions(EVENTS, MEMBERS) {
+  async function loadEventAdditions(groupId, EVENTS, MEMBERS) {
     /** @type {{added: number, skipped: number, reasons: string[], error: string, loaded: boolean}} */
     const status = {added: 0, skipped: 0, reasons: [], error: "", loaded: false};
     let payload = null;
     try {
-      const response = await fetch(EVENT_ADD_URL, {cache: "no-store"});
+      const response = await fetch(PhotoGroups.dataFolder(groupId) + EVENT_ADD_FILE, {cache: "no-store"});
       if (response.status === 404) return {events: [], status};
       if (!response.ok) throw new Error(`読み込みに失敗しました（${response.status}）`);
       payload = await response.json();
@@ -79,7 +79,7 @@
       if (!item || typeof item !== "object" || Array.isArray(item)) return skip("形式が正しくありません");
 
       const id = cleanEventText(item.id, 40);
-      if (!validEventIdText(id)) return skip("idが正しくありません（英数字で始まる3〜40文字、連続したアンダースコア不可）");
+      if (!validEventIdText(groupId, id)) return skip("idが正しくありません（英数字で始まる3〜40文字、連続したアンダースコア不可）");
       if (usedIds.has(id)) return skip(`idが重複しています（${id}）`);
 
       const work = cleanEventText(item.work, 120);
@@ -126,12 +126,12 @@
 
   /** @param {string} groupId @returns {Promise<{events: any[], members: any[], positions: any[], config: any, additions: {events: any[], status: any}}>} */
   async function load(groupId) {
-    if (PhotoGroups.get(groupId).id !== PhotoGroups.DEFAULT_ID) throw new Error("このグループのデータはまだありません。");
+    const folder = PhotoGroups.dataFolder(groupId);
     const [eventsResponse, membersResponse, positionsResponse, configResponse] = await Promise.all([
-      fetch("./data/events.json?v=1.01.17",{cache:"no-store"}),
-      fetch("./data/members.json?v=1.01.17",{cache:"no-store"}),
-      fetch("./data/positions.json?v=1.01.17",{cache:"no-store"}),
-      fetch("./data/config.json?v=1.01.17",{cache:"no-store"})
+      fetch(`${folder}events.json?v=1.02.00`,{cache:"no-store"}),
+      fetch(`${folder}members.json?v=1.02.00`,{cache:"no-store"}),
+      fetch("./data/positions.json?v=1.02.00",{cache:"no-store"}),
+      fetch("./data/config.json?v=1.02.00",{cache:"no-store"})
     ]);
 
     if (!eventsResponse.ok || !membersResponse.ok || !positionsResponse.ok || !configResponse.ok) {
@@ -150,9 +150,35 @@
       throw new Error("必要なデータが空です。");
     }
 
-    const additions = await loadEventAdditions(EVENTS, MEMBERS);
+    // 別のグループのファイルを読んでしまった時は、画面を開かずに止める
+    PhotoGroups.assertOwns(groupId, ...EVENTS.concat(MEMBERS).map(item => item?.id));
+
+    const additions = await loadEventAdditions(groupId, EVENTS, MEMBERS);
     return {events: EVENTS.concat(additions.events), members: MEMBERS, positions: POSITIONS, config, additions};
   }
 
-  window.PhotoMaster = Object.freeze({load, cleanPositionList});
+  // その衣装に、そのメンバーの写真があるか
+  function available(e,m){
+    // Ver1.01.02：そのセットに含まれないメンバーを、イベント側の指定でも除外できるようにする
+    if(Array.isArray(e.excludeMemberIds)&&e.excludeMemberIds.includes(m.id))return false;
+    const include=Array.isArray(m.includeEventIds)?m.includeEventIds:[];
+    const exclude=Array.isArray(m.excludeEventIds)?m.excludeEventIds:[];
+    if(exclude.includes(e.id))return false;
+    if(include.includes(e.id))return true;
+    return m.status!=="graduated"||Number(e.sort)<=Number(m.maxSort);
+  }
+  /** トップのカードに出す、所持枚数とコンプ率。数え方は、グループの統計と同じ（一覧に無い記録は数えない） @param {any} master @param {Record<string, any>} counts */
+  function summary(master,counts){
+    let total=0,types=0,possible=0;
+    for(const e of master.events){
+      const positions=cleanPositionList(e.positions)||master.positions;
+      for(const m of master.members)if(available(e,m))for(const p of positions){
+        const n=Number(counts[`${e.id}__${m.id}__${p.id}`])||0;
+        possible++;total+=n;if(n>0)types++;
+      }
+    }
+    return {total,types,possible,rate:possible?Math.round(types/possible*100):0};
+  }
+
+  window.PhotoMaster = Object.freeze({load, cleanPositionList, available, summary});
 })();

@@ -12,11 +12,16 @@
  *    （stripUpgradeInsecureRequests。理由はその関数の説明。ほかの指示は変えず、CSP の回避〔bypassCSP〕もしない）。
  *  - Service Worker は、どちらのブラウザでも有効にする（serviceWorkersFor）。
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { startStaticServer } from './static-server.mjs';
 import { resolveRoot } from '../../scripts/lib/paths.mjs';
 
 export const IDB_NAME = 'equal-love-photo-manager-collection';
+/** ＝LOVE の画面。第2回（1.02.00）から、"/" は3グループを選ぶトップになった（1.01.17 以前でも、このアドレスで ＝LOVE が開く） */
+export const HOME = '/?group=equal-love';
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').BrowserContext} BrowserContext */
@@ -49,11 +54,28 @@ export function serviceWorkersFor(name) {
   return 'allow';
 }
 
+/** 公開を止めているグループを、公開に直す（js/groups.js の文字） @param {string} text */
+export const publishAll = (text) => text.replace(/(prefix:"[a-z-]*",published:)false(,since:)/g, '$1true$2');
+/**
+ * 緊急でグループの公開を止めた版（published:false。docs/ROLLBACK.md）でも、3グループの試験をそのまま続けられるように、
+ * 公開に直した複製で動かす。どのグループも止めていなければ、元のフォルダをそのまま使う。
+ * @param {string} root @returns {{root: string, temp: string}}
+ */
+function withAllGroups(root) {
+  const file = path.join(root, 'js', 'groups.js');
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (publishAll(text) === text) return { root, temp: '' };
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-all-groups-'));
+  fs.cpSync(root, temp, { recursive: true, filter: (src) => !/[\\/](node_modules|dist|build|\.git|\.scratch|test-results)([\\/]|$)/.test(src.slice(root.length)) });
+  fs.writeFileSync(path.join(temp, 'js', 'groups.js'), publishAll(text));
+  return { root: temp, temp };
+}
+
 /**
  * @param {{root?: string}} [options]
  */
 export async function launch(options = {}) {
-  const root = options.root || resolveRoot([]);
+  const { root, temp } = withAllGroups(options.root || resolveRoot([]));
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
   const name = process.env.PM_BROWSER || 'chromium';
   if (name !== 'chromium' && name !== 'webkit') throw new Error(`PM_BROWSER は chromium か webkit にしてください（${name}）`);
@@ -89,6 +111,7 @@ export async function launch(options = {}) {
       await Promise.allSettled(contexts.map((c) => c.close()));
       await browser.close();
       await server.close();
+      if (temp) fs.rmSync(temp, { recursive: true, force: true });
     },
   };
 }
@@ -134,7 +157,7 @@ export async function openApp(session, opts = {}) {
     dialogs.push(`${dialog.type()}:${dialog.message().slice(0, 120)}`);
     void (opts.dialogs === 'dismiss' ? dialog.dismiss() : dialog.accept());
   });
-  await page.goto(`${session.origin}${opts.path || '/'}`);
+  await page.goto(`${session.origin}${opts.path || HOME}`);
   if (opts.wait !== false) {
     try {
       await waitReady(page);
@@ -145,6 +168,12 @@ export async function openApp(session, opts = {}) {
     }
   }
   return { page, pageErrors, consoleErrors, dialogs };
+}
+
+/** 3グループを選ぶトップが、集計まで出そろうのを待つ。 @param {Page} page */
+export async function waitTop(page) {
+  await page.locator('#groupTop:not(.hidden) .group-card').first().waitFor();
+  await pollPage(page, () => ![...document.querySelectorAll('.group-card-stats')].some((n) => /集計しています/.test(n.textContent || '')) && !!document.getElementById('topVersionLabel')?.textContent);
 }
 
 /** 初期化完了（ボタンのハンドラ配線）まで待つ。文字列評価は CSP で拒否されるため関数で繰り返す。 @param {Page} page */

@@ -7,7 +7,7 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 - **古い版を出し直さない。** 正常な内容を、**新しい版番号**で出し直す（ロールフォワード）。
   - Service Worker のキャッシュ名は版番号ごとなので、版番号を上げれば、どの端末も新しいキャッシュに切り替わる。
   - 古い実行（Actions）の再実行は使わない。公開前の検査が「公開中より古いコミット」として止める（`docs/CI.md`）。
-- **衣装データ（`data/events-add.json`）には触れない。** 戻すのはアプリ本体のファイルだけ。
+- **衣装の追加データ（3グループの `events-add.json`）には触れない。** 戻すのはアプリ本体のファイルだけ。
   - 誤って衣装データまで戻しても、公開前の検査（未公開の追加との比較・公開版との比較）が止めるので、追加した衣装が巻き戻ることはない。
 - 利用者のデータ（IndexedDB）は、保存キーと形式を変えない限り、版の切り替えで消えない。消えるのはキャッシュだけ。
 
@@ -17,7 +17,9 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 
 | 戻す先 | 手順 | 一緒に失われるもの |
 |---|---|---|
-| 1.01.17 以降 | 下の手順だけ（検査のファイルは戻さない） | その版より後の変更 |
+| **≠ME か ≒JOY だけに問題がある時** | 戻さない。下の「グループの公開だけを止める」。**予行演習済み**（`docs/phase3/logs/round2/rollback-rehearsal.log`） | そのグループの画面だけ（記録は残り、バックアップにも入る） |
+| 1.02.00 以降 | 下の手順だけ（検査のファイルは戻さない） | その版より後の変更 |
+| **1.01.17** | 下の手順＋「1.01.17 へ戻すときの追加」。**予行演習済み**（同じログ） | 第2回の変更: ≠ME・≒JOY の画面、3グループをまとめたバックアップ。≠ME・≒JOY の**写真は、戻している間は見ることも書き出すこともできない**（端末には残る） |
 | **1.01.16** | 下の手順＋「1.01.16 へ戻すときの追加」。**予行演習済み**（`docs/phase2/logs/round1/rollback-rehearsal.log`） | Phase 2 第1回の変更: 形式3のバックアップの読み書き、グループの混在を防ぐ確認、KI-006・KI-010 の修正。**形式3のファイルが読めなくなり、端末にある別のグループの記録も書き出せなくなる。通常は、1.01.17 以降へ戻すほうを選ぶ** |
 | **1.01.15** | 下の手順＋「1.01.15 へ戻すときの追加」。**予行演習済み**（`docs/phase1/logs/round6-fix1/rollback-rehearsal.log`） | 第6回の出力の安全化（R-02）。`esc()`・`num()` を通していない箇所が 94 件に戻り、それを見張る検査も、件数が増えないことだけを見る以前のものに戻る。TOP の版番号の初期表示は、一括更新が直す |
 | 1.01.14 以前 | **原則として使わない。予行演習もしていない。** 1.01.15 へ戻すか、直した版を出す。どうしても必要なら、その版のコミットの検査・試験の一式に戻す必要があり、監査で判断する | 上に加えて、第5回の修正の全部: Google Analytics の撤去と CSP の強化（R-01。**外部への通信が復活する**）、メンバーのデータのエスケープ（KI-004）、更新の不具合の修正（KI-007・KI-008・P1-R5-M01・M02・L01）、統計の表示（KI-001） |
@@ -27,7 +29,7 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 ## 手順（PC）
 
 1. 戻す先の正常な版（例: 1.01.17）と、不具合のある版（例: 1.01.18）を決める。
-2. 正常な版のコミットから、アプリ本体のファイルだけを取り出し、今の main に重ねる。対象は `index.html`・`js/`・`css/`・`service-worker.js`・`manifest.webmanifest`・`icons/`・`tools/`・`data/` の公開ファイル。**`data/events-add.json` は除く。**
+2. 正常な版のコミットから、アプリ本体のファイルだけを取り出し、今の main に重ねる。対象は `index.html`・`js/`・`css/`・`service-worker.js`・`manifest.webmanifest`・`icons/`・`tools/`・`data/` の公開ファイル。**次の3つは除く（戻さない・消さない）**: `data/events-add.json`・`data/not-equal-me/events-add.json`・`data/nearly-equal-joy/events-add.json`。
 3. `node scripts/version.mjs write <新しい版>` で版番号を上げる（例: 1.01.19。不具合のある版より大きい番号）。
    - `package.json`・`package-lock.json` は、手で直さない。この一括更新が、どちらも新しい版にそろえる（`package-lock.json` は、このリポジトリ自身の版の2か所だけ。依存パッケージの版には触れない）。
    - TOP の版番号の初期表示も、古いままなら直す。
@@ -38,7 +40,42 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
    - 更新バナーは1回だけ出る（Ver.1.01.15 で KI-007 を修正）。Ver.1.01.14 以前の内容へ戻した場合は、もう一度出ることがある。2回押してよい。
    - 版番号が新しい版になり、登録・メモ・追加した衣装が残っていることを確かめる。
 
+### グループの公開だけを止める（≠ME か ≒JOY だけに問題がある時）
+
+1. `js/groups.js` の、そのグループの `published:true` を `published:false` にする。**`since` は消さない・変えない**（公開済みの ID を守る検査が使う）。`data/<グループ>/` のファイルも消さない。
+2. `node scripts/version.mjs write <新しい版>` → `npm run runtime:baseline` → `docs/baseline-changes.json` に理由を追記する。
+3. いつもどおり、検査 → PR → 監査 → マージ → 公開。
+4. もう一度公開する時は、`published:true` に戻して、同じ手順で出す。
+
+止めている間、そのグループは選べず、古いリンクを開くと案内が出る。記録は端末に残り、まとめたバックアップにも入る。＝LOVE の公開は止められない（検査が止める）。
+
+### 1.01.17 へ戻すときの追加
+
+3グループの仕組みそのものに問題があり、直した版をすぐに出せない時だけ使う。
+
+**手順2の代わりに行うこと**: 1.01.17 のコミット（`fc44f63`）のファイル一式に戻す。検査と試験も、監査を通ったその版のものに戻る。ただし、次のものは**戻さない・消さない**。
+- `data/events-add.json` と、`data/not-equal-me/`・`data/nearly-equal-joy/` の全部
+- `js/groups.js`。今のファイルのまま、≠ME・≒JOY の `published:true` を `published:false` にする（`since` は残す）
+- `docs/`（記録）
+- `tests/fixtures/master-baseline.not-equal-me.json`・`tests/fixtures/master-baseline.nearly-equal-joy.json`・`tests/fixtures/release-1.01.17.zip`（もう一度上げる時に使う。残っていても動く）
+- `scripts/check-baselines.mjs`・`tests/scripts/baselines.test.mjs`（基準の記録に、≠ME・≒JOY の基準も書いてあるため）
+- 版番号（手順3で、不具合のある版より大きい番号にする）
+
+1.02.00 で増えた次のファイルは消す: `js/top.js`・`tests/compare/decided.mjs`・`tests/e2e/three-groups.test.mjs`・`tests/e2e/add-tool.test.mjs`
+
+手順4では、`tests/fixtures/runtime-baseline.json` を `docs/baseline-changes.json` に記録する。
+
+**戻している間は、≠ME・≒JOY の ID を守る検査が動かない**（R-36）。`data/not-equal-me/`・`data/nearly-equal-joy/`・`js/groups.js` を変えない。
+
+戻した後の動き（E2E で確認。`tests/e2e/three-groups.test.mjs` の「ロールバック」）
+- ＝LOVE は今までどおり。≠ME・≒JOY の記録は残り、バックアップの画面の「全グループの救出用バックアップ」で保存できる。
+- 1.02.00 で保存したバックアップも復元できる。
+- もう一度 1.02.00 以降へ上げると、3グループの記録と写真がそのまま見える。
+
 ### 1.01.16 へ戻すときの追加
+
+**1.02.00 を公開した後は、1.01.16 以前へは戻さない**（≠ME・≒JOY の記録を見ることも書き出すこともできなくなるため）。下は、記録として残す。
+
 
 **通常は使わない。** 1.01.17 以降に不具合があったら、次の順に考える。
 1. 直した版を、新しい版番号で出す。

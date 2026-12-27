@@ -47,7 +47,7 @@ function editRecord(dir, change) {
 const hashOf = (/** @type {string} */ file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const RUNTIME = 'tests/fixtures/runtime-baseline.json';
 
-test('baselines: 現在のリポジトリは、4つの基準ファイルがすべて記録と一致する', async () => {
+test('baselines: 現在のリポジトリは、6つの基準ファイルがすべて記録と一致する', async () => {
   const r = await run(REPO_ROOT);
   assert.equal(r.code, 0, r.out);
   for (const file of TRACKED) assert.ok(r.out.includes(`${file}: 記録と一致`), r.out); // 文字列の一致で確かめる（正規表現を組み立てない）

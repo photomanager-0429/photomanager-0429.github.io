@@ -1,0 +1,12 @@
+開始 2026-12-28T02:19:07+09:00 node v22.23.5
+check exit=0 
+lint exit=0 
+typecheck exit=0 
+test-unit exit=0 
+test-static exit=0 ℹ tests 422 ℹ pass 422 ℹ fail 0 ℹ todo 0 
+build exit=0 
+dist-verify exit=0 
+dist-digest exit=0 
+test-e2e exit=0 ℹ tests 106 ℹ pass 106 ℹ fail 0 ℹ todo 0 
+test-security exit=0 ℹ tests 12 ℹ pass 12 ℹ fail 0 ℹ todo 0 
+終了 2026-12-28T02:24:52+09:00

@@ -7,22 +7,60 @@
 <meta name="robots" content="index,follow,noarchive">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ef7fad">
-<meta name="application-name" content="非公式 ＝LOVE 生写真管理">
-<meta name="description" content="＝LOVEの生写真を端末内で管理できる、ファン個人制作の非公式コレクション管理ツール">
+<meta name="application-name" content="非公式 イコノイジョイ PhotoManager">
+<meta name="description" content="＝LOVE・≠ME・≒JOYの生写真を端末内で管理できる、ファン個人制作の非公式コレクション管理ツール">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="非公式 生写真管理">
-<link rel="manifest" href="./manifest.webmanifest?v=1.01.17">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=1.01.17">
-<title>【非公式】＝LOVE 生写真管理</title>
-<link rel="stylesheet" href="./css/style.css?v=1.01.17">
+<meta name="apple-mobile-web-app-title" content="PhotoManager">
+<link rel="manifest" href="./manifest.webmanifest?v=1.02.00">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=1.02.00">
+<title>【非公式】イコノイジョイ PhotoManager</title>
+<link rel="stylesheet" href="./css/style.css?v=1.02.00">
 </head>
 <body>
-<section id="homeScreen" class="home dashboard-home">
+<section id="groupTop" class="group-top hidden" data-theme="light" aria-label="グループを選ぶ">
+<div class="group-top-wrap">
+  <header class="group-top-head">
+    <h1>イコノイジョイ PhotoManager</h1>
+    <button type="button" id="topSettingsButton" class="group-top-settings" aria-label="設定を開く">⚙️</button>
+  </header>
+  <p class="group-top-lead">グループを選択</p>
+  <nav id="groupCards" class="group-cards" aria-label="グループ"></nav>
+  <a id="topBackupLink" class="group-top-link" href="./"><span>💾 バックアップ・復元</span><i aria-hidden="true">›</i></a>
+  <p class="group-top-note">ファンが個人で作った非公式のアプリです。<br>記録は、この端末の中だけに保存されます。</p>
+  <div id="topVersionLabel" class="group-top-version"></div>
+</div>
+</section>
+<div id="topSettingsOverlay" class="utility-sheet-overlay hidden" aria-hidden="true">
+  <div class="utility-sheet settings-utility-sheet" role="dialog" aria-modal="true" aria-labelledby="topSettingsTitle">
+    <div class="utility-sheet-handle"></div>
+    <div class="utility-sheet-head">
+      <div><h2 id="topSettingsTitle">設定・その他</h2><p>3グループ共通の設定です</p></div>
+      <button type="button" id="closeTopSettingsButton" class="utility-sheet-close" aria-label="閉じる">×</button>
+    </div>
+    <div class="utility-sheet-body">
+      <div class="top-theme-field" role="group" aria-labelledby="topThemeLabel">
+        <b id="topThemeLabel">トップの背景の色</b>
+        <div class="top-theme-choices">
+          <button type="button" data-top-theme="light" aria-pressed="true">☀️ 白</button>
+          <button type="button" data-top-theme="dark" aria-pressed="false">🌙 黒</button>
+        </div>
+      </div>
+      <div class="settings-menu-list">
+        <a data-top-page="help" href="./"><span>📖</span><div><b>使い方</b><small>操作方法とデータ保護の案内</small></div><i>›</i></a>
+        <a data-top-page="legal" href="./"><span>🛡️</span><div><b>本サイトについて・利用上の注意</b><small>非公式表記・画像・プライバシー・免責</small></div><i>›</i></a>
+        <a data-top-page="about" href="./"><span>ℹ️</span><div><b>バージョン情報</b><small>サイトとデータの更新情報</small></div><i>›</i></a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="homeScreen" class="home dashboard-home hidden">
 <div class="wrap dashboard-wrap">
+  <a id="backToGroupsLink" class="back-to-groups" href="./" aria-label="グループを選ぶ画面へ戻る">← グループ</a>
   <button id="openSettingsButton" class="dashboard-settings-button" aria-label="設定を開く">⚙️</button>
   <div class="logo dashboard-logo">
-    <div class="eyebrow">＝LOVE</div>
+    <div id="homeGroupName" class="eyebrow">＝LOVE</div>
     <h1>生写真管理</h1>
     <p>非公式の生写真コレクション管理ツール</p>
   </div>
@@ -75,12 +113,12 @@
 
   <section class="public-home-notice" aria-label="非公式サイトの案内">
     <b>非公式ファン制作ツール</b>
-    <p>本サイトはファンが個人で制作・運営しており、＝LOVEおよび関係各社とは関係ありません。公式写真・メンバー画像は収録していません。</p>
+    <p>本サイトはファンが個人で制作・運営しており、＝LOVE・≠ME・≒JOYおよび関係各社とは関係ありません。公式写真・メンバー画像は収録していません。</p>
     <button type="button" data-home-page="legal">利用上の注意を確認</button>
   </section>
 
   <div id="dataUpdateLabel" class="data-update-label dashboard-update-label">データ更新日：読み込み中</div>
-  <div id="versionLabel" class="version-label">Ver 1.01.17</div>
+  <div id="versionLabel" class="version-label">Ver 1.02.00</div>
 </div>
 
 </section>
@@ -126,7 +164,7 @@
 </div>
 
 <section id="managerScreen" class="hidden">
-<header class="topbar"><div class="top-inner"><div class="top-row"><button id="backButton" class="back">← 戻る</button><div class="member-heading"><strong id="memberTitle"></strong><span id="memberSub"></span></div><button id="quickMemberSwitchButton" class="quick-member-switch" aria-label="メンバーを変更">👥</button></div></div></header>
+<header class="topbar"><div class="top-inner"><div class="top-row"><button id="backButton" class="back">← 戻る</button><div class="member-heading"><span id="managerGroupName" class="group-chip"></span><strong id="memberTitle"></strong><span id="memberSub"></span></div><button id="quickMemberSwitchButton" class="quick-member-switch" aria-label="メンバーを変更">👥</button></div></div></header>
 <div id="managerTools" class="manager-tools"><div class="top-inner">
   <div class="searchbox"><span>🔍</span><input id="searchInput" type="search" enterkeyhint="search" placeholder="年月・楽曲名・ツアー名・コラボ名で検索"><button type="button" id="clearSearchButton" class="search-clear hidden" aria-label="検索語を消す">×</button></div>
   <div class="unified-filter-toolbar">
@@ -315,14 +353,15 @@
   <button id="applyUpdateButton">更新する</button>
 </div>
 <div id="offlineBanner" class="offline-banner hidden">オフラインで表示しています</div>
-<script src="./js/rules.js?v=1.01.17"></script>
-<script src="./js/groups.js?v=1.01.17"></script>
-<script src="./js/storage.js?v=1.01.17"></script>
-<script src="./js/backup.js?v=1.01.17"></script>
-<script src="./js/image-safety.js?v=1.01.17"></script>
-<script src="./js/photo-store.js?v=1.01.17"></script>
-<script src="./js/master.js?v=1.01.17"></script>
-<script src="./js/app.js?v=1.01.17"></script>
-<script src="./js/bootstrap.js?v=1.01.17"></script>
+<script src="./js/rules.js?v=1.02.00"></script>
+<script src="./js/groups.js?v=1.02.00"></script>
+<script src="./js/storage.js?v=1.02.00"></script>
+<script src="./js/backup.js?v=1.02.00"></script>
+<script src="./js/image-safety.js?v=1.02.00"></script>
+<script src="./js/photo-store.js?v=1.02.00"></script>
+<script src="./js/master.js?v=1.02.00"></script>
+<script src="./js/top.js?v=1.02.00"></script>
+<script src="./js/app.js?v=1.02.00"></script>
+<script src="./js/bootstrap.js?v=1.02.00"></script>
 </body>
 </html>

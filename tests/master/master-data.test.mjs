@@ -5,21 +5,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { REPO_ROOT, resolveRoot } from '../../scripts/lib/paths.mjs';
-import { computeExpectations, loadMasterData, readBaseline, validateMasterData, eventAvailableForMember } from '../../scripts/lib/master-data.mjs';
+import { publishAll } from '../helpers/app.mjs';
+import { computeExpectations, loadMasterData, parseGroups, readBaseline, readGroups, validateAllGroups, validateMasterData, eventAvailableForMember } from '../../scripts/lib/master-data.mjs';
 
 const root = resolveRoot([]);
 const baselinePath = path.join(REPO_ROOT, 'tests', 'fixtures', 'master-baseline.json');
 const baseline = readBaseline(root, baselinePath);
 
-/** data/ と検証が読む js/tools だけを複製して、書き換えた状態を検証する。 @param {(dir: string) => void} mutate */
-function mutated(mutate) {
+/** data/ と検証が読む js/tools だけを複製して、書き換えた状態を検証する。 @param {(dir: string) => void} mutate @param {(dir: string) => {errors: string[], warnings: string[]}} [check] */
+function mutated(mutate, check = (/** @type {string} */ dir) => validateMasterData(dir, { baseline })) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-master-'));
   for (const rel of ['data', 'js/rules.js', 'js/groups.js', 'js/master.js', 'js/app.js', 'tools/add-event.js']) {
     fs.cpSync(path.join(root, rel), path.join(dir, rel), { recursive: true });
   }
   try {
     mutate(dir);
-    return validateMasterData(dir, { baseline });
+    return check(dir);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -217,7 +218,7 @@ test('検出: 追加データ(events-add.json)の上限超過と不正なID長',
 });
 test('検出: アプリ本体の判定ロジックが前提から変わった場合に気付ける', () => {
   const r = mutated((d) => {
-    const p = path.join(d, 'js/app.js');
+    const p = path.join(d, 'js/master.js');
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('Number(e.sort)<=Number(m.maxSort)', 'Number(e.sort)<Number(m.maxSort)'));
   });
   assert.ok(hasError(r, /卒業メンバーは sort<=maxSort/));
@@ -231,7 +232,86 @@ test('検出: アプリと追加ツールで公式URLの許可ドメインが食
 });
 test('検出: ＝LOVE の衣装・メンバーに、別のグループのために予約した接頭辞（nme-・njy-）は使えない', () => {
   const added = mutated((d) => editJson(d, 'events-add.json', (j) => { eventsOf(j).push({ ...eventsOf(j)[0], id: 'nme-2026-01', sort: 9000 }); }));
-  assert.ok(hasError(added, /nme-2026-01: 別のグループのために予約した接頭辞/));
+  assert.ok(hasError(added, /nme-2026-01: ＝LOVEの ID ではありません（ほかのグループの「nme-」「njy-」では始められない）/));
   const member = mutated((d) => editJson(d, 'members.json', (j) => { j.push({ ...j[0], id: 'njy-x' }); }));
-  assert.ok(hasError(member, /njy-x: 別のグループのために予約した接頭辞/));
+  assert.ok(hasError(member, /njy-x: ＝LOVEの ID ではありません/));
+});
+
+// ---- 第2回（2-1・2-2）: ≠ME・≒JOY の一覧
+const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures');
+const NME = 'not-equal-me';
+const allGroups = (/** @type {string} */ dir) => validateAllGroups(dir, FIXTURES);
+/** 第三者監査に合格した一覧の値（2026-12-28） */
+const AUDITED = { 'equal-love': [264, 12, 8421], 'not-equal-me': [173, 12, 6108], 'nearly-equal-joy': [86, 13, 3090] };
+
+test('3グループ: 監査に合格した一覧と、件数・メンバー数・種数が一致し、エラー0件', () => {
+  assert.deepEqual(allGroups(root).errors, []);
+  for (const [group, [events, members, types]] of Object.entries(AUDITED)) {
+    const data = loadMasterData(root, group);
+    const base = /** @type {any} */ (readBaseline(root, path.join(FIXTURES, group === 'equal-love' ? 'master-baseline.json' : `master-baseline.${group}.json`)));
+    if (group !== 'equal-love') assert.equal(data.events.length, events);
+    assert.equal(data.members.length, members);
+    // 追加データは増えてよいので、基準にある衣装だけで数える
+    const known = [...data.events, ...data.additions].filter((e) => e.id in base.events);
+    assert.equal(known.length, events);
+    assert.equal(computeExpectations({ ...data, events: known, additions: [] }).allTypes, types, group);
+  }
+});
+
+test('3グループ: 確認表（docs/phase3/data-sources.csv）に、全部の衣装が1行ずつあり、リンクの無い衣装・食い違いの理由が書いてある', () => {
+  const lines = fs.readFileSync(path.join(REPO_ROOT, 'docs/phase3/data-sources.csv'), 'utf8').replace(/^\uFEFF/, '').trimEnd().split('\n').slice(1).map((l) => l.split(','));
+  assert.ok(lines.every((c) => c.length === 13), '列の数が違う行がある');
+  const rows = new Map(lines.map((c) => [c[1], c]));
+  assert.equal(rows.size, lines.length, '同じ ID の行がある');
+  let count = 0;
+  for (const group of [NME, 'nearly-equal-joy']) {
+    const data = loadMasterData(root, group);
+    const expected = computeExpectations(data);
+    assert.ok(expected.allTypes > 0);
+    for (const e of data.events) {
+      const row = rows.get(e.id);
+      assert.ok(row, `${e.id} が確認表に無い`);
+      count += 1;
+      assert.ok(row[2], `${e.id}: 元の資料の ID が無い`);
+      assert.equal(row[4], e.work);
+      assert.equal(row[8], e.officialUrl);
+      const people = data.members.filter((m) => eventAvailableForMember(m, e)).length;
+      assert.deepEqual([Number(row[5]), Number(row[6])], [people, people * 3], e.id);
+      assert.ok(row[7].startsWith('利用者提供資料') && row[9] && row[10] && row[11] && row[12], `${e.id}: 空の項目がある`);
+      if (!e.officialUrl) assert.ok(row[10] === '未確認' && row[11].includes('公式ページが見つかっていない'), e.id);
+    }
+  }
+  assert.equal(count, rows.size, '一覧に無い衣装が確認表にある');
+  for (const [id, pattern] of /** @type {[string, RegExp][]} */ ([['nme-049', /全36種/], ['nme-070', /歌唱衣装②/], ['njy-0188', /時期が不明/], ['njy-0028', /大西葵/], ['njy-0031', /大西葵/], ['njy-0032', /大西葵/]])) assert.match(String(rows.get(id)), pattern);
+});
+
+test('検出: ほかのグループの ID の混入・一覧の ID の変更・基準の無いグループ・空の絵文字', () => {
+  const cases = /** @type {[(d: string) => void, RegExp][]} */ ([
+    [(d) => editJson(d, `${NME}/events.json`, (j) => { j.push({ ...j[0], id: 'njy-9001', sort: 9001 }); }), /^≠ME: njy-9001: ≠MEの ID ではありません（「nme-」で始める）/],
+    [(d) => editJson(d, `${NME}/events.json`, (j) => { j[0].id = '2019-debut'; }), /^≠ME: 2019-debut: ≠MEの ID ではありません/],
+    [(d) => editJson(d, `${NME}/events.json`, (j) => { j[0].id = 'nme-9001'; }), /^≠ME: 基準比較: 既存のイベントID「nme-001」が消えました/],
+    [(d) => editJson(d, `${NME}/events.json`, (j) => { j[5].excludeMemberIds = ['nme-ogi-hana']; }), /^≠ME: 基準比較: イベント「nme-006」の excludeMemberIds が変わりました/],
+    [(d) => editJson(d, `${NME}/members.json`, (j) => { j[0].id = 'nme-x'; }), /^≠ME: 基準比較: 既存のメンバーID「nme-ogi-hana」が消えました/],
+    [(d) => editJson(d, `${NME}/members.json`, (j) => { j[0].emoji = ''; }), /^≠ME: members\.json\[nme-ogi-hana\]: emoji が空です/],
+    [(d) => editJson(d, `${NME}/events-add.json`, (j) => { j.events.push({ id: 'nme-2027-01', category: '通常', period: '2027.January', work: 'x', officialUrl: 'https://example.com/' }); }), /^≠ME: events-add\.json\[nme-2027-01\]: officialUrl のドメイン/],
+    [(d) => fs.rmSync(path.join(d, `data/${NME}/members.json`)), /^≠ME: data\/not-equal-me\/members\.json: JSONを読み込めません/],
+  ]);
+  for (const [mutate, pattern] of cases) assert.ok(hasError(mutated(mutate, allGroups), pattern), String(pattern));
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-nobase-'));
+  try { assert.ok(hasError(validateAllGroups(root, none), /基準のファイル master-baseline\.not-equal-me\.json がありません/)); } finally { fs.rmSync(none, { recursive: true, force: true }); }
+});
+
+test('js/groups.js の定義: 書き方が想定と違えば止める。公開中なのに版が無い・今より先の版は失敗', () => {
+  // published は、緊急で公開を止めた時に false になる（docs/ROLLBACK.md）ので、ここでは決め打ちにしない
+  assert.deepEqual(readGroups(root).map((g) => [g.id, g.prefix, g.since]), [['equal-love', '', '1.00.00'], [NME, 'nme-', '1.02.00'], ['nearly-equal-joy', 'njy-', '1.02.00']]);
+  const text = publishAll(fs.readFileSync(path.join(root, 'js/groups.js'), 'utf8'));
+  for (const [from, to] of [['prefix:"njy-"', 'prefix:"nme-"'], ['prefix:"nme-"', 'prefix:""'], ['published:true,since:"1.00.00"', 'published:yes'], ['const GROUPS=', 'const LIST='], ['id:"not-equal-me"', 'id:"nearly-equal-joy"']]) {
+    assert.ok(text.includes(from));
+    assert.throws(() => parseGroups(text.replace(from, to)), /js\/groups\.js/, to);
+  }
+  const edit = (/** @type {string} */ from, /** @type {string} */ to) => mutated((d) => fs.writeFileSync(path.join(d, 'js/groups.js'), text.replace(from, to)), allGroups);
+  assert.ok(hasError(edit('prefix:"nme-",published:true,since:"1.02.00"', 'prefix:"nme-",published:true'), /≠ME を公開しているのに、since/));
+  assert.ok(hasError(edit('prefix:"nme-",published:true,since:"1.02.00"', 'prefix:"nme-",published:true,since:"9.00.00"'), /≠ME の since（9\.00\.00）が、今の版/));
+  assert.ok(hasError(edit('prefix:"",published:true', 'prefix:"",published:false'), /＝LOVE の公開は止められません/));
+  assert.deepEqual(edit('prefix:"nme-",published:true', 'prefix:"nme-",published:false').errors, [], '公開を止めるだけなら通る');
 });

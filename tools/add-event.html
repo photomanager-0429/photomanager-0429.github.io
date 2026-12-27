@@ -92,6 +92,10 @@ ul.entry-list button{min-height:38px;padding:7px 12px;font-size:12px;margin-top:
 .steps li::before{content:counter(step);position:absolute;left:0;top:0;width:24px;height:24px;
   border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:900;
   display:flex;align-items:center;justify-content:center}
+.group-choices{display:flex;gap:8px;flex-wrap:wrap}
+.group-choices a{flex:1 1 90px;text-align:center;padding:11px 8px;border-radius:13px;border:1px solid var(--line);color:inherit;font-weight:700;text-decoration:none}
+.group-choices a[aria-current]{background:var(--accent);border-color:var(--accent);color:#fff}
+[hidden]{display:none!important}
 .link-back{display:inline-block;margin-top:6px;color:var(--accent-deep);font-size:13px}
 </style>
 </head>
@@ -106,6 +110,13 @@ ul.entry-list button{min-height:38px;padding:7px 12px;font-size:12px;margin-top:
 
 <div class="wrap">
   <p class="msg show ng" id="jsStatus">ツールのプログラムがまだ動いていません。数秒たってもこの表示が消えない時は、Safariでこのページを開き直してください（「ファイル」アプリのプレビューでは動きません）。</p>
+  <section class="panel">
+    <h2>グループ</h2>
+    <p class="note" id="groupNote">読み込み中…</p>
+    <div class="group-choices" id="groupChoices"></div>
+  </section>
+
+  <div id="toolBody" hidden>
   <section class="panel">
     <h2>いまのデータ</h2>
     <p class="note" id="loadNote">読み込み中…</p>
@@ -269,7 +280,7 @@ ul.entry-list button{min-height:38px;padding:7px 12px;font-size:12px;margin-top:
     <h2>反映のしかた</h2>
     <ol class="steps">
       <li>「ファイル全文をコピー」を押す</li>
-      <li>「GitHubで編集」を開き、中身を全部消して貼り付ける</li>
+      <li>「GitHubで編集」を開き、中身を全部消して貼り付ける（ファイル：<b data-group-path></b>）</li>
       <li>Commit changes を押し、「Create a new branch…」を選んで Pull Request を作る（main には直接入りません）</li>
       <li>自動の検査がすべて緑になり、監査が終わったら、Pull Request をマージする（5〜10分ほどでアプリに出ます）</li>
     </ol>
@@ -302,9 +313,11 @@ ul.entry-list button{min-height:38px;padding:7px 12px;font-size:12px;margin-top:
     </details>
     <a class="link-back" href="../">← アプリへ戻る</a>
   </section>
+  </div>
 </div>
 
 <script src="../js/rules.js?v=1.01.15"></script>
-<script src="./add-event.js?v=6"></script>
+<script src="../js/groups.js?v=1.02.00"></script>
+<script src="./add-event.js?v=7"></script>
 </body>
 </html>

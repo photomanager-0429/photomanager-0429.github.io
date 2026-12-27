@@ -1,0 +1,1113 @@
+[
+  {
+    "officialName": "制服衣装",
+    "id": "njy-0001",
+    "sort": 1,
+    "category": "通常",
+    "period": "2022.May",
+    "work": "制服衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-ozawa-aimi"
+    ]
+  },
+  {
+    "officialName": "Tシャツ",
+    "id": "njy-0002",
+    "sort": 2,
+    "category": "通常",
+    "period": "2022.June",
+    "work": "Tシャツ",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-ozawa-aimi"
+    ]
+  },
+  {
+    "officialName": "浴衣2022",
+    "id": "njy-0003",
+    "sort": 3,
+    "category": "イベント",
+    "period": "2022",
+    "work": "浴衣2022",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-ozawa-aimi"
+    ]
+  },
+  {
+    "officialName": "「≒JOY」歌唱衣装",
+    "id": "njy-0004",
+    "sort": 4,
+    "category": "通常",
+    "period": "2022.July",
+    "work": "「≒JOY」歌唱衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「≒JOY」MV衣装",
+    "id": "njy-0005",
+    "sort": 5,
+    "category": "通常",
+    "period": "2022.August",
+    "work": "「≒JOY」MV衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「≒JOY」歌唱衣装②",
+    "id": "njy-0006",
+    "sort": 6,
+    "category": "通常",
+    "period": "2022.September",
+    "work": "「≒JOY」歌唱衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2022」オープニング衣装",
+    "id": "njy-0007",
+    "sort": 7,
+    "category": "イベント",
+    "period": "2022",
+    "work": "「イコノイジョイ2022」オープニング衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「笑って フラジール」歌唱衣装",
+    "id": "njy-0008",
+    "sort": 8,
+    "category": "通常",
+    "period": "2022.October",
+    "work": "「笑って フラジール」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=52820",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2022」衣装",
+    "id": "njy-0009",
+    "sort": 9,
+    "category": "通常",
+    "period": "2022.November",
+    "work": "「イコノイジョイ2022」衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=53660",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「笑って フラジール」歌唱衣装（特別公演）",
+    "id": "njy-0010",
+    "sort": 10,
+    "category": "イベント",
+    "period": "2022",
+    "work": "「笑って フラジール」歌唱衣装（特別公演）",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「超孤独ライオン」衣装",
+    "id": "njy-0011",
+    "sort": 11,
+    "category": "通常",
+    "period": "2022.December",
+    "work": "「超孤独ライオン」衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=54740",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「超孤独ライオン」衣装②",
+    "id": "njy-0012",
+    "sort": 12,
+    "category": "通常",
+    "period": "2023.January",
+    "work": "「超孤独ライオン」衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「スイートシックスティーン」歌唱衣装",
+    "id": "njy-0013",
+    "sort": 13,
+    "category": "通常",
+    "period": "2023.February",
+    "work": "「スイートシックスティーン」歌唱衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「スイートシックスティーン」MV衣装",
+    "id": "njy-0014",
+    "sort": 14,
+    "category": "通常",
+    "period": "2023.March",
+    "work": "「スイートシックスティーン」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=57816",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「スイートシックスティーン」歌唱衣装②",
+    "id": "njy-0015",
+    "sort": 15,
+    "category": "通常",
+    "period": "2023.April",
+    "work": "「スイートシックスティーン」歌唱衣装②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/535",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「今日も君の夢を見たんだ」歌唱衣装",
+    "id": "njy-0016",
+    "sort": 16,
+    "category": "通常",
+    "period": "2023.May",
+    "work": "「今日も君の夢を見たんだ」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=60043",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "≒JOY☆FAIRY LIVE STAGE「ミルモでポン！」",
+    "id": "njy-0017",
+    "sort": 17,
+    "category": "通常",
+    "period": "2023.June",
+    "work": "≒JOY☆FAIRY LIVE STAGE「ミルモでポン！」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=61111",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「今日も君の夢を見たんだ」MV衣装",
+    "id": "njy-0018",
+    "sort": 18,
+    "category": "通常",
+    "period": "2023.July",
+    "work": "「今日も君の夢を見たんだ」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=62203",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "浴衣2023",
+    "id": "njy-0019",
+    "sort": 19,
+    "category": "イベント",
+    "period": "2023",
+    "work": "浴衣2023",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「今日も君の夢を見たんだ」歌唱衣装②",
+    "id": "njy-0020",
+    "sort": 20,
+    "category": "通常",
+    "period": "2023.August",
+    "work": "「今日も君の夢を見たんだ」歌唱衣装②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/779",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「その先はイグザルト」衣装",
+    "id": "njy-0021",
+    "sort": 21,
+    "category": "イベント",
+    "period": "2023",
+    "work": "「その先はイグザルト」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「その先はイグザルト」衣装②",
+    "id": "njy-0022",
+    "sort": 22,
+    "category": "通常",
+    "period": "2023.September",
+    "work": "「その先はイグザルト」衣装②",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=64787",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「大空、ビュンと」衣装",
+    "id": "njy-0023",
+    "sort": 23,
+    "category": "イベント",
+    "period": "2023.September-II",
+    "work": "「大空、ビュンと」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「イコノイジョイ2023」衣装",
+    "id": "njy-0024",
+    "sort": 24,
+    "category": "通常",
+    "period": "2023.October",
+    "work": "「イコノイジョイ2023」衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=66563",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stコンサート衣装",
+    "id": "njy-0025",
+    "sort": 25,
+    "category": "通常",
+    "period": "2023.November",
+    "work": "1stコンサート衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1012",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「きっと、絶対、絶対」ジャケット衣装",
+    "id": "njy-0026",
+    "sort": 26,
+    "category": "通常",
+    "period": "2023.December",
+    "work": "「きっと、絶対、絶対」ジャケット衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1039",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stコンサート衣装②（1st Tour会場版）",
+    "id": "njy-0027",
+    "sort": 27,
+    "category": "イベント",
+    "period": "2023",
+    "work": "1stコンサート衣装②（1st Tour会場版）",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1066",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stコンサート衣装②（通販版）",
+    "id": "njy-0028",
+    "sort": 28,
+    "category": "通常",
+    "period": "2024.January",
+    "work": "1stコンサート衣装②（通販版）",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1083",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「きっと、青い」MV衣装",
+    "id": "njy-0029",
+    "sort": 29,
+    "category": "通常",
+    "period": "2024.February",
+    "work": "「きっと、青い」MV衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「≒JOY 2nd Anniversary Photobook」",
+    "id": "njy-0030",
+    "sort": 30,
+    "category": "イベント",
+    "period": "2024",
+    "work": "「≒JOY 2nd Anniversary Photobook」",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「無謀人」衣装",
+    "id": "njy-0031",
+    "sort": 31,
+    "category": "通常",
+    "period": "2024.March",
+    "work": "「無謀人」衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1443",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「無謀人」衣装②",
+    "id": "njy-0032",
+    "sort": 32,
+    "category": "通常",
+    "period": "2024.April",
+    "work": "「無謀人」衣装②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1481",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-onishi-aoi",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stツアー衣装",
+    "id": "njy-0033",
+    "sort": 33,
+    "category": "通常",
+    "period": "2024.May",
+    "work": "1stツアー衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=73781",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「体育館ディスコ」ジャケット衣装",
+    "id": "njy-0034",
+    "sort": 34,
+    "category": "通常",
+    "period": "2024.June",
+    "work": "「体育館ディスコ」ジャケット衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1606",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「体育館ディスコ」歌唱衣装",
+    "id": "njy-0035",
+    "sort": 35,
+    "category": "通常",
+    "period": "2024.July",
+    "work": "「体育館ディスコ」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=75975",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「体育館ディスコ」MV衣装",
+    "id": "njy-0036",
+    "sort": 36,
+    "category": "通常",
+    "period": "2024.July-II",
+    "work": "「体育館ディスコ」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=75976",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「体育館ディスコ」歌唱衣装②",
+    "id": "njy-0037",
+    "sort": 37,
+    "category": "通常",
+    "period": "2024.August",
+    "work": "「体育館ディスコ」歌唱衣装②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1779",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stcw「夢見る♡アイドル」",
+    "id": "njy-0038",
+    "sort": 38,
+    "category": "通常",
+    "period": "2024.August-II",
+    "work": "1stcw「夢見る♡アイドル」",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1786",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stcw「夢見る♡アイドル」②",
+    "id": "njy-0039",
+    "sort": 39,
+    "category": "通常",
+    "period": "2024.September",
+    "work": "1stcw「夢見る♡アイドル」②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1827",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "1stcw「ネバギバ！生きろ」",
+    "id": "njy-0040",
+    "sort": 40,
+    "category": "通常",
+    "period": "2024.September-II",
+    "work": "1stcw「ネバギバ！生きろ」",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1869",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "イコノイジョイ2024「イコノイジョイ2023」オープニング衣装",
+    "id": "njy-0188",
+    "sort": 41,
+    "category": "コラボ",
+    "period": "2024",
+    "work": "イコノイジョイ2024「イコノイジョイ2023」オープニング衣装",
+    "officialUrl": "https://store.plusmember.jp/ikonoijoy/products/detail.php?product_id=79493",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「初恋シンデレラ」ジャケット衣装",
+    "id": "njy-0041",
+    "sort": 42,
+    "category": "通常",
+    "period": "2024.October",
+    "work": "「初恋シンデレラ」ジャケット衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1911",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "ホールツアー2024 2周年コンサート衣装",
+    "id": "njy-0162",
+    "sort": 43,
+    "category": "イベント",
+    "period": "2024",
+    "work": "ホールツアー2024 2周年コンサート衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「初恋シンデレラ」歌唱衣装",
+    "id": "njy-0042",
+    "sort": 44,
+    "category": "通常",
+    "period": "2024.October-II",
+    "work": "「初恋シンデレラ」歌唱衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/1988",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「初恋シンデレラ」MV衣装",
+    "id": "njy-0043",
+    "sort": 45,
+    "category": "通常",
+    "period": "2024.November",
+    "work": "「初恋シンデレラ」MV衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2027",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "ホールツアー2024ファイナル「初恋シンデレラ」歌唱衣装②",
+    "id": "njy-0163",
+    "sort": 46,
+    "category": "イベント",
+    "period": "2024",
+    "work": "ホールツアー2024ファイナル「初恋シンデレラ」歌唱衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "2ndcw「ピーチティーとピーチパイ」",
+    "id": "njy-0044",
+    "sort": 47,
+    "category": "通常",
+    "period": "2024.November-II",
+    "work": "2ndcw「ピーチティーとピーチパイ」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=80541",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "サンタ2024衣装",
+    "id": "njy-0045",
+    "sort": 48,
+    "category": "通常",
+    "period": "2024.December",
+    "work": "サンタ2024衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=83198",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "振袖2025衣装",
+    "id": "njy-0046",
+    "sort": 49,
+    "category": "通常",
+    "period": "2025.January",
+    "work": "振袖2025衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2316",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「イコノイジョイ2024」衣装",
+    "id": "njy-0047",
+    "sort": 50,
+    "category": "通常",
+    "period": "2025.February",
+    "work": "「イコノイジョイ2024」衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2369",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "3周年コンサート ホールツアー2024衣装",
+    "id": "njy-0189",
+    "sort": 51,
+    "category": "イベント",
+    "period": "2025",
+    "work": "3周年コンサート ホールツアー2024衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2381",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「イコノイジョイ2024」衣装②",
+    "id": "njy-0048",
+    "sort": 52,
+    "category": "通常",
+    "period": "2025.March",
+    "work": "「イコノイジョイ2024」衣装②",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=86183",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「イコノイジョイ2024」衣装③",
+    "id": "njy-0049",
+    "sort": 53,
+    "category": "通常",
+    "period": "2025.April",
+    "work": "「イコノイジョイ2024」衣装③",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2457",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "アーティストコラボ せきやゆりえ",
+    "id": "njy-0050",
+    "sort": 54,
+    "category": "通常",
+    "period": "2025",
+    "work": "アーティストコラボ せきやゆりえ",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=88089",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「≒JOY 3rd Anniversary Photobook」",
+    "id": "njy-0051",
+    "sort": 55,
+    "category": "通常",
+    "period": "2025.June",
+    "work": "「≒JOY 3rd Anniversary Photobook」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=90978",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「ブルーハワイレモン」歌唱衣装",
+    "id": "njy-0052",
+    "sort": 56,
+    "category": "通常",
+    "period": "2025.July",
+    "work": "「ブルーハワイレモン」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=92422",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "全国ツアー2025 3周年コンサート衣装",
+    "id": "njy-0164",
+    "sort": 57,
+    "category": "イベント",
+    "period": "2025",
+    "work": "全国ツアー2025 3周年コンサート衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2768",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「ブルーハワイレモン」MV衣装",
+    "id": "njy-0053",
+    "sort": 58,
+    "category": "通常",
+    "period": "2025.August",
+    "work": "「ブルーハワイレモン」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=93838",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "3rdcw「♡3ヶ月♡」",
+    "id": "njy-0054",
+    "sort": 59,
+    "category": "通常",
+    "period": "2025.September",
+    "work": "3rdcw「♡3ヶ月♡」",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/2975",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「今、恋をしている」衣装",
+    "id": "njy-0055",
+    "sort": 60,
+    "category": "通常",
+    "period": "2025.October",
+    "work": "「今、恋をしている」衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3019",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "3rdcw「♡3ヶ月♡」②",
+    "id": "njy-0056",
+    "sort": 61,
+    "category": "通常",
+    "period": "2025.November",
+    "work": "3rdcw「♡3ヶ月♡」②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3068",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "全国ツアー2025ファイナル「いま、月は満ちる」衣装",
+    "id": "njy-0190",
+    "sort": 62,
+    "category": "イベント",
+    "period": "2025",
+    "work": "全国ツアー2025ファイナル「いま、月は満ちる」衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3083",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「ブルーハワイレモン」ジャケット衣装",
+    "id": "njy-0057",
+    "sort": 63,
+    "category": "通常",
+    "period": "2025.December",
+    "work": "「ブルーハワイレモン」ジャケット衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=102077",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「いま、月は満ちる」衣装②",
+    "id": "njy-0058",
+    "sort": 64,
+    "category": "通常",
+    "period": "2026.January",
+    "work": "「いま、月は満ちる」衣装②",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=102829",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「いま、月は満ちる」衣装③",
+    "id": "njy-0059",
+    "sort": 65,
+    "category": "通常",
+    "period": "2026.February",
+    "work": "「いま、月は満ちる」衣装③",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3298",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「電話番号教えて！」ジャケット衣装",
+    "id": "njy-0060",
+    "sort": 66,
+    "category": "通常",
+    "period": "2026.March",
+    "work": "「電話番号教えて！」ジャケット衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3361",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "4周年コンサート「電話番号教えて！」歌唱衣装",
+    "id": "njy-0166",
+    "sort": 67,
+    "category": "イベント",
+    "period": "2026",
+    "work": "4周年コンサート「電話番号教えて！」歌唱衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3413",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "ポムポムプリンコラボ",
+    "id": "njy-0061",
+    "sort": 68,
+    "category": "通常",
+    "period": "2026.April",
+    "work": "ポムポムプリンコラボ",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=107338",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「電話番号教えて！」歌唱衣装②",
+    "id": "njy-0062",
+    "sort": 69,
+    "category": "通常",
+    "period": "2026.May",
+    "work": "「電話番号教えて！」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=108757",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「≒JOY 4th Anniversary Photobook」",
+    "id": "njy-0063",
+    "sort": 70,
+    "category": "通常",
+    "period": "2026.May-II",
+    "work": "「≒JOY 4th Anniversary Photobook」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=109168",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「電話番号教えて！」MV衣装",
+    "id": "njy-0064",
+    "sort": 71,
+    "category": "通常",
+    "period": "2026.June",
+    "work": "「電話番号教えて！」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=109487",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "4thcw「愛が痛かった」",
+    "id": "njy-0065",
+    "sort": 72,
+    "category": "通常",
+    "period": "2026.June-II",
+    "work": "4thcw「愛が痛かった」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=110463",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "4thcw「愛が痛かった」②",
+    "id": "njy-0066",
+    "sort": 73,
+    "category": "通常",
+    "period": "2026.July",
+    "work": "4thcw「愛が痛かった」②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3693",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "4thcw「アマガミガール feat. DJ ALICE」",
+    "id": "njy-0067",
+    "sort": 74,
+    "category": "通常",
+    "period": "2026.July-II",
+    "work": "4thcw「アマガミガール feat. DJ ALICE」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=111911",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「僕たちの歌」歌唱衣装",
+    "id": "njy-0068",
+    "sort": 75,
+    "category": "通常",
+    "period": "2026.August",
+    "work": "「僕たちの歌」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=112566",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "4thcw「アマガミガール feat. DJ ALICE」②",
+    "id": "njy-0069",
+    "sort": 76,
+    "category": "通常",
+    "period": "2026.August-II",
+    "work": "4thcw「アマガミガール feat. DJ ALICE」②",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=112865",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "全国ツアー2026 4周年コンサート衣装",
+    "id": "njy-0167",
+    "sort": 77,
+    "category": "イベント",
+    "period": "2026",
+    "work": "全国ツアー2026 4周年コンサート衣装",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/3783",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「僕たちの歌」MV衣装",
+    "id": "njy-0070",
+    "sort": 78,
+    "category": "通常",
+    "period": "2026.September",
+    "work": "「僕たちの歌」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=113800",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「サマーツインテール」歌唱衣装",
+    "id": "njy-0071",
+    "sort": 79,
+    "category": "通常",
+    "period": "2026.September-II",
+    "work": "「サマーツインテール」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=114431",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「サマーツインテール」MV衣装",
+    "id": "njy-0072",
+    "sort": 80,
+    "category": "通常",
+    "period": "2026.October",
+    "work": "「サマーツインテール」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=114819",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-yamano-arisu",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「サマーツインテール」歌唱衣装②",
+    "id": "njy-0073",
+    "sort": 81,
+    "category": "通常",
+    "period": "2026.October-II",
+    "work": "「サマーツインテール」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=114821",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「サマーツインテール」歌唱衣装③",
+    "id": "njy-0074",
+    "sort": 82,
+    "category": "通常",
+    "period": "2026.November",
+    "work": "「サマーツインテール」歌唱衣装③",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=116004",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-yamano-arisu",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "5thcw「わたし注意報」",
+    "id": "njy-0075",
+    "sort": 83,
+    "category": "通常",
+    "period": "2026.November-II",
+    "work": "5thcw「わたし注意報」",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=117259",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-yamano-arisu",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "5thcw「夏はジュエリー」",
+    "id": "njy-0076",
+    "sort": 84,
+    "category": "通常",
+    "period": "2026.December",
+    "work": "5thcw「夏はジュエリー」",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/4170",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-yamano-arisu",
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "「サマーツインテール」ジャケット衣装",
+    "id": "njy-0191",
+    "sort": 86,
+    "category": "通常",
+    "period": "2026.December",
+    "work": "「サマーツインテール」ジャケット衣装",
+    "officialUrl": "https://store.plusmember.jp/nearlyequaljoy/products/detail.php?product_id=117819",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  },
+  {
+    "officialName": "全国ツアー2026 4周年コンサート衣装②",
+    "id": "njy-0192",
+    "sort": 87,
+    "category": "イベント",
+    "period": "2026.全国ツアー",
+    "work": "全国ツアー2026 4周年コンサート衣装②",
+    "officialUrl": "https://nearly-equal-joy.jp/news/detail/4227",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "njy-fukuyama-moeka"
+    ]
+  }
+]

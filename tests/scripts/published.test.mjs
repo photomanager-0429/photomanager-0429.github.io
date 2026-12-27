@@ -13,6 +13,8 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
 import { identityHash } from '../../scripts/check-published.mjs';
+import { extractZip } from '../helpers/zip.mjs';
+import { publishAll } from '../helpers/app.mjs';
 
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-published.mjs');
 const SHA_A = 'a'.repeat(39) + '1';
@@ -26,6 +28,12 @@ const MID2 = 'f'.repeat(39) + '6';
 const readData = (/** @type {string} */ rel) => fs.readFileSync(path.join(REPO_ROOT, 'data', rel), 'utf8');
 const EVENTS = readData('events.json');
 const ADD = readData('events-add.json');
+/** 公開した 1.01.17（≠ME・≒JOY をまだ公開していない版）の js/groups.js とメンバー。試験で公開版のファイルを省いたときに使う */
+const OLD = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-pub17-'));
+extractZip(path.join(REPO_ROOT, 'tests/fixtures/release-1.01.17.zip'), OLD);
+/** @type {Record<string, string>} */
+const DEFAULTS = Object.fromEntries(['js/groups.js', 'data/members.json'].map((rel) => [rel, fs.readFileSync(path.join(OLD, rel), 'utf8')]));
+fs.rmSync(OLD, { recursive: true, force: true });
 
 /**
  * 追加データに1件足した文字列（公開版 265 件目などに使う）。
@@ -56,7 +64,8 @@ function copyTree() {
  *   errors（応答に errors を付ける）・repoNull（repository を null に）・http（HTTP の状態コード）・
  *   totalByCall（n 回目の問い合わせの totalCount）・forceNext（毎回1件・続きありと答える）・
  *   emptyNext（空のページで続きありと答える）・noCursor（endCursor を返さない）
- * @param {{deployments?: any[], statuses?: Record<string, any[]>, files?: Record<string, Record<string, string>>, mode?: string,
+ * files に js/groups.js・data/members.json を書かなければ、公開した 1.01.17 のものを返す（undefined と書けば 404）。
+ * @param {{deployments?: any[], statuses?: Record<string, any[]>, files?: Record<string, Record<string, string | undefined>>, mode?: string,
  *   compare?: {status: string, commits: string[], total?: number}, listing?: Record<string, string[]>,
  *   gql?: {errors?: any[], repoNull?: boolean, http?: number, totalByCall?: number[], forceNext?: boolean, emptyNext?: boolean, noCursor?: boolean}}} spec
  */
@@ -133,7 +142,7 @@ async function mockApi(spec) {
       const body = { status: c.status, total_commits: c.total ?? c.commits.length, commits: slice(c.commits).map((sha) => ({ sha })) };
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); return;
     }
-    if ((m = url.pathname.match(/^\/repos\/o\/r\/contents\/(data|docs)$/))) {
+    if ((m = url.pathname.match(/^\/repos\/o\/r\/contents\/(data|docs|js|data\/[a-z-]+)$/))) {
       const ref = String(url.searchParams.get('ref'));
       const dir = m[1];
       const names = (spec.listing || {})[`${ref}:${dir}`] || Object.keys((spec.files || {})[ref] || {}).filter((k) => k.startsWith(`${dir}/`)).map((k) => k.slice(dir.length + 1));
@@ -141,7 +150,9 @@ async function mockApi(spec) {
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(names.map((name) => ({ name, type: 'file' })))); return;
     }
     if ((m = url.pathname.match(/^\/repos\/o\/r\/contents\/(.+)$/))) {
-      const body = ((spec.files || {})[String(url.searchParams.get('ref'))] || {})[decodeURIComponent(m[1])];
+      const files = (spec.files || {})[String(url.searchParams.get('ref'))] || {};
+      const file = decodeURIComponent(m[1]);
+      const body = file in files ? files[file] : DEFAULTS[file];
       if (body === undefined) { res.writeHead(404); res.end('{}'); return; }
       res.writeHead(200, { 'content-type': 'text/plain' }); res.end(body); return;
     }
@@ -1066,4 +1077,74 @@ test('M03: GraphQL の異常・上限に達したとき・読み切れないと�
     assert.equal(r.code, 0, r.out);
     assert.equal(changed.gql.length, 4, '読み直していない');
   } finally { await changed.close(); }
+});
+
+// ---- 第2回（2-2）: ≠ME・≒JOY の保護。3グループを公開した後の版を、今のツリーのファイルから作る
+const NME = 'data/not-equal-me';
+const GROUP_FILES = ['data', NME, 'data/nearly-equal-joy'].flatMap((d) => ['events.json', 'events-add.json', 'members.json'].map((f) => `${d}/${f}`)).concat('js/groups.js');
+const PUBLISHED3 = Object.fromEntries(GROUP_FILES.map((f) => [f, publishAll(fs.readFileSync(path.join(REPO_ROOT, f), 'utf8'))]));
+const addTo = (/** @type {string} */ text, /** @type {any} */ e) => { const j = JSON.parse(text); j.events.push(e); return `${JSON.stringify(j, null, 2)}\n`; };
+const NEW = { id: 'nme-pm-test-a', sort: 9001, category: '通常', period: '2030.January', work: '試験A', officialName: '試験A', officialUrl: '' };
+/** @param {Record<string, string | undefined>} published @param {(dir: string) => void} [change] @param {{commits: string[], files: Record<string, Record<string, string>>}} [range] */
+async function check3(published, change = () => {}, range) {
+  const dir = copyTree();
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { ...PUBLISHED3, ...published }, ...(range ? range.files : {}) }, ...(range ? { compare: { status: 'ahead', commits: [...range.commits, HEAD] } } : {}) });
+  try { change(dir); return await runCheck(api.url, dir); } finally { await api.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+}
+const put = (/** @type {string} */ d, /** @type {string} */ f, /** @type {string} */ text) => fs.writeFileSync(path.join(d, f), text);
+const editList = (/** @type {string} */ d, /** @type {string} */ f, /** @type {(list: any[]) => void} */ fn) => { const j = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); fn(j); put(d, f, JSON.stringify(j)); };
+
+test('グループ別: 1.01.17 の後に初めて公開するときは「まだ公開したことの無いグループ」として通る', async () => {
+  const api = await mockApi({ deployments: [dep(1, SHA_A, '2026-12-01T00:00:00Z')], statuses: { 1: ok }, files: { [SHA_A]: { 'data/events.json': EVENTS, 'data/events-add.json': ADD } } });
+  try {
+    const r = await runCheck(api.url, REPO_ROOT);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /≠ME: まだ公開したことの無いグループです/);
+    assert.match(r.out, /≒JOY: まだ公開したことの無いグループです/);
+    assert.doesNotMatch(r.out, /WARN.*(≠ME|≒JOY)/);
+  } finally { await api.close(); }
+});
+
+test('グループ別: 公開した後は、3グループとも公開版と比べる。公開を止めている間も、衣装・メンバーの ID を守る', async () => {
+  const same = await check3({});
+  assert.equal(same.code, 0, same.out);
+  assert.match(same.out, /≠ME: 公開版: マスター \d+ 件＋追加 \d+ 件・メンバー \d+ 名/);
+  const stop = (/** @type {string} */ d) => put(d, 'js/groups.js', PUBLISHED3['js/groups.js'].replace('prefix:"nme-",published:true', 'prefix:"nme-",published:false'));
+  const stopped = await check3({}, stop);
+  assert.equal(stopped.code, 0, stopped.out);
+  /** @type {[string, (d: string) => void, RegExp][]} */
+  const cases = [
+    ['衣装の削除', (d) => editList(d, `${NME}/events.json`, (l) => { l.pop(); }), /≠ME: 公開版との比較: 既存のイベントID「nme-\d+」が消えました/],
+    ['停止中の衣装の削除', (d) => { stop(d); editList(d, `${NME}/events.json`, (l) => { l.pop(); }); }, /≠ME: 公開版との比較: 既存のイベントID/],
+    ['メンバー ID の変更', (d) => editList(d, `${NME}/members.json`, (l) => { l[0].id = 'nme-x'; }), /≠ME: 公開版との比較: 公開済みのメンバーID「nme-ogi-hana」が消えました/],
+    ['＝LOVE のメンバー ID', (d) => editList(d, 'data/members.json', (l) => { l.pop(); }), /ERROR 公開版との比較: 公開済みのメンバーID/],
+    ['衣装名の入れ替わり', (d) => editList(d, `${NME}/events.json`, (l) => { l[3].work = '別の衣装'; }), /≠ME: 未公開の追加との比較: 「nme-004」（公開済み）の衣装名が/],
+    ['since の削除', (d) => put(d, 'js/groups.js', PUBLISHED3['js/groups.js'].replaceAll('published:true,since:"1.02.00"', 'published:false')), /グループ「≠ME」の since（初めて公開した版）が変わりました（1\.02\.00 → なし）/],
+    ['グループの削除', (d) => put(d, 'js/groups.js', PUBLISHED3['js/groups.js'].replace(/\),\n {4}Object\.freeze\(\{id:"nearly-equal-joy".*\n/, ')\n')), /公開版にあるグループ「≒JOY」（nearly-equal-joy）が、js\/groups\.js から消えました/],
+  ];
+  for (const [label, change, pattern] of cases) {
+    const r = await check3({}, change);
+    assert.equal(r.code, 1, `${label}: ${r.out}`);
+    assert.match(r.out, pattern, label);
+  }
+});
+
+test('グループ別: 公開版のファイルを取得できない・読めないときは止める（2）', async () => {
+  for (const [file, body] of /** @type {[string, string | undefined][]} */ ([[`${NME}/events.json`, undefined], [`${NME}/events-add.json`, undefined], [`${NME}/members.json`, undefined], [`${NME}/members.json`, '{}'], ['js/groups.js', undefined], ['js/groups.js', 'x']])) {
+    const r = await check3({ [file]: body });
+    assert.equal(r.code, 2, `${file}: ${r.out}`);
+  }
+});
+
+test('グループ別（R-21）: ≠ME の未公開の追加が、続けて追加したときに消えたら止める。取り下げの記録があれば通る', async () => {
+  const file = `${NME}/events-add.json`;
+  const range = { commits: [MID1], files: { [MID1]: { ...PUBLISHED3, [file]: addTo(PUBLISHED3[file], NEW) } } };
+  const lost = await check3({}, undefined, range);
+  assert.equal(lost.code, 1, lost.out);
+  assert.match(lost.out, /≠ME: 未公開の追加との比較: まだ公開されていない追加「nme-pm-test-a」/);
+  const kept = await check3({}, (d) => put(d, file, addTo(PUBLISHED3[file], NEW)), range);
+  assert.equal(kept.code, 0, kept.out);
+  const withdrawn = await check3({}, (d) => put(d, 'docs/data-corrections.json', JSON.stringify({ withdraw: [{ id: NEW.id, base: SHA_A, commit: MID1, reason: '試験で取り下げる', date: '2026-12-28' }], identity: [] })), range);
+  assert.equal(withdrawn.code, 0, withdrawn.out);
+  assert.match(withdrawn.out, /≠ME: 取り下げ記録により/);
 });

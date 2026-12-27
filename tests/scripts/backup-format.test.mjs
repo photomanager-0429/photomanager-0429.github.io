@@ -60,8 +60,9 @@ test('グループ: ID がどのグループのものかは、接頭辞だけで
 test('グループ: ?group= は、公開しているグループの名前と一字一句同じ1つだけを認める', () => {
   assert.deepEqual(plain(groups.fromSearch('')), { requested: false, id: '' });
   assert.deepEqual(plain(groups.fromSearch('?x=1')), { requested: false, id: '' });
-  assert.deepEqual(plain(groups.fromSearch('?group=equal-love')), { requested: true, id: LOVE });
-  for (const bad of ['?group=', '?group', '?group=not-equal-me', '?group=Equal-Love', '?group=equal-love&group=equal-love', '?group=equal-love%20', '?group=__proto__']) assert.deepEqual(plain(groups.fromSearch(bad)), { requested: true, id: '' }, bad);
+  for (const id of groups.ids) assert.deepEqual(plain(groups.fromSearch(`?group=${id}`)), { requested: true, id: groups.published.includes(id) ? id : '' });
+  assert.ok(groups.published.includes(LOVE));
+  for (const bad of ['?group=', '?group', '?group=NOT-EQUAL-ME', '?group=not-equal-me&group=not-equal-me', '?group=Equal-Love', '?group=equal-love&group=equal-love', '?group=equal-love%20', '?group=__proto__']) assert.deepEqual(plain(groups.fromSearch(bad)), { requested: true, id: '' }, bad);
 });
 
 test('形式3: 3グループ分を書き出して読むと、全項目が元と同じ（一覧に無い衣装・メンバー、上限を超える枚数、0枚、消した直筆の行も）', () => {

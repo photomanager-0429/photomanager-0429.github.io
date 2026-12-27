@@ -58,11 +58,12 @@ test('バックアップ生成→全削除→復元で、所持・直筆・欲�
   const file = fs.readFileSync(/** @type {string} */ (await download.path()), 'utf8');
   const exported = JSON.parse(file);
   assert.equal(exported.app, 'equal-love-photo-manager');
-  assert.equal(exported.backupVersion, 2);
-  assert.equal(exported.data.counts[k(1, 'chuu')], 120, '100枚以上の枚数が丸められている');
-  assert.equal(exported.data.counts[k(0, 'yori')], 3);
-  assert.equal(exported.data.signs[k(0, 'yori')], true);
-  assert.equal(exported.data.wants[k(1, 'hiki')], true);
+  assert.equal(exported.backupVersion, 3);
+  const saved = exported.groups['equal-love'].data;
+  assert.equal(saved.counts[k(1, 'chuu')], 120, '100枚以上の枚数が丸められている');
+  assert.equal(saved.counts[k(0, 'yori')], 3);
+  assert.equal(saved.signs[k(0, 'yori')], true);
+  assert.equal(saved.wants[k(1, 'hiki')], true);
 
   // 全データ削除（確認ダイアログは自動で承認。prompt には「全削除」を入力する）
   page.removeAllListeners('dialog');

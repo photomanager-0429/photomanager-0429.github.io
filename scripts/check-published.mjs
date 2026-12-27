@@ -11,9 +11,13 @@
  *     最新の状態が「success」の最初のデプロイ（＝配信中の版）を選ぶ（1A-4・L-07。inactive・実行中は飛ばす）。
  *     API が返す並び順には依存しない（r8.2）。最新の状態が success のほかのデプロイが、どれも比較先より前に成功していることを
  *     全件で確かめ、確かめられなければ止める（第三者監査 P1-R2-M03・第2回 fix3）。
- *  2. そのデプロイのコミット SHA に固定して、data/events.json と data/events-add.json を取得する
+ *  2. そのデプロイのコミット SHA に固定して、js/groups.js と、公開したことのあるグループの一覧・追加・メンバーを取得する
  *     （公開用ワークフローは、checkout の ref 指定を禁止しているので、公開物はそのコミットと一致する）。
  *  3. 取得したデータから基準を作り、現在のデータと比べる（固定基準との比較は master:validate が別に行う＝二重保護）。
+ *
+ * グループ別の保護（第2回・2-2）: 公開版の js/groups.js に since（初めて公開した版）があるグループは、公開を止めている間も、
+ *  衣装・メンバーの ID を守る。グループ・接頭辞・since が消える・変わるのも止める。since が無いグループは、まだ公開したことが
+ *  無いので、公開版との比較はせず、未公開の追加との比較だけを行う。メッセージの頭に、グループの名前を付ける（＝LOVE は付けない）。
  *
  * 未公開の追加との比較（Phase 1A-2。RESIDUAL_RISKS R-21）:
  *  公開版との比較は、公開に成功したセットしか守れない。衣装を続けて追加すると、前の追加が公開される前に、
@@ -57,7 +61,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveRoot, report, EXIT } from './lib/paths.mjs';
-import { loadMasterData, makeBaseline, validateMasterData } from './lib/master-data.mjs';
+import { DEFAULT_GROUP, dataFolder, loadMasterData, makeBaseline, ownsId, parseGroups, readGroups, validateMasterData } from './lib/master-data.mjs';
 import { parseTimestamp } from './lib/dates.mjs';
 
 const LABEL = '公開版との比較';
@@ -435,16 +439,17 @@ export function readCorrections(root) {
 }
 
 /**
- * 途中のコミットの events-add.json が 404 のとき、ディレクトリ一覧で本当に無いことを確かめる（P1-M02）。
- * 一覧にファイルがあるのに取得できない（食い違い）なら、取得不能として止める。一覧も 404 なら data/ ごと無い（不存在）とみなす。
- * @param {(p: string, o?: any) => Promise<any>} request @param {string} repo @param {string} sha
+ * ファイルが 404 のとき、ディレクトリ一覧で本当に無いことを確かめる（P1-M02）。
+ * 一覧にファイルがあるのに取得できない（食い違い）なら、取得不能として止める。一覧も 404 ならフォルダごと無い（不存在）とみなす。
+ * @param {(p: string, o?: any) => Promise<any>} request @param {string} repo @param {string} sha @param {string} file
  */
-async function confirmAbsent(request, repo, sha) {
-  const listing = await request(`/repos/${repo}/contents/data?ref=${encodeURIComponent(sha)}`, { allow404: true });
+async function confirmAbsent(request, repo, sha, file) {
+  const dir = path.posix.dirname(file);
+  const listing = await request(`/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(sha)}`, { allow404: true });
   if (listing === null) return;
-  if (!Array.isArray(listing)) throw new ApiError(`コミット ${sha.slice(0, 7)} の data/ の一覧の形式が想定外です`);
-  if (listing.some((f) => f && f.name === 'events-add.json')) {
-    throw new ApiError(`コミット ${sha.slice(0, 7)} の data/events-add.json は一覧にあるのに取得できません（404）。比較できないので公開を止めます。時間をおいて再実行してください`);
+  if (!Array.isArray(listing)) throw new ApiError(`コミット ${sha.slice(0, 7)} の ${dir}/ の一覧の形式が想定外です`);
+  if (listing.some((f) => f && f.name === path.posix.basename(file))) {
+    throw new ApiError(`コミット ${sha.slice(0, 7)} の ${file} は一覧にあるのに取得できません（404）。比較できないので公開を止めます。時間をおいて再実行してください`);
   }
 }
 
@@ -454,13 +459,19 @@ async function confirmAbsent(request, repo, sha) {
  * @param {string} root
  * @param {{repo: string, head: string}} cfg
  * @param {string} publishedSha
- * @param {any[]} publishedEntries 公開版のイベント（マスター＋追加）
+ * @param {{status: string, commits: string[]}} range 公開中のコミットから現在までの範囲（readRange の結果）
+ * @param {{group: string, groups: import('./lib/master-data.mjs').Group[], entries: any[], introducing: boolean}} target
+ *   entries: 公開版のイベント（マスター＋追加）・introducing: まだ公開したことの無いグループ
  */
-async function checkAdditions(request, root, cfg, publishedSha, publishedEntries) {
+async function checkAdditions(request, root, cfg, publishedSha, range, target) {
   /** @type {string[]} */ const errors = [];
   /** @type {string[]} */ const warnings = [];
   /** @type {string[]} */ const info = [];
-  const range = await readRange(request, cfg.repo, publishedSha, cfg.head);
+  const { group, entries: publishedEntries } = target;
+  const file = `${dataFolder(group)}events-add.json`;
+  const isDefault = group === DEFAULT_GROUP;
+  // 範囲そのものの問題（古いコミットなど）は3グループで同じなので、＝LOVE のときだけ報告する
+  if (!isDefault && range.status !== 'ahead') return { errors, warnings, info };
   if (range.status === 'behind') {
     errors.push(`${RANGE_LABEL}: このコミット（${cfg.head.slice(0, 7)}）は、公開中のコミット（${publishedSha.slice(0, 7)}）より古いため、公開しません。より新しい版がすでに公開されています（公開中の版はそのままで、問題はありません）。古い実行を再実行した場合は、最新の実行を使ってください`);
     return { errors, warnings, info };
@@ -474,7 +485,7 @@ async function checkAdditions(request, root, cfg, publishedSha, publishedEntries
     return { errors, warnings, info };
   }
   if (range.status !== 'ahead') throw new ApiError(`比較 API の状態が想定外です（${range.status}）`);
-  if (range.commits.length > RANGE_WARN) {
+  if (isDefault && range.commits.length > RANGE_WARN) {
     warnings.push(`${RANGE_LABEL}: 公開に成功していないコミットが ${range.commits.length} 件あります。${MAX_RANGE_PAGES * 100} 件を超えると比較できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
   }
 
@@ -484,17 +495,17 @@ async function checkAdditions(request, root, cfg, publishedSha, publishedEntries
   let versions = 0;
   for (const sha of range.commits) { // 比較 API は古い順に返す
     if (sha === cfg.head) continue; // 現在のコミットは手元のファイルを使う
-    const text = await request(`/repos/${cfg.repo}/contents/data/events-add.json?ref=${encodeURIComponent(sha)}`, { raw: true, allow404: true });
+    const text = await request(`/repos/${cfg.repo}/contents/${file}?ref=${encodeURIComponent(sha)}`, { raw: true, allow404: true });
     if (text === null) {
-      await confirmAbsent(request, cfg.repo, sha);
-      warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} に data/events-add.json がありません（一覧で不存在を確認。この版は比較から外しました）`);
+      await confirmAbsent(request, cfg.repo, sha, file);
+      if (!target.introducing) warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} に ${file} がありません（一覧で不存在を確認。この版は比較から外しました）`);
       continue;
     }
     /** @type {any} */ let json;
     try { json = JSON.parse(text); } catch {
-      warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} の data/events-add.json は JSON として壊れています（この版は比較から外しました）`); continue;
+      warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} の ${file} は JSON として壊れています（この版は比較から外しました）`); continue;
     }
-    if (!json || !Array.isArray(json.events)) { warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} の data/events-add.json に events の配列がありません（この版は比較から外しました）`); continue; }
+    if (!json || !Array.isArray(json.events)) { warnings.push(`${RANGE_LABEL}: コミット ${sha.slice(0, 7)} の ${file} に events の配列がありません（この版は比較から外しました）`); continue; }
     versions += 1;
     for (const e of json.events) {
       if (!e || typeof e.id !== 'string' || published.has(e.id)) continue;
@@ -506,14 +517,16 @@ async function checkAdditions(request, root, cfg, publishedSha, publishedEntries
 
   /** @type {Map<string, any>} */ let current;
   try {
-    const data = loadMasterData(root);
+    const data = loadMasterData(root, group);
     current = new Map([...data.events, ...data.additions].map((e) => [String(e && e.id), e]));
   } catch (error) {
     errors.push(`${RANGE_LABEL}: 現在のデータを読み込めないため比較できません（${error instanceof Error ? error.message : String(error)}）`);
     return { errors, warnings, info };
   }
   const corrections = readCorrections(root);
-  errors.push(...corrections.errors);
+  if (isDefault) errors.push(...corrections.errors); // 記録のファイルは3グループで1つ
+  corrections.withdraw = corrections.withdraw.filter((w) => ownsId(target.groups, group, w.id));
+  corrections.identity = corrections.identity.filter((w) => ownsId(target.groups, group, w.id));
   // 有効なのは、書いたときの公開中のコミットが今と同じ記録だけ。それ以外（期限切れ）は検査に影響させない（P1-M01）
   const withdraws = corrections.withdraw.filter((w) => w.base === publishedSha);
   const identities = corrections.identity.filter((w) => w.base === publishedSha);
@@ -632,45 +645,82 @@ export async function checkPublished(root, cfg) {
   if (deployment.total > DEPLOY_WARN) warnings.push(`${LABEL}: デプロイの記録が ${deployment.total} 件あります。${MAX_PAGES * 100} 件を超えると比較先を確定できなくなり、公開が止まります（復旧手順は docs/CI.md）`);
 
   const ref = encodeURIComponent(deployment.sha);
-  const events = await request(`/repos/${cfg.repo}/contents/data/events.json?ref=${ref}`, { raw: true, allow404: true });
-  if (events === null) throw new ApiError(`公開版（${deployment.sha}）に data/events.json がありません`);
-  // 追加データが無い（404）場合も止める（第三者監査 M-08）。公開版は追加データを使っており、
-  // 取得の失敗を「追加 0 件」と扱うと、公開済みの追加セットが比較から漏れるため。
-  const additions = await request(`/repos/${cfg.repo}/contents/data/events-add.json?ref=${ref}`, { raw: true, allow404: true });
-  if (additions === null) throw new ApiError(`公開版（${deployment.sha}）の data/events-add.json を取得できません（404）。公開済みの追加セットと比較できないので公開を止めます`);
-
-  // 公開版のデータで、現在のツリーの data/ を置き換えた一時ディレクトリを作り、そこから基準を作る
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-published-'));
-  try {
-    fs.cpSync(path.join(root, 'data'), path.join(tmp, 'data'), { recursive: true });
-    fs.writeFileSync(path.join(tmp, 'data', 'events.json'), events);
-    fs.writeFileSync(path.join(tmp, 'data', 'events-add.json'), additions);
-    /** @type {ReturnType<typeof loadMasterData>} */ let published;
-    try {
-      published = loadMasterData(tmp);
-    } catch (error) {
-      throw new ApiError(`公開版のデータを読み込めません（${error instanceof Error ? error.message : String(error)}）`);
-    }
-    info.push(`公開版: マスター ${published.events.length} 件＋追加 ${published.additions.length} 件`);
-    const result = validateMasterData(root, {
-      baseline: makeBaseline(published),
-      baselineLabel: LABEL,
-      newAdditionNote: 'まだ公開されていない追加です（公開に成功すると、以後は変更・削除が止まります）',
-    });
-    errors.push(...result.errors.filter((m) => m.startsWith(`${LABEL}:`)));
-    warnings.push(...result.warnings.filter((m) => m.startsWith(`${LABEL}:`)));
-    const others = result.errors.filter((m) => !m.startsWith(`${LABEL}:`)).length;
-    if (others) info.push(`（マスターデータ自体の不備 ${others} 件は master:validate が報告します）`);
-    const range = await checkAdditions(request, root, cfg, deployment.sha, [...published.events, ...published.additions]);
-    errors.push(...range.errors);
-    warnings.push(...range.warnings);
-    info.push(...range.info);
-    const appendOnly = checkRecordAppendOnly(await readPublishedRecord(request, cfg.repo, ref), root);
-    errors.push(...appendOnly.errors);
-    info.push(...appendOnly.info);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+  /** 公開版のファイル。取得できなければ止める（「0件」と扱うと、公開済みのものが比較から漏れるため。第三者監査 M-08） @param {string} file */
+  const published = async (file) => {
+    const text = await request(`/repos/${cfg.repo}/contents/${file}?ref=${ref}`, { raw: true, allow404: true });
+    if (text === null) throw new ApiError(`公開版（${deployment.sha}）の ${file} を取得できません（404）。公開済みのデータと比較できないので公開を止めます`);
+    return /** @type {string} */ (text);
+  };
+  /** @type {import('./lib/master-data.mjs').Group[]} */ let before;
+  try { before = parseGroups(await published('js/groups.js')); } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(`公開版の js/groups.js を読めません（${error instanceof Error ? error.message : String(error)}）`);
   }
+  /** @type {import('./lib/master-data.mjs').Group[]} */ let groups;
+  try { groups = readGroups(root); } catch (error) {
+    errors.push(`${LABEL}: ${error instanceof Error ? error.message : String(error)}`);
+    return { errors, warnings, info };
+  }
+  for (const old of before) {
+    const now = groups.find((g) => g.id === old.id);
+    if (!now) errors.push(`${LABEL}: 公開版にあるグループ「${old.name}」（${old.id}）が、js/groups.js から消えました`);
+    else if (now.prefix !== old.prefix) errors.push(`${LABEL}: グループ「${old.name}」の ID の接頭辞が変わりました（${old.prefix} → ${now.prefix}）`);
+    else if (old.since && now.since !== old.since) errors.push(`${LABEL}: グループ「${old.name}」の since（初めて公開した版）が変わりました（${old.since} → ${now.since || 'なし'}）。公開済みの ID を守るために使うので、公開を止めるときも消さないでください`);
+  }
+  const range = await readRange(request, cfg.repo, deployment.sha, cfg.head);
+
+  for (const group of groups) {
+    const label = group.id === DEFAULT_GROUP ? '' : `${group.name}: `;
+    const introducing = group.id !== DEFAULT_GROUP && !before.find((g) => g.id === group.id)?.since;
+    /** @type {any[]} */ let entries = [];
+    if (introducing) info.push(`${label}まだ公開したことの無いグループです（公開版の js/groups.js で確認）。公開済みの ID はありません`);
+    else {
+      const folder = dataFolder(group.id);
+      const events = await published(`${folder}events.json`);
+      const additions = await published(`${folder}events-add.json`);
+      const members = await published(`${folder}members.json`);
+      // 公開版のデータで、現在のツリーの data/ を置き換えた一時ディレクトリを作り、そこから基準を作る
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-published-'));
+      try {
+        fs.cpSync(path.join(root, 'data'), path.join(tmp, 'data'), { recursive: true });
+        fs.writeFileSync(path.join(tmp, folder, 'events.json'), events);
+        fs.writeFileSync(path.join(tmp, folder, 'events-add.json'), additions);
+        /** @type {ReturnType<typeof loadMasterData>} */ let old;
+        /** @type {any} */ let oldMembers;
+        try {
+          old = loadMasterData(tmp, group.id);
+          oldMembers = JSON.parse(members);
+          if (!Array.isArray(oldMembers) || !oldMembers.length || oldMembers.some((m) => !m || typeof m.id !== 'string')) throw new Error('members.json の形式が想定外です');
+        } catch (error) {
+          throw new ApiError(`${label}公開版のデータを読み込めません（${error instanceof Error ? error.message : String(error)}）`);
+        }
+        entries = [...old.events, ...old.additions];
+        info.push(`${label}公開版: マスター ${old.events.length} 件＋追加 ${old.additions.length} 件・メンバー ${oldMembers.length} 名`);
+        const result = validateMasterData(root, {
+          group: group.id,
+          baseline: makeBaseline(old),
+          baselineLabel: LABEL,
+          newAdditionNote: 'まだ公開されていない追加です（公開に成功すると、以後は変更・削除が止まります）',
+        });
+        errors.push(...result.errors.filter((m) => m.startsWith(`${LABEL}:`)).map((m) => label + m));
+        warnings.push(...result.warnings.filter((m) => m.startsWith(`${LABEL}:`)).map((m) => label + m));
+        // メンバーは ID が残っていることだけを確かめる（卒業・改名は、固定の基準の更新と記録で確かめる）
+        const now = new Set((result.data?.members || []).map((m) => m.id));
+        for (const m of oldMembers) if (!now.has(m.id)) errors.push(`${label}${LABEL}: 公開済みのメンバーID「${m.id}」が消えました（IDの変更・削除は保存データを孤立させる）`);
+        const others = result.errors.filter((m) => !m.startsWith(`${LABEL}:`)).length;
+        if (others) info.push(`${label}（マスターデータ自体の不備 ${others} 件は master:validate が報告します）`);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+    const result = await checkAdditions(request, root, cfg, deployment.sha, range, { group: group.id, groups, entries, introducing });
+    errors.push(...result.errors.map((m) => label + m));
+    warnings.push(...result.warnings.map((m) => label + m));
+    info.push(...result.info.map((m) => label + m));
+  }
+  const appendOnly = checkRecordAppendOnly(await readPublishedRecord(request, cfg.repo, ref), root);
+  errors.push(...appendOnly.errors);
+  info.push(...appendOnly.info);
   return { errors, warnings, info };
 }
 

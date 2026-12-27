@@ -203,7 +203,7 @@ test('verify-runtime: 1バイトの改変・ファイル追加・削除を検出
 test('verify-runtime: 追加データ（events-add.json）の追記は通し、削除は検出する。アプリ本体は1バイトでも検出', () => {
   const dir = copyApp();
   withDir(dir, () => {
-    edit(dir, 'data/events-add.json', (t) => `${t}\n`);
+    for (const file of ['data/events-add.json', 'data/not-equal-me/events-add.json', 'data/nearly-equal-joy/events-add.json']) edit(dir, file, (t) => `${t}\n`);
     const r = run('verify-runtime.mjs', ['--root', dir]);
     assert.equal(r.code, 0, r.out);
     fs.rmSync(path.join(dir, 'data/events-add.json'));
@@ -261,7 +261,7 @@ test('security-scan: コメントで検査を止める・緩める書き方は�
 });
 
 test('security-scan: アプリの esc()・URL の確認を弱めると失敗する（P1-R6-M01・M02）', () => {
-  for (const [from, to] of [['.replaceAll("<","&lt;")', '.replaceAll("< ","&lt;")'], ['return url.href;', 'return value;'], ['"store.plusmember.jp"]', '"store.plusmember.jp","evil.example"]']]) {
+  for (const [from, to] of [['.replaceAll("<","&lt;")', '.replaceAll("< ","&lt;")'], ['return url.href;', 'return value;'], ['"nearly-equal-joy.jp"]', '"nearly-equal-joy.jp","evil.example"]']]) {
     const dir = copyApp();
     withDir(dir, () => {
       edit(dir, 'js/app.js', (t) => t.replace(from, to));

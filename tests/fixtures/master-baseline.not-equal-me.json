@@ -1,0 +1,1370 @@
+{
+  "generatedFrom": "not-equal-me のデータ（Ver.1.01.17）",
+  "events": {
+    "nme-001": {
+      "sort": 1,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-002": {
+      "sort": 2,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-003": {
+      "sort": 3,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-004": {
+      "sort": 4,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-005": {
+      "sort": 5,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-006": {
+      "sort": 6,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-007": {
+      "sort": 7,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-008": {
+      "sort": 8,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-009": {
+      "sort": 9,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-010": {
+      "sort": 10,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-011": {
+      "sort": 11,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-012": {
+      "sort": 12,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-013": {
+      "sort": 13,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-014": {
+      "sort": 14,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-015": {
+      "sort": 15,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-017": {
+      "sort": 16,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-016": {
+      "sort": 17,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-018": {
+      "sort": 18,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-019": {
+      "sort": 19,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-020": {
+      "sort": 20,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-021": {
+      "sort": 21,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-022": {
+      "sort": 22,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-023": {
+      "sort": 23,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-024": {
+      "sort": 24,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-025": {
+      "sort": 25,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-026": {
+      "sort": 26,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-027": {
+      "sort": 27,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-028": {
+      "sort": 28,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-029": {
+      "sort": 29,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-030": {
+      "sort": 30,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-031": {
+      "sort": 31,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-032": {
+      "sort": 32,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-033": {
+      "sort": 33,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-034": {
+      "sort": 34,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-035": {
+      "sort": 35,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-036": {
+      "sort": 36,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-037": {
+      "sort": 37,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-038": {
+      "sort": 38,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-039": {
+      "sort": 39,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-040": {
+      "sort": 40,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-041": {
+      "sort": 41,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-042": {
+      "sort": 42,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-043": {
+      "sort": 43,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-044": {
+      "sort": 44,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-045": {
+      "sort": 45,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-046": {
+      "sort": 46,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-047": {
+      "sort": 47,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-048": {
+      "sort": 48,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-049": {
+      "sort": 49,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-050": {
+      "sort": 50,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-051": {
+      "sort": 51,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-052": {
+      "sort": 52,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-053": {
+      "sort": 53,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-054": {
+      "sort": 54,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-055": {
+      "sort": 55,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-056": {
+      "sort": 56,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-sakurai-momo"
+      ],
+      "source": "events.json"
+    },
+    "nme-057": {
+      "sort": 57,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-058": {
+      "sort": 58,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-059": {
+      "sort": 59,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-060": {
+      "sort": 60,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-061": {
+      "sort": 61,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-062": {
+      "sort": 62,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-063": {
+      "sort": 63,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-064": {
+      "sort": 64,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-065": {
+      "sort": 65,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-067": {
+      "sort": 66,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-066": {
+      "sort": 67,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-068": {
+      "sort": 68,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-069": {
+      "sort": 69,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-070": {
+      "sort": 70,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-071": {
+      "sort": 71,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi",
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-072": {
+      "sort": 72,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-073": {
+      "sort": 73,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi",
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-074": {
+      "sort": 74,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi",
+        "nme-nagata-shiori"
+      ],
+      "source": "events.json"
+    },
+    "nme-075": {
+      "sort": 75,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-076": {
+      "sort": 76,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-077": {
+      "sort": 77,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-078": {
+      "sort": 78,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi"
+      ],
+      "source": "events.json"
+    },
+    "nme-079": {
+      "sort": 79,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi"
+      ],
+      "source": "events.json"
+    },
+    "nme-080": {
+      "sort": 80,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-082": {
+      "sort": 81,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-081": {
+      "sort": 82,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-083": {
+      "sort": 83,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-085": {
+      "sort": 84,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-084": {
+      "sort": 85,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-086": {
+      "sort": 86,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-087": {
+      "sort": 87,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-088": {
+      "sort": 88,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-089": {
+      "sort": 89,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-090": {
+      "sort": 90,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-091": {
+      "sort": 91,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-092": {
+      "sort": 92,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-093": {
+      "sort": 93,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-094": {
+      "sort": 94,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-095": {
+      "sort": 95,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-096": {
+      "sort": 96,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-097": {
+      "sort": 97,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-098": {
+      "sort": 98,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-099": {
+      "sort": 99,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-100": {
+      "sort": 100,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-101": {
+      "sort": 101,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-102": {
+      "sort": 102,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-103": {
+      "sort": 103,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-104": {
+      "sort": 104,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-105": {
+      "sort": 105,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-106": {
+      "sort": 106,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-107": {
+      "sort": 107,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-108": {
+      "sort": 108,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-111": {
+      "sort": 109,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-109": {
+      "sort": 110,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-110": {
+      "sort": 111,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-112": {
+      "sort": 112,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-113": {
+      "sort": 113,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-114": {
+      "sort": 114,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-115": {
+      "sort": 115,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-116": {
+      "sort": 116,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-171": {
+      "sort": 117,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-117": {
+      "sort": 118,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-118": {
+      "sort": 119,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-119": {
+      "sort": 120,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-172": {
+      "sort": 121,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-120": {
+      "sort": 122,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-121": {
+      "sort": 123,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-122": {
+      "sort": 124,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-123": {
+      "sort": 125,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-124": {
+      "sort": 126,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-170": {
+      "sort": 127,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-125": {
+      "sort": 128,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-126": {
+      "sort": 129,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-127": {
+      "sort": 130,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-128": {
+      "sort": 131,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-129": {
+      "sort": 132,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-130": {
+      "sort": 133,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-131": {
+      "sort": 134,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-132": {
+      "sort": 135,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-164": {
+      "sort": 136,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-133": {
+      "sort": 137,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-134": {
+      "sort": 138,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-135": {
+      "sort": 139,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-174": {
+      "sort": 140,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-136": {
+      "sort": 141,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-137": {
+      "sort": 142,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-138": {
+      "sort": 143,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-139": {
+      "sort": 144,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-140": {
+      "sort": 145,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-141": {
+      "sort": 146,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-142": {
+      "sort": 147,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-143": {
+      "sort": 148,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-144": {
+      "sort": 149,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-168": {
+      "sort": 150,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-145": {
+      "sort": 151,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-146": {
+      "sort": 152,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-147": {
+      "sort": 153,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-148": {
+      "sort": 154,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-149": {
+      "sort": 155,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-151": {
+      "sort": 156,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-150": {
+      "sort": 157,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-152": {
+      "sort": 158,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-153": {
+      "sort": 159,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-154": {
+      "sort": 160,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-165": {
+      "sort": 161,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-155": {
+      "sort": 162,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "nme-156": {
+      "sort": 164,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-157": {
+      "sort": 165,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-166": {
+      "sort": 166,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-158": {
+      "sort": 167,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-159": {
+      "sort": 168,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-160": {
+      "sort": 169,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-161": {
+      "sort": 170,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-162": {
+      "sort": 171,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-167": {
+      "sort": 172,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-163": {
+      "sort": 173,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi",
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    },
+    "nme-175": {
+      "sort": 174,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "nme-kawanago-natsumi",
+        "nme-suganami-mirei"
+      ],
+      "source": "events.json"
+    }
+  },
+  "members": {
+    "nme-ogi-hana": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-ochiai-kirari": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-kanisawa-moeko": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-kawaguchi-natsune": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-kawanago-natsumi": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-sakurai-momo": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-suzuki-hitomi": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-tanizaki-saya": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-tomita-nanaka": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-nagata-shiori": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-honda-miyuki": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "nme-suganami-mirei": {
+      "status": "graduated",
+      "maxSort": 162,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    }
+  },
+  "positions": [
+    "yori",
+    "chuu",
+    "hiki"
+  ]
+}

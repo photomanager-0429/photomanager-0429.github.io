@@ -42,7 +42,7 @@
 export const TRUSTED = Object.freeze({
   esc: { code: `function esc(v){return String(v||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}` },
   num: { code: `function num(v){const n=Number(v);return Number.isFinite(n)?String(n):"0"}` },
-  OFFICIAL_LINK_HOSTS: { code: 'const OFFICIAL_LINK_HOSTS = new Set(["equal-love.jp", "sp.equal-love.jp", "store.plusmember.jp"]);', only: ['safeOfficialUrl'] },
+  OFFICIAL_LINK_HOSTS: { code: 'const OFFICIAL_LINK_HOSTS = new Set(["equal-love.jp", "sp.equal-love.jp", "store.plusmember.jp", "not-equal-me.jp", "nearly-equal-joy.jp"]);', only: ['safeOfficialUrl'] },
   safeOfficialUrl: {
     uses: ['OFFICIAL_LINK_HOSTS'],
     code: `function safeOfficialUrl(value) {

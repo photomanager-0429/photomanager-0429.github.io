@@ -1,0 +1,1980 @@
+[
+  {
+    "officialName": "初生写真セット",
+    "id": "nme-001",
+    "sort": 1,
+    "category": "イベント",
+    "period": "2019.February",
+    "work": "初生写真セット",
+    "officialUrl": "https://equal-love.jp/news/detail/1374",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "1stMV",
+    "id": "nme-002",
+    "sort": 2,
+    "category": "通常",
+    "period": "2019.August",
+    "work": "1stMV",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "浴衣2019",
+    "id": "nme-003",
+    "sort": 3,
+    "category": "通常",
+    "period": "2019.August-II",
+    "work": "浴衣2019",
+    "officialUrl": "https://not-equal-me.jp/news/detail/25",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "Tシャツ",
+    "id": "nme-004",
+    "sort": 4,
+    "category": "通常",
+    "period": "2019.September",
+    "work": "Tシャツ",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ハロウィン2019",
+    "id": "nme-005",
+    "sort": 5,
+    "category": "通常",
+    "period": "2019.October",
+    "work": "ハロウィン2019",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君の音だったんだ」歌唱衣装",
+    "id": "nme-006",
+    "sort": 6,
+    "category": "通常",
+    "period": "2019.November",
+    "work": "「君の音だったんだ」歌唱衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君の音だったんだ」MV衣装",
+    "id": "nme-007",
+    "sort": 7,
+    "category": "通常",
+    "period": "2019.November-II",
+    "work": "「君の音だったんだ」MV衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "クリスマスパーティー",
+    "id": "nme-008",
+    "sort": 8,
+    "category": "通常",
+    "period": "2019.December",
+    "work": "クリスマスパーティー",
+    "officialUrl": "https://not-equal-me.jp/news/detail/64",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "振袖",
+    "id": "nme-009",
+    "sort": 9,
+    "category": "通常",
+    "period": "2020.January",
+    "work": "振袖",
+    "officialUrl": "https://not-equal-me.jp/news/detail/75",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "バレンタイン2020",
+    "id": "nme-010",
+    "sort": 10,
+    "category": "通常",
+    "period": "2020.February",
+    "work": "バレンタイン2020",
+    "officialUrl": "https://not-equal-me.jp/news/detail/89",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "袴2020",
+    "id": "nme-011",
+    "sort": 11,
+    "category": "通常",
+    "period": "2020.March",
+    "work": "袴2020",
+    "officialUrl": "https://not-equal-me.jp/news/detail/148",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君と僕の歌」歌唱衣装",
+    "id": "nme-012",
+    "sort": 12,
+    "category": "通常",
+    "period": "2020.April",
+    "work": "「君と僕の歌」歌唱衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/184",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君と僕の歌」MV衣装",
+    "id": "nme-013",
+    "sort": 13,
+    "category": "通常",
+    "period": "2020.May",
+    "work": "「君と僕の歌」MV衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/224",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ツアーTシャツ",
+    "id": "nme-014",
+    "sort": 14,
+    "category": "イベント",
+    "period": "2020",
+    "work": "ツアーTシャツ",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君と僕の歌」歌唱衣装②",
+    "id": "nme-015",
+    "sort": 15,
+    "category": "通常",
+    "period": "2020.June",
+    "work": "「君と僕の歌」歌唱衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君と僕の歌」MV衣装②",
+    "id": "nme-017",
+    "sort": 16,
+    "category": "通常",
+    "period": "2020.July",
+    "work": "「君と僕の歌」MV衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/310",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "1stオリジナル衣装",
+    "id": "nme-016",
+    "sort": 17,
+    "category": "イベント",
+    "period": "2020",
+    "work": "1stオリジナル衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=26600",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "浴衣2020",
+    "id": "nme-018",
+    "sort": 18,
+    "category": "通常",
+    "period": "2020.August",
+    "work": "浴衣2020",
+    "officialUrl": "https://not-equal-me.jp/news/detail/359",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "配信ライブ衣装",
+    "id": "nme-019",
+    "sort": 19,
+    "category": "通常",
+    "period": "2020.September",
+    "work": "配信ライブ衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "秋服",
+    "id": "nme-020",
+    "sort": 20,
+    "category": "通常",
+    "period": "2020.October",
+    "work": "秋服",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ハロウィン2020",
+    "id": "nme-021",
+    "sort": 21,
+    "category": "イベント",
+    "period": "2020",
+    "work": "ハロウィン2020",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「P.I.C.」衣装",
+    "id": "nme-022",
+    "sort": 22,
+    "category": "通常",
+    "period": "2020.November",
+    "work": "「P.I.C.」衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/473",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "サンタ衣装",
+    "id": "nme-023",
+    "sort": 23,
+    "category": "通常",
+    "period": "2020.December",
+    "work": "サンタ衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "キラキラ衣装",
+    "id": "nme-024",
+    "sort": 24,
+    "category": "イベント",
+    "period": "2020.December-II",
+    "work": "キラキラ衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/526",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "振袖",
+    "id": "nme-025",
+    "sort": 25,
+    "category": "通常",
+    "period": "2021.January",
+    "work": "振袖",
+    "officialUrl": "https://not-equal-me.jp/news/detail/534",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "バレンタイン2021",
+    "id": "nme-026",
+    "sort": 26,
+    "category": "通常",
+    "period": "2021.February",
+    "work": "バレンタイン2021",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "袴2021",
+    "id": "nme-027",
+    "sort": 27,
+    "category": "通常",
+    "period": "2021.March",
+    "work": "袴2021",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「秘密インシデント」衣装",
+    "id": "nme-028",
+    "sort": 28,
+    "category": "通常",
+    "period": "2021.April",
+    "work": "「秘密インシデント」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "春服",
+    "id": "nme-029",
+    "sort": 29,
+    "category": "通常",
+    "period": "2021.May",
+    "work": "春服",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「秘密インシデント」衣装②",
+    "id": "nme-030",
+    "sort": 30,
+    "category": "イベント",
+    "period": "2021",
+    "work": "「秘密インシデント」衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/847",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ルロロマニックコラボ",
+    "id": "nme-031",
+    "sort": 31,
+    "category": "コラボ",
+    "period": "2021",
+    "work": "ルロロマニックコラボ",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君はこの夏、恋をする」衣装",
+    "id": "nme-032",
+    "sort": 32,
+    "category": "通常",
+    "period": "2021.July",
+    "work": "「君はこの夏、恋をする」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ワンピース",
+    "id": "nme-033",
+    "sort": 33,
+    "category": "通常",
+    "period": "2021.August",
+    "work": "ワンピース",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ツアーTシャツ",
+    "id": "nme-034",
+    "sort": 34,
+    "category": "イベント",
+    "period": "2021",
+    "work": "ツアーTシャツ",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君はこの夏、恋をする」MV衣装",
+    "id": "nme-035",
+    "sort": 35,
+    "category": "通常",
+    "period": "2021.September",
+    "work": "「君はこの夏、恋をする」MV衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "イコノイフェス2021 制服衣装",
+    "id": "nme-036",
+    "sort": 36,
+    "category": "コラボ",
+    "period": "2021",
+    "work": "イコノイフェス2021 制服衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/1256",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君はこの夏、恋をする」衣装②",
+    "id": "nme-037",
+    "sort": 37,
+    "category": "イベント",
+    "period": "2021",
+    "work": "「君はこの夏、恋をする」衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "1stコンサート衣装",
+    "id": "nme-038",
+    "sort": 38,
+    "category": "通常",
+    "period": "2021.October",
+    "work": "1stコンサート衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "1stツアー衣装",
+    "id": "nme-039",
+    "sort": 39,
+    "category": "イベント",
+    "period": "2021",
+    "work": "1stツアー衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "1stcw「ミラクル！」衣装",
+    "id": "nme-040",
+    "sort": 40,
+    "category": "通常",
+    "period": "2021.November",
+    "work": "1stcw「ミラクル！」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「まほろばアスタリスク」MV衣装",
+    "id": "nme-041",
+    "sort": 41,
+    "category": "通常",
+    "period": "2021.December",
+    "work": "「まほろばアスタリスク」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=44582",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「まほろばアスタリスク」歌唱衣装",
+    "id": "nme-042",
+    "sort": 42,
+    "category": "通常",
+    "period": "2021.December-II",
+    "work": "「まほろばアスタリスク」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=43448",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "振袖2022",
+    "id": "nme-043",
+    "sort": 43,
+    "category": "通常",
+    "period": "2022.January",
+    "work": "振袖2022",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "「まほろばアスタリスク」MV衣装②",
+    "id": "nme-044",
+    "sort": 44,
+    "category": "通常",
+    "period": "2022.January-II",
+    "work": "「まほろばアスタリスク」MV衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "2ndcw「ワタシアクセント」",
+    "id": "nme-045",
+    "sort": 45,
+    "category": "通常",
+    "period": "2022.February",
+    "work": "2ndcw「ワタシアクセント」",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「チョコレートメランコリー」歌唱衣装",
+    "id": "nme-046",
+    "sort": 46,
+    "category": "イベント",
+    "period": "2022",
+    "work": "「チョコレートメランコリー」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=45825",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "「チョコレートメランコリー」ジャケット衣装",
+    "id": "nme-047",
+    "sort": 47,
+    "category": "通常",
+    "period": "2022.March",
+    "work": "「チョコレートメランコリー」ジャケット衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "「イコノイフェス2021」衣装",
+    "id": "nme-048",
+    "sort": 48,
+    "category": "通常",
+    "period": "2022.March-II",
+    "work": "「イコノイフェス2021」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "「チョコレートメランコリー」歌唱衣装②",
+    "id": "nme-049",
+    "sort": 49,
+    "category": "通常",
+    "period": "2022.April",
+    "work": "「チョコレートメランコリー」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=47549",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "「チョコレートメランコリー」ジャケット衣装②",
+    "id": "nme-050",
+    "sort": 50,
+    "category": "通常",
+    "period": "2022.April-II",
+    "work": "「チョコレートメランコリー」ジャケット衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "3rdcw「君はスパークル」",
+    "id": "nme-051",
+    "sort": 51,
+    "category": "通常",
+    "period": "2022.May",
+    "work": "3rdcw「君はスパークル」",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "≠ME ACT LIVE「おジャ魔女どれみドッカ～ン!」舞台衣装",
+    "id": "nme-052",
+    "sort": 52,
+    "category": "通常",
+    "period": "2022.May-II",
+    "work": "≠ME ACT LIVE「おジャ魔女どれみドッカ～ン!」舞台衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "3rdcw「虹がかかる瞬間」",
+    "id": "nme-053",
+    "sort": 53,
+    "category": "通常",
+    "period": "2022.June",
+    "work": "3rdcw「虹がかかる瞬間」",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "≠ME 3rd Anniversary Photobook",
+    "id": "nme-054",
+    "sort": 54,
+    "category": "通常",
+    "period": "2022.June-II",
+    "work": "≠ME 3rd Anniversary Photobook",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "浴衣2022",
+    "id": "nme-055",
+    "sort": 55,
+    "category": "コラボ",
+    "period": "2022",
+    "work": "浴衣2022",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2065",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "3周年衣装",
+    "id": "nme-056",
+    "sort": 56,
+    "category": "通常",
+    "period": "2022.July",
+    "work": "3周年衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-sakurai-momo"
+    ]
+  },
+  {
+    "officialName": "舞台衣装",
+    "id": "nme-057",
+    "sort": 57,
+    "category": "通常",
+    "period": "2022.July-II",
+    "work": "舞台衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「す、好きじゃない！」歌唱衣装",
+    "id": "nme-058",
+    "sort": 58,
+    "category": "通常",
+    "period": "2022.August",
+    "work": "「す、好きじゃない！」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=50849",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「す、好きじゃない！」ジャケット衣装",
+    "id": "nme-059",
+    "sort": 59,
+    "category": "通常",
+    "period": "2022.August-II",
+    "work": "「す、好きじゃない！」ジャケット衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「す、好きじゃない！」歌唱衣装②",
+    "id": "nme-060",
+    "sort": 60,
+    "category": "イベント",
+    "period": "2022",
+    "work": "「す、好きじゃない！」歌唱衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2378",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "4thcw「僕たちのイマージュ」",
+    "id": "nme-061",
+    "sort": 61,
+    "category": "通常",
+    "period": "2022.September",
+    "work": "4thcw「僕たちのイマージュ」",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「す、好きじゃない！」ジャケット衣装②",
+    "id": "nme-062",
+    "sort": 62,
+    "category": "通常",
+    "period": "2022.September-II",
+    "work": "「す、好きじゃない！」ジャケット衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=51910",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2022」オープニング衣装",
+    "id": "nme-063",
+    "sort": 63,
+    "category": "コラボ",
+    "period": "2022",
+    "work": "「イコノイジョイ2022」オープニング衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2503",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「イコノイジョイ2022」衣装",
+    "id": "nme-064",
+    "sort": 64,
+    "category": "通常",
+    "period": "2022.October",
+    "work": "「イコノイジョイ2022」衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2519",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "ツアーTシャツ",
+    "id": "nme-065",
+    "sort": 65,
+    "category": "通常",
+    "period": "2022.October-II",
+    "work": "ツアーTシャツ",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「はにかみショート」ジャケット衣装",
+    "id": "nme-067",
+    "sort": 66,
+    "category": "通常",
+    "period": "2022.November",
+    "work": "「はにかみショート」ジャケット衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=53736",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "全国ツアー2022衣装",
+    "id": "nme-066",
+    "sort": 67,
+    "category": "イベント",
+    "period": "2022",
+    "work": "全国ツアー2022衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「はにかみショート」MV衣装",
+    "id": "nme-068",
+    "sort": 68,
+    "category": "通常",
+    "period": "2022.December",
+    "work": "「はにかみショート」MV衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2688",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「はにかみショート」歌唱衣装",
+    "id": "nme-069",
+    "sort": 69,
+    "category": "通常",
+    "period": "2022.December-II",
+    "work": "「はにかみショート」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=54701",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「はにかみショート」歌唱衣装②",
+    "id": "nme-070",
+    "sort": 70,
+    "category": "通常",
+    "period": "2023.January",
+    "work": "「はにかみショート」歌唱衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2732",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "5thcw「桃色デイブレイク」MV衣装",
+    "id": "nme-071",
+    "sort": 71,
+    "category": "通常",
+    "period": "2023.January-II",
+    "work": "5thcw「桃色デイブレイク」MV衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi",
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「はにかみショート」MV衣装②",
+    "id": "nme-072",
+    "sort": 72,
+    "category": "通常",
+    "period": "2023.February",
+    "work": "「はにかみショート」MV衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=56855",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "5thcw「桃色デイブレイク」②",
+    "id": "nme-073",
+    "sort": 73,
+    "category": "通常",
+    "period": "2023.March",
+    "work": "5thcw「桃色デイブレイク」②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2894",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi",
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "≠ME 4th Anniversary Photo book",
+    "id": "nme-074",
+    "sort": 74,
+    "category": "イベント",
+    "period": "2023",
+    "work": "≠ME 4th Anniversary Photo book",
+    "officialUrl": "https://not-equal-me.jp/news/detail/2907",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi",
+      "nme-nagata-shiori"
+    ]
+  },
+  {
+    "officialName": "「天使は何処へ」MV衣装",
+    "id": "nme-075",
+    "sort": 75,
+    "category": "通常",
+    "period": "2023.April",
+    "work": "「天使は何処へ」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=59085",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「天使は何処へ」歌唱衣装",
+    "id": "nme-076",
+    "sort": 76,
+    "category": "イベント",
+    "period": "2023",
+    "work": "「天使は何処へ」歌唱衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "6thcw「このままでモーメンタリ」",
+    "id": "nme-077",
+    "sort": 77,
+    "category": "通常",
+    "period": "2023.April-II",
+    "work": "6thcw「このままでモーメンタリ」",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=59465",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「天使は何処へ」MV衣装②",
+    "id": "nme-078",
+    "sort": 78,
+    "category": "通常",
+    "period": "2023.May",
+    "work": "「天使は何処へ」MV衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=59985",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi"
+    ]
+  },
+  {
+    "officialName": "「天使は何処へ」歌唱衣装②",
+    "id": "nme-079",
+    "sort": 79,
+    "category": "通常",
+    "period": "2023.May-II",
+    "work": "「天使は何処へ」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=60186",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi"
+    ]
+  },
+  {
+    "officialName": "6thcw「マシュマロフロート」",
+    "id": "nme-080",
+    "sort": 80,
+    "category": "通常",
+    "period": "2023.June",
+    "work": "6thcw「マシュマロフロート」",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=61072",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "4周年コンサート衣装",
+    "id": "nme-082",
+    "sort": 81,
+    "category": "通常",
+    "period": "2023.June-II",
+    "work": "4周年コンサート衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=61672",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2023衣装",
+    "id": "nme-081",
+    "sort": 82,
+    "category": "イベント",
+    "period": "2023",
+    "work": "全国ツアー2023衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "4周年コンサート衣装②",
+    "id": "nme-083",
+    "sort": 83,
+    "category": "通常",
+    "period": "2023.July",
+    "work": "4周年コンサート衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=62146",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "マイメロディコラボ",
+    "id": "nme-085",
+    "sort": 84,
+    "category": "コラボ",
+    "period": "2023.July-II",
+    "work": "マイメロディコラボ",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=61109",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "浴衣2023",
+    "id": "nme-084",
+    "sort": 85,
+    "category": "コラボ",
+    "period": "2023",
+    "work": "浴衣2023",
+    "officialUrl": "https://not-equal-me.jp/news/detail/3345",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「想わせぶりっこ」歌唱衣装",
+    "id": "nme-086",
+    "sort": 86,
+    "category": "通常",
+    "period": "2023.August",
+    "work": "「想わせぶりっこ」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=63115",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「想わせぶりっこ」MV衣装",
+    "id": "nme-087",
+    "sort": 87,
+    "category": "通常",
+    "period": "2023.August-II",
+    "work": "「想わせぶりっこ」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=63984",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「想わせぶりっこ」歌唱衣装②",
+    "id": "nme-088",
+    "sort": 88,
+    "category": "通常",
+    "period": "2023.September",
+    "work": "「想わせぶりっこ」歌唱衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/3503",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "7thcw「フロアキラー」",
+    "id": "nme-089",
+    "sort": 89,
+    "category": "通常",
+    "period": "2023.September-II",
+    "work": "7thcw「フロアキラー」",
+    "officialUrl": "https://not-equal-me.jp/news/detail/3572",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2023」衣装",
+    "id": "nme-090",
+    "sort": 90,
+    "category": "通常",
+    "period": "2023.October",
+    "work": "「イコノイジョイ2023」衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=65336",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2023武道館公演衣装",
+    "id": "nme-091",
+    "sort": 91,
+    "category": "通常",
+    "period": "2023.October-II",
+    "work": "全国ツアー2023武道館公演衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2023武道館公演衣装②",
+    "id": "nme-092",
+    "sort": 92,
+    "category": "通常",
+    "period": "2023.November",
+    "work": "全国ツアー2023武道館公演衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=66900",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2023衣装アザーカット",
+    "id": "nme-093",
+    "sort": 93,
+    "category": "通常",
+    "period": "2023.November-II",
+    "work": "全国ツアー2023衣装アザーカット",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=67506",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「アンチコンフィチュール」歌唱衣装",
+    "id": "nme-094",
+    "sort": 94,
+    "category": "通常",
+    "period": "2023.December",
+    "work": "「アンチコンフィチュール」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=67958",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「アンチコンフィチュール」MV衣装",
+    "id": "nme-095",
+    "sort": 95,
+    "category": "通常",
+    "period": "2023.December-II",
+    "work": "「アンチコンフィチュール」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=69425",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「アンチコンフィチュール」歌唱衣装②",
+    "id": "nme-096",
+    "sort": 96,
+    "category": "通常",
+    "period": "2024.January",
+    "work": "「アンチコンフィチュール」歌唱衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "8thcw「初恋カムバック」",
+    "id": "nme-097",
+    "sort": 97,
+    "category": "通常",
+    "period": "2024.February",
+    "work": "8thcw「初恋カムバック」",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=70152",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "8thcw「ヒロインとオオカミ」",
+    "id": "nme-098",
+    "sort": 98,
+    "category": "通常",
+    "period": "2024.February-II",
+    "work": "8thcw「ヒロインとオオカミ」",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4292",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "≠ME 5th Anniversary Photo book",
+    "id": "nme-099",
+    "sort": 99,
+    "category": "イベント",
+    "period": "2024",
+    "work": "≠ME 5th Anniversary Photo book",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4316",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "8thcw「ヒロインとオオカミ」②",
+    "id": "nme-100",
+    "sort": 100,
+    "category": "通常",
+    "period": "2024.March",
+    "work": "8thcw「ヒロインとオオカミ」②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=71578",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「ラストチャンス、ラストダンス」歌唱衣装",
+    "id": "nme-101",
+    "sort": 101,
+    "category": "通常",
+    "period": "2024.March-II",
+    "work": "「ラストチャンス、ラストダンス」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=71753",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「ラストチャンス、ラストダンス」MV衣装",
+    "id": "nme-102",
+    "sort": 102,
+    "category": "通常",
+    "period": "2024.April",
+    "work": "「ラストチャンス、ラストダンス」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=72655",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「偶然シンフォニー」衣装",
+    "id": "nme-103",
+    "sort": 103,
+    "category": "通常",
+    "period": "2024.April-II",
+    "work": "「偶然シンフォニー」衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4593",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「ラストチャンス、ラストダンス」歌唱衣装②",
+    "id": "nme-104",
+    "sort": 104,
+    "category": "イベント",
+    "period": "2024",
+    "work": "「ラストチャンス、ラストダンス」歌唱衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4636",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「Marcato」「デート前夜レクイエム」「春の恋人」衣装",
+    "id": "nme-105",
+    "sort": 105,
+    "category": "通常",
+    "period": "2024.May",
+    "work": "「Marcato」「デート前夜レクイエム」「春の恋人」衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4652",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "5周年コンサート衣装",
+    "id": "nme-106",
+    "sort": 106,
+    "category": "通常",
+    "period": "2024.May-II",
+    "work": "5周年コンサート衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=73301",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「Marcato」「デート前夜レクイエム」「春の恋人」衣装②",
+    "id": "nme-107",
+    "sort": 107,
+    "category": "通常",
+    "period": "2024.June",
+    "work": "「Marcato」「デート前夜レクイエム」「春の恋人」衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4703",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「てゆーか、みるてんって何？」衣装",
+    "id": "nme-108",
+    "sort": 108,
+    "category": "通常",
+    "period": "2024.June-II",
+    "work": "「てゆーか、みるてんって何？」衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=75613",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「ラストチャンス、ラストダンス」ジャケット衣装",
+    "id": "nme-111",
+    "sort": 109,
+    "category": "通常",
+    "period": "2024.July",
+    "work": "「ラストチャンス、ラストダンス」ジャケット衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=75955",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2024メンバーカラー衣装",
+    "id": "nme-109",
+    "sort": 110,
+    "category": "イベント",
+    "period": "2024",
+    "work": "全国ツアー2024メンバーカラー衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "アニマル衣装",
+    "id": "nme-110",
+    "sort": 111,
+    "category": "イベント",
+    "period": "2024",
+    "work": "アニマル衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "シアー衣装",
+    "id": "nme-112",
+    "sort": 112,
+    "category": "通常",
+    "period": "2024.July-II",
+    "work": "シアー衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「夏が来たから」歌唱衣装",
+    "id": "nme-113",
+    "sort": 113,
+    "category": "通常",
+    "period": "2024.August",
+    "work": "「夏が来たから」歌唱衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/4836",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「夏が来たから」MV衣装",
+    "id": "nme-114",
+    "sort": 114,
+    "category": "通常",
+    "period": "2024.August-II",
+    "work": "「夏が来たから」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=76661",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「夏が来たから」歌唱衣装②",
+    "id": "nme-115",
+    "sort": 115,
+    "category": "通常",
+    "period": "2024.September",
+    "work": "「夏が来たから」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=78728",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「夏が来たから」ジャケット衣装",
+    "id": "nme-116",
+    "sort": 116,
+    "category": "通常",
+    "period": "2024.September-II",
+    "work": "「夏が来たから」ジャケット衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "イコノイジョイ2024生写真セット（「イコノイジョイ2023」オープニング衣装）",
+    "id": "nme-171",
+    "sort": 117,
+    "category": "コラボ",
+    "period": "2024",
+    "work": "イコノイジョイ2024生写真セット（「イコノイジョイ2023」オープニング衣装）",
+    "officialUrl": "https://store.plusmember.jp/ikonoijoy/products/detail.php?product_id=79493",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "9thcw「ごめん、マジで」",
+    "id": "nme-117",
+    "sort": 118,
+    "category": "通常",
+    "period": "2024.October",
+    "work": "9thcw「ごめん、マジで」",
+    "officialUrl": "https://not-equal-me.jp/news/detail/5122",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ハロウィン2024衣装",
+    "id": "nme-118",
+    "sort": 119,
+    "category": "通常",
+    "period": "2024.October-II",
+    "work": "ハロウィン2024衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=80072",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "9thcw「ごめん、マジで」②",
+    "id": "nme-119",
+    "sort": 120,
+    "category": "通常",
+    "period": "2024.November",
+    "work": "9thcw「ごめん、マジで」②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=80518",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "浴衣2024衣装",
+    "id": "nme-172",
+    "sort": 121,
+    "category": "イベント",
+    "period": "2024",
+    "work": "浴衣2024衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/5209",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "9thcw「最強のラブソング」",
+    "id": "nme-120",
+    "sort": 122,
+    "category": "通常",
+    "period": "2024.November-II",
+    "work": "9thcw「最強のラブソング」",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=80519",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2024衣装",
+    "id": "nme-121",
+    "sort": 123,
+    "category": "通常",
+    "period": "2024.December",
+    "work": "全国ツアー2024衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=82380",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "サンタ2024衣装",
+    "id": "nme-122",
+    "sort": 124,
+    "category": "通常",
+    "period": "2024.December-II",
+    "work": "サンタ2024衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=83190",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "振袖2025衣装",
+    "id": "nme-123",
+    "sort": 125,
+    "category": "通常",
+    "period": "2025.January",
+    "work": "振袖2025衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=83607",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "イコノイジョイ大感謝祭衣装",
+    "id": "nme-124",
+    "sort": 126,
+    "category": "通常",
+    "period": "2025.January-II",
+    "work": "イコノイジョイ大感謝祭衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=84099",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "6周年コンサート生写真セット（全国ツアー2024衣装②）",
+    "id": "nme-170",
+    "sort": 127,
+    "category": "イベント",
+    "period": "2025",
+    "work": "6周年コンサート生写真セット（全国ツアー2024衣装②）",
+    "officialUrl": "https://not-equal-me.jp/news/detail/5583",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2024」衣装",
+    "id": "nme-125",
+    "sort": 128,
+    "category": "通常",
+    "period": "2025.February",
+    "work": "「イコノイジョイ2024」衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=85196",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "≠ME 6th Anniversary Photo Book",
+    "id": "nme-126",
+    "sort": 129,
+    "category": "通常",
+    "period": "2025.February-II",
+    "work": "≠ME 6th Anniversary Photo Book",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=85472",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2024」衣装②",
+    "id": "nme-127",
+    "sort": 130,
+    "category": "通常",
+    "period": "2025.March",
+    "work": "「イコノイジョイ2024」衣装②",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2024衣装②アザーカット",
+    "id": "nme-128",
+    "sort": 131,
+    "category": "通常",
+    "period": "2025.March-II",
+    "work": "全国ツアー2024衣装②アザーカット",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=86911",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「イコノイジョイ2024」衣装③",
+    "id": "nme-129",
+    "sort": 132,
+    "category": "通常",
+    "period": "2025.April",
+    "work": "「イコノイジョイ2024」衣装③",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=87677",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "アーティストコラボ たま",
+    "id": "nme-130",
+    "sort": 133,
+    "category": "コラボ",
+    "period": "2025",
+    "work": "アーティストコラボ たま",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=88273",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ノイミーモーリーファンタジーコラボ",
+    "id": "nme-131",
+    "sort": 134,
+    "category": "コラボ",
+    "period": "2025.May",
+    "work": "ノイミーモーリーファンタジーコラボ",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=88858",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「モブノデレラ」歌唱衣装",
+    "id": "nme-132",
+    "sort": 135,
+    "category": "通常",
+    "period": "2025.May-II",
+    "work": "「モブノデレラ」歌唱衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6017",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "6周年コンサート衣装",
+    "id": "nme-164",
+    "sort": 136,
+    "category": "イベント",
+    "period": "2025",
+    "work": "6周年コンサート衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6042",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「モブノデレラ」MV衣装",
+    "id": "nme-133",
+    "sort": 137,
+    "category": "通常",
+    "period": "2025.June",
+    "work": "「モブノデレラ」MV衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ノイミーモーリーファンタジーコラボ②",
+    "id": "nme-134",
+    "sort": 138,
+    "category": "コラボ",
+    "period": "2025.June-II",
+    "work": "ノイミーモーリーファンタジーコラボ②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=91517",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「モブノデレラ」歌唱衣装②",
+    "id": "nme-135",
+    "sort": 139,
+    "category": "通常",
+    "period": "2025.July",
+    "work": "「モブノデレラ」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=92125",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2025生写真セット（「神様の言うとーり！」歌唱衣装）",
+    "id": "nme-174",
+    "sort": 140,
+    "category": "イベント",
+    "period": "2025",
+    "work": "全国ツアー2025生写真セット（「神様の言うとーり！」歌唱衣装）",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6151",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "ぬいぐるみマスコット",
+    "id": "nme-136",
+    "sort": 141,
+    "category": "通常",
+    "period": "2025.July-II",
+    "work": "ぬいぐるみマスコット",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=93305",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "メンバーカラーユニフォームTシャツ",
+    "id": "nme-137",
+    "sort": 142,
+    "category": "通常",
+    "period": "2025.August",
+    "work": "メンバーカラーユニフォームTシャツ",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=93758",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「モブノデレラ/神様の言うとーり！」ジャケット衣装",
+    "id": "nme-138",
+    "sort": 143,
+    "category": "通常",
+    "period": "2025.August-II",
+    "work": "「モブノデレラ/神様の言うとーり！」ジャケット衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6586",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「神様の言うとーり！」MV衣装",
+    "id": "nme-139",
+    "sort": 144,
+    "category": "通常",
+    "period": "2025.September",
+    "work": "「神様の言うとーり！」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=95841",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「神様の言うとーり！」歌唱衣装②",
+    "id": "nme-140",
+    "sort": 145,
+    "category": "通常",
+    "period": "2025",
+    "work": "「神様の言うとーり！」歌唱衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6659",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「君を見かけた」衣装",
+    "id": "nme-141",
+    "sort": 146,
+    "category": "通常",
+    "period": "2025.October",
+    "work": "「君を見かけた」衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「モブノデレラ/神様の言うとーり！」ジャケット衣装②",
+    "id": "nme-142",
+    "sort": 147,
+    "category": "通常",
+    "period": "2025.October-II",
+    "work": "「モブノデレラ/神様の言うとーり！」ジャケット衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6765",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「モブノデレラ」歌唱衣装②アザーカット",
+    "id": "nme-143",
+    "sort": 148,
+    "category": "通常",
+    "period": "2025.November",
+    "work": "「モブノデレラ」歌唱衣装②アザーカット",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6781",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「排他的ファイター」ジャケット衣装",
+    "id": "nme-144",
+    "sort": 149,
+    "category": "通常",
+    "period": "2025.November-II",
+    "work": "「排他的ファイター」ジャケット衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2025衣装",
+    "id": "nme-168",
+    "sort": 150,
+    "category": "イベント",
+    "period": "2025",
+    "work": "全国ツアー2025衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/6831",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「排他的ファイター」歌唱衣装",
+    "id": "nme-145",
+    "sort": 151,
+    "category": "通常",
+    "period": "2025.December",
+    "work": "「排他的ファイター」歌唱衣装",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「排他的ファイター」MV衣装",
+    "id": "nme-146",
+    "sort": 152,
+    "category": "通常",
+    "period": "2025.December-II",
+    "work": "「排他的ファイター」MV衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/7019",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「排他的ファイター」歌唱衣装②",
+    "id": "nme-147",
+    "sort": 153,
+    "category": "通常",
+    "period": "2026.January",
+    "work": "「排他的ファイター」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=102827",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "11thcw「きゅんかわ人生」",
+    "id": "nme-148",
+    "sort": 154,
+    "category": "通常",
+    "period": "2026.January-II",
+    "work": "11thcw「きゅんかわ人生」",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=103071",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "11thcw「きゅんかわ人生」②",
+    "id": "nme-149",
+    "sort": 155,
+    "category": "通常",
+    "period": "2026.February",
+    "work": "11thcw「きゅんかわ人生」②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=104012",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2025衣装②",
+    "id": "nme-151",
+    "sort": 156,
+    "category": "イベント",
+    "period": "2026",
+    "work": "全国ツアー2025衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/7168",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "マイメロディコラボ2026",
+    "id": "nme-150",
+    "sort": 157,
+    "category": "コラボ",
+    "period": "2026.February-II",
+    "work": "マイメロディコラボ2026",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "11thcw「はんぶんこクリスマス」",
+    "id": "nme-152",
+    "sort": 158,
+    "category": "通常",
+    "period": "2026.March",
+    "work": "11thcw「はんぶんこクリスマス」",
+    "officialUrl": "",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "≠ME 7th Anniversary Photo Book",
+    "id": "nme-153",
+    "sort": 159,
+    "category": "通常",
+    "period": "2026.March-II",
+    "work": "≠ME 7th Anniversary Photo Book",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=106537",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "全国ツアー2025衣装アザーカット",
+    "id": "nme-154",
+    "sort": 160,
+    "category": "通常",
+    "period": "2026.April",
+    "work": "全国ツアー2025衣装アザーカット",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=107337",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "特別公演2025衣装",
+    "id": "nme-165",
+    "sort": 161,
+    "category": "イベント",
+    "period": "2026",
+    "work": "特別公演2025衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/7315",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "11thcw「きゅんかわ人生」アザーカット",
+    "id": "nme-155",
+    "sort": 162,
+    "category": "通常",
+    "period": "2026.May",
+    "work": "11thcw「きゅんかわ人生」アザーカット",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=109169",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": []
+  },
+  {
+    "officialName": "「愛くださいませ/ここでファーストキッス」ジャケット衣装",
+    "id": "nme-156",
+    "sort": 164,
+    "category": "通常",
+    "period": "2026.June",
+    "work": "「愛くださいませ/ここでファーストキッス」ジャケット衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=110211",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "「愛くださいませ」歌唱衣装",
+    "id": "nme-157",
+    "sort": 165,
+    "category": "通常",
+    "period": "2026.July",
+    "work": "「愛くださいませ」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=111069",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "7周年コンサート衣装",
+    "id": "nme-166",
+    "sort": 166,
+    "category": "イベント",
+    "period": "2026",
+    "work": "7周年コンサート衣装",
+    "officialUrl": "https://not-equal-me.jp/news/detail/7589",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "「愛くださいませ」MV衣装",
+    "id": "nme-158",
+    "sort": 167,
+    "category": "通常",
+    "period": "2026.July-II",
+    "work": "「愛くださいませ」MV衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=112006",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "「愛くださいませ」歌唱衣装②",
+    "id": "nme-159",
+    "sort": 168,
+    "category": "通常",
+    "period": "2026.August",
+    "work": "「愛くださいませ」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=112511",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "「ここでファーストキッス」歌唱衣装",
+    "id": "nme-160",
+    "sort": 169,
+    "category": "通常",
+    "period": "2026.August-II",
+    "work": "「ここでファーストキッス」歌唱衣装",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=112864",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "「ここでファーストキッス」歌唱衣装②",
+    "id": "nme-161",
+    "sort": 170,
+    "category": "通常",
+    "period": "2026.September",
+    "work": "「ここでファーストキッス」歌唱衣装②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=114078",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "12thcw「Summer haze」",
+    "id": "nme-162",
+    "sort": 171,
+    "category": "通常",
+    "period": "2026.October",
+    "work": "12thcw「Summer haze」",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=114808",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "7周年コンサート衣装②",
+    "id": "nme-167",
+    "sort": 172,
+    "category": "イベント",
+    "period": "2026",
+    "work": "7周年コンサート衣装②",
+    "officialUrl": "https://not-equal-me.jp/news/detail/8040",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "フランス",
+    "id": "nme-163",
+    "sort": 173,
+    "category": "通常",
+    "period": "2026.November",
+    "work": "フランス",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=116003",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi",
+      "nme-suganami-mirei"
+    ]
+  },
+  {
+    "officialName": "フランス②",
+    "id": "nme-175",
+    "sort": 174,
+    "category": "通常",
+    "period": "2026.December",
+    "work": "フランス②",
+    "officialUrl": "https://store.plusmember.jp/notequalme/products/detail.php?product_id=117641",
+    "addedDate": "2026-12-27",
+    "excludeMemberIds": [
+      "nme-kawanago-natsumi",
+      "nme-suganami-mirei"
+    ]
+  }
+]
