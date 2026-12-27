@@ -86,6 +86,9 @@ const UNSAFE = [
   ['名前だけ同じ、素通しの URL の関数（P1-R6-M02）', `function eventOfficialUrl(e){return e.url}${LINK}`, /確かめていないリンク先/],
   ['toFixed を持つ物（P1-R6-M02）', 'el.innerHTML=user.a.toFixed(1)', /たどれない呼び出し/],
   ['toFixed を持つ自作の物（P1-R6-M02）', 'const x={toFixed(){return user.a}};el.innerHTML=x.toFixed()', /たどれない呼び出し/],
+  ['Math.constructor（P1-R6-M02）', 'el.innerHTML=Math.constructor(user.a)', /たどれない呼び出し/],
+  ['Math の、数を返す関数でないもの（P1-R6-M02）', 'el.innerHTML=Math.valueOf()+Math.toString()+Math[user.k](user.a)', /たどれない呼び出し/],
+  ['Math.constructor の toFixed（P1-R6-M02）', 'el.innerHTML=Math.constructor(user.a).toFixed(1)', /たどれない呼び出し/],
   ['文字かもしれない足し算の toFixed', 'el.innerHTML=(user.a+1).toFixed(1)', /たどれない呼び出し/],
   ['画像でない src', 'el.innerHTML=`<iframe src="${esc(user.a)}"></iframe>`', /リンク先/],
   ['script の中', 'el.innerHTML=`<script>${esc(user.a)}</script>`', /<script> への/],
@@ -142,6 +145,22 @@ test('P1-R6-M02: 公式サイトの URL の確認は、関数・許可するサ�
     ['確かめずに控える', (c) => c.replace('derived.officialUrl=safeOfficialUrl(event.officialUrl)', 'derived.officialUrl=event.officialUrl')],
     ['控えをほかで書き換える', (c) => `${c}\neventDerived(user).officialUrl=user.a;`],
     ['控えをほかで書き換える（角括弧）', (c) => `${c}\neventDerived(user)["officialUrl"]=user.a;`],
+    ['控えを Object.assign で書き換える', (c) => `${c}\nObject.assign(eventDerived(user),{officialUrl:user.a});`],
+    ['控えを変数に入れてから Object.assign で書き換える', (c) => `${c}\nconst d=eventDerived(user);Object.assign(d,{officialUrl:user.a});`],
+    ['控えを Object.defineProperty で書き換える', (c) => `${c}\nObject.defineProperty(eventDerived(user),"officialUrl",{value:user.a});`],
+    ['控えを Reflect.set で書き換える', (c) => `${c}\nReflect.set(eventDerived(user),user.k,user.a);`],
+    ['控えを変数に入れてから書き換える', (c) => `${c}\nconst d=eventDerived(user);d.officialUrl=user.a;`],
+    ['控えの項目を、名前の分からない書き方で書き換える', (c) => `${c}\nconst d=eventDerived(user);d[user.k]=user.a;`],
+    ['控えを分割代入で書き換える', (c) => `${c}\n({a:eventDerived(user).officialUrl}=user);`],
+    ['控えに別の名前を付ける', (c) => `${c}\nconst d=eventDerived(user),x=d;x.officialUrl=user.a;`],
+    ['控えを let で受ける', (c) => `${c}\nlet d=eventDerived(user);d.year=1;`],
+    ['控えをほかの関数へ渡す', (c) => `${c}\nuser.f(eventDerived(user));`],
+    ['控えを返す', (c) => `${c}\nfunction leak(){return eventDerived(user)}`],
+    ['控えを入れ物に入れる', (c) => `${c}\nuser.box={d:eventDerived(user)};`],
+    ['控えの親（__proto__）を触る', (c) => `${c}\neventDerived(user).__proto__.officialUrl=user.a;`],
+    ['控えを返す関数に別の名前を付ける', (c) => `${c}\nconst f=eventDerived;f(user).officialUrl=user.a;`],
+    ['別の場所の、同じ名前の関数の中で書き換える', (c) => `${c}\nuser.g=function(){function eventOfficialUrl(e){eventDerived(e).officialUrl=user.a}eventOfficialUrl(user)};`],
+    ['別の場所の、同じ名前の関数の中で許可するサイトを足す', (c) => `${c}\nuser.g=function(){function safeOfficialUrl(){OFFICIAL_LINK_HOSTS.add(user.host)}safeOfficialUrl()};`],
     ['控えの入れ物をほかで触る', (c) => `${c}\neventDerivedCache.set(user,user);`],
     ['控えの作り方を変える', (c) => c.replace('derived={};', 'derived=e;')],
     ['関数を上書きする', (c) => `${c}\nsafeOfficialUrl=user.f;`],
@@ -154,6 +173,8 @@ test('P1-R6-M02: 公式サイトの URL の確認は、関数・許可するサ�
   }
   // 確かめる前に使っていても、あとの書き換えを見る
   assert.match(scan(`${URL_HELPERS}\n${LINK};eventDerived(user).officialUrl=user.a`).join('\n'), /リンク先/);
+  // 控えの、ほかの項目の読み書きはよい（アプリの使い方）
+  assert.deepEqual(scan(`${URL_HELPERS}\nfunction yearOf(e){const derived=eventDerived(e);if(derived.year===undefined)derived.year=1;return derived.year}\n${LINK}`), []);
   // 直接 safeOfficialUrl を使うのはよい
   assert.deepEqual(scan(`${URL_HELPERS}\nel.innerHTML=\`<a href="\${esc(safeOfficialUrl(user.a))}">x</a>\``), []);
 });
@@ -169,11 +190,14 @@ const FORBIDDEN = [
   'parser["parseFromString"](x,"text/html")', 'new DOMParser().parseFromString(x,"text/html")', 'Document["parseHTMLUnsafe"](x)', 'range["createContextualFragment"](x)',
   'el.setAttribute("srcdoc",x)', 'el.setAttribute("SRCDOC",x)', 'el["setAttribute"]("srcdoc",x)', 'el.setAttribute(`srcdoc`,x)', 'el.setAttribute("onclick",x)', 'el.setAttributeNS(null,"srcdoc",x)', 'el.setAttribute(name,x)', 'el.setAttribute.call(el,"srcdoc",x)', 'document.createAttribute("srcdoc")',
   'el["outerHTML"]=x', 'el.outerHTML+=x', 'el[`srcdoc`]=x', '[el.innerHTML]=[x]', '({a:el.innerHTML}=x)', 'for(el.innerHTML of x);', 'Reflect.set(el,"innerHTML",x)', 'Object.defineProperty(el,"outerHTML",x)', 'Object.assign(el,{innerHTML:x})', 'Object.assign(el,{["srcdoc"]:x})',
+  'const {insertAdjacentHTML: put} = el;put.call(el,"beforeend",x)', 'const {insertAdjacentHTML} = el', 'const {setHTMLUnsafe: put} = el;put.call(el,x)', 'const {setHTMLUnsafe} = el', 'const {["setHTMLUnsafe"]: put} = el', 'const {"insertAdjacentHTML": put} = el', 'const {[`insertAdjacentHTML`]: put} = el',
+  'let put;({insertAdjacentHTML: put} = el)', '({setHTMLUnsafe: x.put} = el)', '(function({insertAdjacentHTML: put}){})(el)', '(({setHTMLUnsafe}) => {})(el)', 'const {a:{setHTMLUnsafe: put}} = x', 'const [{insertAdjacentHTML: put}] = [el]', 'const {insertAdjacentHTML: put = x} = el', 'for(const {setHTMLUnsafe: put} of x);',
+  'const {parseFromString} = parser', 'const {parseHTMLUnsafe: p} = Document', 'const {createContextualFragment: f} = range', 'const {setAttribute: set} = el', 'const {write} = document', 'Reflect.get(el,"insertAdjacentHTML")', 'Reflect.get(el,"setHTMLUnsafe")',
   'document["write"](x)', 'window.document.writeln(x)', 'el["insertAdjacentHTML"].call(el,"beforeend",x)',
   'window.safeOfficialUrl=x', 'safeOfficialUrl=x', 'function safeOfficialUrl(v){return v}', 'function esc(v){return v}', 'window.String=x', 'Number.isFinite=x', 'Math["max"]=x',
 ];
 for (const code of FORBIDDEN) test(`禁止する（P1-R6-M03）: ${code}`, () => assert.ok(forbidden(code).length > 0, '見逃した'));
 
 test('禁止しない: ふつうの使い方', () => {
-  for (const code of ['el.setAttribute("aria-label",x)', 'const t=el.innerHTML', 'el.innerHTML=x', 'el.insertAdjacentHTML("beforeend",x)', 'el.textContent=x', 'stream.write(x)', 'const map={a:1};map[key]=2', URL_HELPERS]) assert.deepEqual(forbidden(code), [], code);
+  for (const code of ['el.setAttribute("aria-label",x)', 'const t=el.innerHTML', 'const {id, textContent: t, ...rest} = el', '(function({name}){})(x)', 'el.innerHTML=x', 'el.insertAdjacentHTML("beforeend",x)', 'el.textContent=x', 'stream.write(x)', 'const map={a:1};map[key]=2', URL_HELPERS]) assert.deepEqual(forbidden(code), [], code);
 });

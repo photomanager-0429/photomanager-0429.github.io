@@ -34,8 +34,9 @@
  * 信用する定義。構文木（文字列の中身・演算子・順序をすべて含む。空白とコメントだけは無視）が同じものだけを認める。
  *   uses: 中で使ってよい、ほかの信用する定義。これ以外の名前は、ブラウザの標準のものでなければならない。
  *   only: この定義を使ってよい関数（ほかの場所から中身を変えられないようにする）。
+ *   guard: この関数が返す控えのうち、決まった関数だけが書き込んでよい項目。控えそのものを、ほかへ渡すことも認めない（P1-R6-M02）。
  * アプリ側の実装を変えるときは、ここも同じ内容に変え、理由を残して監査を受ける。
- * @type {Readonly<Record<string, { code: string, uses?: string[], only?: string[] }>>}
+ * @type {Readonly<Record<string, { code: string, uses?: string[], only?: string[], guard?: { property: string, writer: string } }>>}
  */
 export const TRUSTED = Object.freeze({
   esc: { code: `function esc(v){return String(v||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}` },
@@ -56,7 +57,7 @@ export const TRUSTED = Object.freeze({
 }`,
   },
   eventDerivedCache: { code: 'const eventDerivedCache=new WeakMap();', only: ['eventDerived'] },
-  eventDerived: { uses: ['eventDerivedCache'], code: 'function eventDerived(e){let derived=eventDerivedCache.get(e);if(!derived){derived={};eventDerivedCache.set(e,derived)}return derived;}' },
+  eventDerived: { uses: ['eventDerivedCache'], guard: { property: 'officialUrl', writer: 'eventOfficialUrl' }, code: 'function eventDerived(e){let derived=eventDerivedCache.get(e);if(!derived){derived={};eventDerivedCache.set(e,derived)}return derived;}' },
   eventOfficialUrl: {
     uses: ['eventDerived', 'safeOfficialUrl'],
     code: 'function eventOfficialUrl(event){const derived=eventDerived(event);if(derived.officialUrl===undefined)derived.officialUrl=safeOfficialUrl(event.officialUrl);return derived.officialUrl;}',
@@ -65,6 +66,8 @@ export const TRUSTED = Object.freeze({
 /** 公式サイトの URL（https・決まったホスト）だけを返す関数。 */
 const URL_SOURCES = ['eventOfficialUrl', 'safeOfficialUrl'];
 const URL_ATTRIBUTES = new Set(['href', 'xlink:href', 'action', 'formaction', 'data', 'ping', 'poster', 'background']);
+/** 必ず数を返す Math の関数。Math.constructor() などは含めない（P1-R6-M02）。 */
+const MATH_FUNCTIONS = new Set(['abs', 'ceil', 'cos', 'floor', 'hypot', 'max', 'min', 'pow', 'random', 'round', 'sign', 'sin', 'sqrt', 'trunc']);
 const NUMERIC_GLOBALS = new Set(['Number', 'parseInt', 'parseFloat', 'isFinite', 'isNaN', 'Boolean']);
 
 /** @typedef {{ data: 'none'|'escaped'|'unsafe', markup: boolean, leaks: {node: any, why: string}[] }} Verdict */
@@ -108,7 +111,7 @@ function inspector(context) {
     const known = cache.get(variable);
     if (known !== undefined) return known;
     cache.set(variable, false);
-    const { code, uses = [], only } = TRUSTED[name];
+    const { code, uses = [], only, guard } = TRUSTED[name];
     const expected = context.languageOptions.parser.parse(code, { ecmaVersion: 2023, sourceType: 'script' }).body[0];
     const [def] = variable.defs;
     const constant = expected.type === 'VariableDeclaration';
@@ -125,16 +128,38 @@ function inspector(context) {
     };
     if (!identifiersIn(def.node).every(genuine)) return false;
     // 中身を変えられる値（一覧・控え）は、決まった関数の中だけで使われていること
-    if (only && !variable.references.every((/** @type {any} */ r) => r.init || only.some((user) => insideFunction(r.identifier, user)))) return false;
+    if (only && !variable.references.every((/** @type {any} */ r) => r.init || only.some((user) => insideFunction(r.identifier, variable.scope, user)))) return false;
+    if (guard && !variable.references.every((/** @type {any} */ r) => isContained(r.identifier, variable.scope, guard))) return false;
     cache.set(variable, true);
     return true;
   };
   /** @param {any} inner @param {any} outer */
   const within = (inner, outer) => inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1];
-  /** @param {any} node @param {string} name */
-  const insideFunction = (node, name) => {
-    for (let at = node; at; at = at.parent) if (at.type === 'FunctionDeclaration' && at.id?.name === name) return true;
-    return false;
+  /** その場所（scope）で定義した関数の中か。別の場所にある、同じ名前の関数は認めない。 @param {any} node @param {any} scope @param {string} name */
+  const insideFunction = (node, scope, name) => {
+    const fn = scope.set.get(name)?.defs[0]?.node;
+    return fn?.type === 'FunctionDeclaration' && within(node, fn);
+  };
+  /**
+   * 控えを返す関数の使い方が、決まった形だけか。認めるのは次の2つで、項目の名前が分かるものだけ。
+   *   eventDerived(x).項目 ／ const derived=eventDerived(x); derived.項目
+   * それ以外（Object.assign などの関数へ渡す・別の名前や入れ物に入れる・返す・分割代入）は、書き換えを追えないので認めない。
+   * @param {any} id @param {any} scope @param {{ property: string, writer: string }} guard
+   */
+  const isContained = (id, scope, { property, writer }) => {
+    const call = id.parent;
+    if (call.type !== 'CallExpression' || call.callee !== id) return false;
+    /** @param {any} value 控えそのもの */
+    const safeUse = (value) => {
+      const member = value.parent;
+      if (member.type !== 'MemberExpression' || member.object !== value) return false;
+      const name = propertyName(member);
+      return name !== '' && name !== '__proto__' && !(name === property && isWriteTarget(member) && !insideFunction(member, scope, writer));
+    };
+    if (safeUse(call)) return true;
+    const holder = call.parent;
+    if (holder.type !== 'VariableDeclarator' || holder.init !== call || holder.id.type !== 'Identifier' || holder.parent.kind !== 'const') return false;
+    return source.getDeclaredVariables(holder)[0].references.every((/** @type {any} */ r) => r.init || safeUse(r.identifier));
   };
   /** 値として使っている名前（プロパティ名・キーは除く）。 @param {any} root @returns {any[]} */
   const identifiersIn = (root) => {
@@ -169,7 +194,7 @@ function inspector(context) {
   };
   /** プロパティの名前（変数で決まるときは空文字）。 @param {any} node MemberExpression @returns {string} */
   const propertyName = (node) => (node.computed ? staticText(node.property) ?? '' : node.property.name);
-  return { variableOf, isTrusted, insideFunction, staticText, propertyName };
+  return { variableOf, isTrusted, staticText, propertyName };
 }
 
 /**
@@ -212,7 +237,7 @@ const htmlOutput = {
     const source = context.sourceCode;
     /** @type {Set<any>} */ const active = new Set();
 
-    const { variableOf, isTrusted, insideFunction, propertyName } = inspector(context);
+    const { variableOf, isTrusted, propertyName } = inspector(context);
     /** @param {any} node 関数の名前（Identifier） @returns {any} 書き換えられない関数の定義 */
     const functionOf = (node) => {
       const variable = variableOf(node);
@@ -226,13 +251,6 @@ const htmlOutput = {
     const isHelper = (node, name) => node.type === 'Identifier' && node.name === name && isTrusted(variableOf(node), name);
     /** @param {any} node @param {string[]} names */
     const isGlobal = (node, names) => node.type === 'Identifier' && names.includes(node.name) && !variableOf(node);
-
-    /** URL の控え（officialUrl）に、eventOfficialUrl の外から代入している。 */
-    let cacheTampered = false;
-    /** @param {any} node */
-    const watchCache = (node) => {
-      if (propertyName(node) === 'officialUrl' && isWriteTarget(node) && !insideFunction(node, 'eventOfficialUrl')) cacheTampered = true;
-    };
 
     /** 循環（自分自身を使う定義）は、ほかの定義の判定に任せる。 @param {any} key @param {() => Verdict} fn */
     const once = (key, fn) => {
@@ -347,9 +365,11 @@ const htmlOutput = {
         if (!def || def.type !== 'Variable' || def.parent.kind !== 'const' || def.node.id.type !== 'Identifier') return false;
         value = def.node.init;
       }
-      return value?.type === 'CallExpression' && URL_SOURCES.some((name) => isHelper(value.callee, name)) && !cacheTampered;
+      return value?.type === 'CallExpression' && URL_SOURCES.some((name) => isHelper(value.callee, name));
     };
 
+    /** 必ず数を返す Math の関数の呼び出しか。 @param {any} callee */
+    const isMath = (callee) => callee.type === 'MemberExpression' && !callee.computed && isGlobal(callee.object, ['Math']) && MATH_FUNCTIONS.has(callee.property.name);
     /** 計算の結果など、必ず数になる式か。 @param {any} node @returns {boolean} */
     const isNumeric = (node) => {
       if (node.type === 'Literal') return typeof node.value === 'number';
@@ -357,7 +377,7 @@ const htmlOutput = {
       if (node.type === 'UpdateExpression') return true;
       if (node.type === 'BinaryExpression') return ['-', '*', '/', '%', '**', '|', '&', '^', '<<', '>>', '>>>'].includes(node.operator) || (node.operator === '+' && isNumeric(node.left) && isNumeric(node.right));
       if (node.type === 'ConditionalExpression') return isNumeric(node.consequent) && isNumeric(node.alternate);
-      if (node.type === 'CallExpression') return isGlobal(node.callee, ['Number', 'parseInt', 'parseFloat']) || (node.callee.type === 'MemberExpression' && !node.callee.computed && isGlobal(node.callee.object, ['Math']));
+      if (node.type === 'CallExpression') return isGlobal(node.callee, ['Number', 'parseInt', 'parseFloat']) || isMath(node.callee);
       return false;
     };
 
@@ -430,7 +450,7 @@ const htmlOutput = {
             return fn ? returned(fn) : unsafe(node, '戻り値をたどれない関数');
           }
           if (callee.type === 'MemberExpression' && !callee.computed) {
-            if (isGlobal(callee.object, ['Math'])) return fixed();
+            if (isMath(callee)) return fixed();
             if (callee.property.name === 'toFixed' && isNumeric(callee.object)) return fixed();
             if (callee.property.name === 'join' && node.arguments[0]?.type === 'Literal') return join([elements(callee.object), classify(node.arguments[0])]);
           }
@@ -455,7 +475,6 @@ const htmlOutput = {
     /** 全体を読み終えてから調べる（あとに書いてある代入も見るため）。 @type {(() => void)[]} */
     const pending = [];
     return {
-      MemberExpression: watchCache,
       /** @param {any} node */
       AssignmentExpression(node) {
         if (node.left.type === 'MemberExpression' && propertyName(node.left) === 'innerHTML') {
@@ -481,12 +500,14 @@ function isWriteTarget(node) {
 
 /** 文字列をそのまま HTML にするもの。使うこと自体を禁止する。 */
 const BANNED_MEMBERS = new Set(['setHTMLUnsafe', 'parseHTMLUnsafe', 'parseFromString', 'createContextualFragment', 'createAttribute', 'createAttributeNS', 'setAttributeNode', 'setAttributeNodeNS']);
-/** 直接呼び出すときだけ中身を確かめられるもの。取り出して使う書き方を禁止する。 */
+/** 直接呼び出すときだけ中身を確かめられるもの。取り出して使う書き方（分割代入・Reflect.get などを含む）を禁止する。 */
 const DIRECT_CALL_ONLY = new Set(['insertAdjacentHTML', 'setAttribute', 'setAttributeNS']);
 /** 信用する関数が使う、ブラウザの標準のもの。すり替えを禁止する。 */
 const STANDARD = new Set(['String', 'Number', 'Math', 'URL', 'Set', 'WeakMap', 'Array', 'Object']);
 const GLOBAL_OBJECTS = new Set(['window', 'self', 'globalThis', 'top', 'parent', 'frames']);
 const HTML_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'srcdoc']);
+/** @param {string} name */
+const isHtmlName = (name) => HTML_PROPERTIES.has(name) || BANNED_MEMBERS.has(name) || DIRECT_CALL_ONLY.has(name);
 
 /** @type {import('eslint').Rule.RuleModule} */
 const forbiddenApi = {
@@ -517,13 +538,16 @@ const forbiddenApi = {
           const attribute = staticText(node.arguments[name === 'setAttribute' ? 0 : 1]);
           if (attribute === null) forbid(node, 'setAttribute-unknown-name');
           else if (/^(on|srcdoc$)/i.test(attribute.trim())) forbid(node, 'dangerous-attribute');
-        } else if (node.arguments.some((/** @type {any} */ a) => a.type !== 'SpreadElement' && HTML_PROPERTIES.has(staticText(a) ?? ''))) {
+        } else if (node.arguments.some((/** @type {any} */ a) => a.type !== 'SpreadElement' && isHtmlName(staticText(a) ?? ''))) {
           forbid(node, 'html-property-by-name'); // Reflect.set(el, "innerHTML", …) など
         }
       },
       /** @param {any} node */
       Property(node) {
-        if (node.parent.type === 'ObjectExpression' && HTML_PROPERTIES.has(node.computed ? staticText(node.key) ?? '' : node.key.name ?? String(node.key.value))) forbid(node, 'html-property-key');
+        const name = node.computed ? staticText(node.key) ?? '' : node.key.name ?? String(node.key.value);
+        if (node.parent.type === 'ObjectExpression' && HTML_PROPERTIES.has(name)) forbid(node, 'html-property-key');
+        // const {insertAdjacentHTML: put} = el のように、分割代入で取り出す書き方（引数・入れ子・代入を含む。P1-R6-M03）
+        if (node.parent.type === 'ObjectPattern' && (BANNED_MEMBERS.has(name) || DIRECT_CALL_ONLY.has(name) || name === 'write' || name === 'writeln')) forbid(node, `${name}-destructured`);
       },
       /** @param {any} node */
       AssignmentExpression(node) {
