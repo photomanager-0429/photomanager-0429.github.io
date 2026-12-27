@@ -1,0 +1,5 @@
+
+> equal-love-photo-manager@1.1.17 compare:release
+> node tests/compare/compare-release.mjs /home/claude/base/dist
+
+比べたもの 63（画面 55・保存データほか 8）・合計 10123390 文字・違い 0

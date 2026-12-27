@@ -45,6 +45,31 @@
         "tests/fixtures/runtime-baseline.json": "30c063142b6a67cb9eb7ccceb6c8382d6d28c57d4300ff5bfa027a032257f635",
         "tests/fixtures/security-baseline.json": "fdca2d161d4cb5847d027c4c1c966300ad03b8f39eaefbbd272b53dc05658588"
       }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.17",
+      "reason": "Phase 2 第1回（Ver.1.01.17）: 内部の作りの整理。グループの定義（js/groups.js）・マスターの読み込み（js/master.js）・写真の保存の入口（js/photo-store.js）を分け、保存をグループ別にし、バックアップ形式3の読み書きを加えた。KI-006・KI-010 の修正と版番号の更新。型の検査の許す件数は 263 から 236 に減らした（増やした箇所は無い）。＝LOVE の衣装データ・ID・保存キー・ふだんのバックアップの形式は変えていない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "89cbd8664bf5a305809bd8756d299f66795193b576440b860d6fea29334f56d0",
+        "tests/fixtures/typecheck-baseline.json": "dce557e21c40351c756a2faffd96a2a98e73bf6e56ea9d7a4f137eadbd4e314b"
+      }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.17",
+      "reason": "Phase 2 第1回 fix1（第三者監査 P2-R1-M01・M02・M03・L01）: js/app.js・js/backup.js・js/storage.js を直した。1.01.17 はまだ公開していないので、版番号は変えない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "1bc69ca4b5d55279e70d61f8c450b44a57b2db569be9bcfc3e0b30741eb5b8d3"
+      }
+    },
+    {
+      "date": "2026-12-27",
+      "version": "1.01.17",
+      "reason": "Phase 2 第1回 fix2（第三者監査 P2-R1-M01 の残り）: 形式2で復元できない時の形式3での保存と、最終保存日の扱いを直した（js/app.js・js/storage.js）。1.01.17 はまだ公開していないので、版番号は変えない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "19cdbf5bfbee3131d54ff54d066ea24f8627369c5745cadc5c0112ad0f4f1a21"
+      }
     }
   ]
 }

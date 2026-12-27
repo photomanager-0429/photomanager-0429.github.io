@@ -78,7 +78,7 @@ node scripts/version.mjs check        # 全箇所の整合を検査（npm run ve
 node scripts/version.mjs write 1.01.15
 ```
 
-`write` が更新するもの: `data/config.json`・`manifest.webmanifest`・`package.json`・`index.html` / `service-worker.js` / `js/bootstrap.js` / `js/app.js` の `?v=`・TOP の版番号の初期表示（`index.html` の `versionLabel`）・`CACHE_NAME`（`public-v10116`）。
+`write` が更新するもの: `data/config.json`・`manifest.webmanifest`・`package.json`・`index.html` / `service-worker.js` / `js/bootstrap.js` / `js/master.js` の `?v=`・TOP の版番号の初期表示（`index.html` の `versionLabel`）・`CACHE_NAME`（`public-v10116`）。
 `js/app.js` のバージョン説明文と `CHANGELOG.md` は人が書きます（`check` が警告します）。
 
 ## 基準ファイルの扱い

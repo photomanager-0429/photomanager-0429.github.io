@@ -51,5 +51,5 @@
 - 試作版で確認してから公開版へ反映する
 - ZIPをアップロードする前にJavaScriptの構文確認を行う
 - 意図しない `.github/workflows` が追加されていないか確認する
-- Pull Requestの差分で `js/app.js`、`js/bootstrap.js`、`service-worker.js` を重点確認する
+- Pull Requestの差分で `js/app.js`、`js/groups.js`、`js/storage.js`、`js/backup.js`、`js/bootstrap.js`、`service-worker.js` を重点確認する
 - 公開後にバージョン表示、設定、メンバー選択、画像保存、バックアップを確認する

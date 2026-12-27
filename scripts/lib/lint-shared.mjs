@@ -33,7 +33,7 @@ export const BROWSER_GLOBALS = {
 };
 
 /** アプリ本体が window 経由で公開する共有モジュール（js/*.js が定義し、app.js が参照する）。 */
-export const APP_MODULE_GLOBALS = toGlobals('PhotoRules PhotoStorage PhotoBackup PhotoImageSafety');
+export const APP_MODULE_GLOBALS = toGlobals('PhotoRules PhotoGroups PhotoStorage PhotoBackup PhotoImageSafety PhotoStore PhotoMaster');
 
 /** Service Worker のグローバル。 */
 export const WORKER_GLOBALS = {
