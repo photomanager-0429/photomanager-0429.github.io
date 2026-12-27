@@ -18,6 +18,7 @@ npm run test:static      # マスターデータ検証／開発スクリプト�
 npm run test:e2e         # E2E（Chromium。約 1〜2 分）
 npm run test:e2e:webkit  # E2E の一部を WebKit で（Phase 1A-5。WebKit の取得が必要）
 npm run test:security    # ブラウザ上のセキュリティ回帰
+npm run compare:release -- <前の公開物のフォルダ>   # 前の公開物と、画面の HTML・保存データを比べる（Phase 2 第1回）
 npm run test:perf        # 性能測定 → build/perf/perf-results.json
 npm test                 # 上記のうち perf 以外を順に実行
 PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対して実行
@@ -40,6 +41,7 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 | `rollback.test.mjs` | **ロールバック**（Phase 1A-6・`docs/ROLLBACK.md`）: 正常版で保存した所持・直筆・欲しい・メモが、不具合版・復旧版へそのまま引き継がれる。正常版 → 不具合版 → 新しい版番号で復旧しても、不具合版の間に追加した衣装・保存データが残り、キャッシュが各段階でその版のものだけになり、復旧後は、動いているものも待機しているものも復旧版の Service Worker で、オフラインで動く。**R-22**: 更新時に追加データを取得できず、そのままオフラインになっても、追加した衣装の保存データが消えない（その間、追加した衣装は表示されず、マスターのセットは表示される。通信と追加データが戻れば表示も戻る）。**KI-007**（第5回で修正）: 更新のお知らせが1回で済み、開き直すと待機も無くなり、その次の本当の更新は見落とさない。版を答えない Service Worker には、今までどおりお知らせを出す。**KI-008**（第5回で修正）: 更新の確認が失敗しても例外を出さない |
 | `update.test.mjs` | **更新のお知らせと再読み込み**（第5回 fix1）: 初めて開いたままのタブ、インストール中に開いた別のタブ、待機中の版の置き換え、制御の無いタブ。順番を細かく決めた試験は `tests/scripts/bootstrap-update.test.mjs`（模擬の環境） |
 | `consistency.test.mjs` | 全12メンバーの総所持枚数・所持種類・コンプ率分母・表示セット数、統計のカテゴリ別/年代別分母、検索、コンプ判定。**マスターから独立計算した期待値**と突き合わせ |
+| `groups.test.mjs` | **グループ別の記録とバックアップ形式3**（Phase 2 第1回）: ＝LOVE の操作でほかのグループの記録・写真が1バイトも変わらないこと、形式3の往復・途中の失敗・空での上書き・5MB 超、1.01.16 へ戻して上げ直しても差が無いこと、1.01.16 のタブとの同時利用、`?group=`、KI-006・KI-010。1.01.16 の公開物は `tests/fixtures/release-1.01.16.zip`（要約 `adb00635…5802` を確かめてから使う） |
 
 ### WebKit（`tests/webkit/`。Phase 1A-5）
 `basic.test.mjs` は、`PM_BROWSER=webkit` にして E2E の `collection.test.mjs`（登録・削除・取り消し・連打）と `backup.test.mjs`（バックアップの生成・復元・不正バックアップの拒否）をそのまま WebKit で動かします。
@@ -57,6 +59,7 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 | `tests/security/browser-security.test.mjs` | CSP の実効（インライン・eval・`new Function`・文字列 `setTimeout`・インラインハンドラの拒否）、外部通信の許可リスト、悪意ある追加データ／メモ／マスターデータ・設定・履歴の全項目による XSS・プロトタイプ汚染、起動できなかった時の画面、バックアップ件数上限、Service Worker のキャッシュ対象制限 |
 | `tests/scripts/html-output.test.mjs` | HTML の出力の検査（第6回）: 値の出どころを変数・関数・引数・配列までたどり、安全だと確かめられないものを必ず報告すること。`esc()`・`num()`・公式サイトの URL の確認は、文字列の中の空白1つの違いも別の実装とみなすこと。HTML を入れる別の書き方（角括弧・`srcdoc` 属性・取り出して使う書き方・分割代入など）を禁止すること（fix1〜fix3・156 件） |
 | `tests/scripts/scripts.test.mjs`（一部） | `security-scan` が `eval` / `new Function` / `document.write` / `outerHTML` / HTML を入れる別の書き方 / インラインハンドラ属性、`esc()` を通していない出力を検出し、基準の書き換えやコメントでの無効化（`eslint-disable` など）では合格しないこと |
+| `tests/scripts/backup-format.test.mjs` | **形式3の決まり**（Phase 2 第1回）: 6項目が全部そろうこと、知らない項目・グループ・接頭辞・値の種類・件数（40万件）の拒否、書き出した内容と復元した内容の一致、救出専用ファイルの区別、`js/groups.js` の ID と保存場所の名前 |
 
 ### マスターデータ・開発スクリプト
 | ファイル | 内容 |
@@ -71,6 +74,9 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 ### 性能（`tests/perf/`）
 初回起動、所持枚数変更（ページ内計測）、一覧表示、大量データ（全メンバー全セット約8,300件）、バックアップ生成・検証。
 **合否の閾値は設けていません**。値の読み方は「参考値（この環境のヘッドレス Chromium）」であり、実機の性能ではありません。
+
+### 前の公開物との比較（`tests/compare/compare-release.mjs`。Phase 2 第1回）
+前の版と今の版の公開物を同じデータで動かし、画面の HTML（版番号・更新の履歴の文を除く）と保存データ・書き出したファイルを1文字ずつ比べます。画面を変えない回に使います。`dist` を作ってから、`npm run compare:release -- <前の dist>` で動かします。CI では動かしません。
 
 ## 注意事項
 

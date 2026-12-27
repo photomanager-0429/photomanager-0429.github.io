@@ -1,6 +1,6 @@
 {
   "name": "equal-love-photo-manager",
-  "version": "1.1.16",
+  "version": "1.1.17",
   "private": true,
   "description": "開発・検証用の設定のみ。アプリ本体（index.html, js/, css/, data/ ほか）は実行時の依存ライブラリを持たない。",
   "license": "UNLICENSED",
@@ -32,6 +32,7 @@
     "test:e2e": "node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec \"tests/e2e/**/*.test.mjs\"",
     "test:e2e:webkit": "node --test --test-concurrency=1 --test-timeout=600000 --test-reporter=spec \"tests/webkit/**/*.test.mjs\"",
     "test:security": "node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec \"tests/security/**/*.test.mjs\"",
+    "compare:release": "node tests/compare/compare-release.mjs",
     "test:perf": "node --test --test-concurrency=1 --test-timeout=600000 --test-reporter=spec \"tests/perf/**/*.test.mjs\"",
     "test": "npm run check && npm run test:unit && npm run test:static && npm run test:e2e && npm run test:security",
     "browsers:install": "playwright install chromium webkit",

@@ -1,6 +1,8 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { resolveRoot, readText } from '../../scripts/lib/paths.mjs';
 import { stripUpgradeInsecureRequests, serviceWorkersFor } from '../helpers/app.mjs';
 
@@ -67,7 +69,7 @@ test('外部のスクリプト・スタイル・画像を読み込まず、ア�
     const external = [...readText(root, file).matchAll(/<(?:script|link|img|iframe)[^>]+(?:src|href)="((?:https?:)?\/\/[^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(external, [], file);
   }
-  for (const file of ['index.html', 'js/bootstrap.js', 'js/app.js', 'js/storage.js', 'js/backup.js', 'js/rules.js', 'js/image-safety.js', 'service-worker.js', 'tools/add-event.html', 'tools/add-event.js']) {
+  for (const file of ['index.html', ...fs.readdirSync(path.join(root, 'js')).filter((name) => name.endsWith('.js')).map((name) => `js/${name}`), 'service-worker.js', 'tools/add-event.html', 'tools/add-event.js']) {
     assert.doesNotMatch(readText(root, file), /googletagmanager|google-analytics\.com|\bgtag\b|\bdataLayer\b|G-385XD642LL/, file);
   }
   assert.equal(JSON.parse(readText(root, 'data/config.json')).analyticsEnabled, false);

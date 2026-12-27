@@ -19,10 +19,10 @@ function fakeIDB(){
   return {open(){const req={result:db};queueMicrotask(()=>{if(!created)req.onupgradeneeded?.();req.onsuccess?.();});return req;},fault(v){putError=v;},abortPut(v){abortAfterPut=v;},clear(){saved=undefined;}};
 }
 const factory=fakeIDB(),legacy=legacyStore({});
-const ctx=vm.createContext({console,structuredClone,DOMException,Uint8Array,DataView,ArrayBuffer,TextEncoder,window:{indexedDB:factory,localStorage:legacy}});
-for(const f of ['js/rules.js','js/storage.js','js/backup.js','js/image-safety.js'])vm.runInContext(src(f),ctx,{filename:f});
+const ctx=vm.createContext({console,structuredClone,DOMException,Uint8Array,DataView,ArrayBuffer,TextEncoder,URLSearchParams,window:{indexedDB:factory,localStorage:legacy}});
+for(const f of ['js/rules.js','js/groups.js','js/storage.js','js/backup.js','js/image-safety.js'])vm.runInContext(src(f),ctx,{filename:f});
 Object.assign(ctx,ctx.window);
-const {PhotoRules:rules,PhotoStorage:storage,PhotoBackup:backup,PhotoImageSafety:images}=ctx;
+const {PhotoRules:rules,PhotoGroups:groups,PhotoStorage:storage,PhotoBackup:backup,PhotoImageSafety:images}=ctx;
 const APP=src('js/app.js'), config=JSON.parse(src('data/config.json'));
 const key='2017-08-01__hana__yori';let count=0;
 async function test(name,fn){await fn();console.log('PASS '+name);count++;}
@@ -37,7 +37,7 @@ function appHarness(store){
   return harness;
 }
 (async()=>{
- seed();const a=storage.createStore({indexedDB:factory,legacy}),b=storage.createStore({indexedDB:factory,legacy});
+ seed();const a=storage.createStore({group:groups.DEFAULT_ID,indexedDB:factory,legacy}),b=storage.createStore({group:groups.DEFAULT_ID,indexedDB:factory,legacy});
  await test('legacy localStorage migrated once: counts/notes/signs/wants/oshi/preferences/history',async()=>{const d=(await a.read()).data;assert.equal(d.counts[key],100);assert.equal(d.notes['2017-08-01__hana'],'original note');assert.equal(d.signs[key],true);assert.equal(d.wants[key],true);assert.equal(d.oshis.hana,'favorite');assert.equal(d.preferences.sort,'asc');assert.equal(d.history.length,0);});
  await test('legacy source preserved and not reimported',async()=>{legacy.setItem(storage.LEGACY.counts,JSON.stringify({[key]:1}));assert.equal((await b.read()).data.counts[key],100);legacy.setItem(storage.LEGACY.counts,JSON.stringify({[key]:100}));});
  const A=appHarness(a),B=appHarness(b);
@@ -60,7 +60,7 @@ function appHarness(store){
  await test('large or wrong MIME image header rejected; valid PNG dimensions accepted',async()=>{const bytes=new Uint8Array(24);bytes.set([137,80,78,71,13,10,26,10]);bytes.set([73,72,68,82],12);const v=new DataView(bytes.buffer);v.setUint32(16,32);v.setUint32(20,24);same(images.checkDimensions(bytes,'image/png'),{width:32,height:24});assert(!images.headerMatches(bytes,'image/jpeg'));v.setUint32(16,50000);assert.throws(()=>images.checkDimensions(bytes,'image/png'));assert.throws(()=>images.checkDimensions(new Uint8Array(16),'image/webp'));});
  await test('no inline script, CSP allows own scripts only, and modules in cache',async()=>{const html=src('index.html'),v=config.version;assert(!/<script(?![^>]*\bsrc=)/.test(html));assert(html.includes("script-src 'self';"));for(const n of ['rules','storage','backup','image-safety']){assert(html.includes(`js/${n}.js?v=${v}`));assert(src('service-worker.js').includes(`js/${n}.js?v=${v}`));}assert(src('service-worker.js').includes('key !== CACHE_NAME'));});
  await test('all master IDs and positions pass shared key rules',async()=>{const events=JSON.parse(src('data/events.json')),members=JSON.parse(src('data/members.json')),positions=JSON.parse(src('data/positions.json'));assert.equal(events.length,260);assert.equal(members.length,12);for(const e of events)assert(rules.keyPart(e.id),e.id);for(const m of members)assert(rules.keyPart(m.id),m.id);for(const p of positions)assert(rules.keyPart(p.id),p.id);assert.equal(new Set(events.map(e=>e.id)).size,events.length);});
- await test('legacy data corruption fails closed, no overwrite',async()=>{const l=legacyStore({[storage.LEGACY.counts]:'{broken'});const f=fakeIDB();await assert.rejects(storage.createStore({indexedDB:f,legacy:l}).read());assert.equal(l.getItem(storage.LEGACY.counts),'{broken');});
+ await test('legacy data corruption fails closed, no overwrite',async()=>{const l=legacyStore({[storage.LEGACY.counts]:'{broken'});const f=fakeIDB();await assert.rejects(storage.createStore({group:groups.DEFAULT_ID,indexedDB:f,legacy:l}).read());assert.equal(l.getItem(storage.LEGACY.counts),'{broken');});
  await test('missing migrated database does not silently resurrect stale legacy data',async()=>{factory.clear();await assert.rejects(a.read(),/自動復元は停止/);assert.equal(JSON.parse(legacy.getItem(storage.LEGACY.counts))[key],100);});
  await test('explicit recovery creates empty store without overwriting legacy copy; refuses existing root',async()=>{await a.recoverEmpty();assert.equal(Object.keys((await a.read()).data.counts).length,0);assert.equal(JSON.parse(legacy.getItem(storage.LEGACY.counts))[key],100);await assert.rejects(a.recoverEmpty());});
  console.log(`${count} tests passed (VM / simulated IDB; no real browser claim)`);

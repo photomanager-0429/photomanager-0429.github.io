@@ -345,3 +345,23 @@ test('起動できなかった時の画面: 原因の文字に HTML があって
     env.server.clearOverride(script);
   }
 });
+
+test('XSS（形式3）: 復元したメモ・表示設定・作成元の版・履歴の理由に HTML があっても、どの画面でも要素が生成されず、実行されない', async () => {
+  const s = await env.newSession({ serviceWorkers: 'block' });
+  const { page, pageErrors } = await openApp(s);
+  const bad = '"><img src=x onerror="window.__probe=1"><script>window.__probe=1</script>';
+  await page.evaluate(() => { window.__probe = 0; });
+  const part = (/** @type {string} */ p) => ({ dataVersion: bad, signNotesDone: true, data: { counts: { [`${p}2026-09-01__${p}emiri__yori`]: 2 }, signs: {}, wants: {}, oshis: { [`${p}emiri`]: 'favorite' }, notes: { [`${p}2026-09-01__${p}emiri`]: bad }, preferences: { memberId: bad, search: bad, category: bad, yearFilter: bad, ownership: bad, sort: bad, quickOrder: bad, quickEventId: bad, matrixSearch: bad, oshiOnly: bad } } });
+  const file = { app: 'equal-love-photo-manager', backupVersion: 3, schemaVersion: 3, reason: bad, exportedAt: '2026-12-01T00:00:00.000Z', sourceVersion: bad, groups: { 'equal-love': part(''), 'not-equal-me': part('nme-') } };
+  const clean = async (/** @type {string} */ where) => {
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => [window.__probe || 0, document.querySelectorAll('img[src="x"],body script:not([src])').length]), [0, 0], where);
+  };
+  await page.locator('#openSettingsButton').click(); await page.locator('[data-settings-page="backup"]').click();
+  await page.locator('#importBackupInput').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await page.locator('#restoreBackupButton').waitFor(); await clean('復元の確認');
+  await Promise.all([page.waitForEvent('load'), page.locator('#restoreBackupButton').click()]); await waitReady(page); await clean('TOP');
+  for (const open of ['[data-home-page="missing"]', '[data-home-page="stats"]', '#eventMatrixDashboardButton', '#quickInputDashboardButton', '#allMembersDashboardButton']) { await page.locator(open).click(); await clean(open); await page.reload(); await waitReady(page); }
+  await page.locator('#openSettingsButton').click(); await page.locator('[data-settings-page="backup"]').click(); await page.locator('#otherGroupsPanel').waitFor(); await clean('バックアップ');
+  assert.deepEqual(pageErrors, []);
+});

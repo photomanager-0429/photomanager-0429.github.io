@@ -183,3 +183,33 @@ test('互換性: 現在のマスターに無いセットのキーは消さずに
   await waitReady(page);
   assert.equal((await readSnapshot(page)).counts[unknownKey], 2);
 });
+
+test('形式3（グループ別）のファイルを復元できる。＝LOVE と ≠ME の両方が、ファイルのとおりになる', async () => {
+  // 細かい場合分けは groups.test.mjs。ここは WebKit（CI）でも動かすための基本の1件
+  const s = await env.newSession();
+  const { member, events } = ids();
+  const { page, pageErrors } = await openApp(s);
+  const yori = keyOf(events[0].id, member.id, 'yori'), other = 'nme-2026-01__nme-a__yori';
+  const group = (/** @type {Record<string, any>} */ over) => ({ dataVersion: 'test', signNotesDone: true, data: { counts: {}, signs: {}, wants: {}, oshis: {}, notes: {}, preferences: {}, ...over } });
+  const file = {
+    app: 'equal-love-photo-manager', backupVersion: 3, schemaVersion: 3, reason: 'manual', exportedAt: '2026-01-01T00:00:00.000Z', sourceVersion: '1.01.17',
+    groups: { 'equal-love': group({ counts: { [yori]: 9999 }, notes: { [`${events[0].id}__${member.id}`]: '復元したメモ' } }), 'not-equal-me': group({ counts: { [other]: 4 }, oshis: { 'nme-a': 'favorite' } }) },
+  };
+  await openBackupPage(page);
+  const result = await loadBackup(page, JSON.stringify(file));
+  assert.equal(result.isError, false, result.text);
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => void d.accept());
+  await page.locator('#restoreBackupButton').click();
+  await page.waitForTimeout(1000);
+  await waitReady(page);
+  const love = await readSnapshot(page);
+  assert.deepEqual(love?.counts, { [yori]: 9999 });
+  assert.equal(love?.notes[`${events[0].id}__${member.id}`], '復元したメモ');
+  const me = await page.evaluate(() => new Promise((resolve) => {
+    const request = indexedDB.open('equal-love-photo-manager-collection', 1);
+    request.onsuccess = () => { const db = request.result, get = db.transaction('snapshots').objectStore('snapshots').get('collection:not-equal-me'); get.onsuccess = () => { db.close(); resolve([get.result.group, { ...get.result.counts }, { ...get.result.oshis }]); }; };
+  }));
+  assert.deepEqual(me, ['not-equal-me', { [other]: 4 }, { 'nme-a': 'favorite' }]);
+  assert.deepEqual(pageErrors, []);
+});

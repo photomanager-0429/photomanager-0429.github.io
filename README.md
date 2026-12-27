@@ -1,4 +1,4 @@
-> **Ver.1.01.16 検証版**：公開前に `AUDIT_V10114.md` の移行手順・残作業を確認してください。旧版から更新する際は、同一URLで旧版のバックアップを保存し、旧版タブをすべて閉じてください。
+> **Ver.1.01.17 検証版**：公開前に `AUDIT_V10114.md` の移行手順・残作業を確認してください。旧版から更新する際は、同一URLで旧版のバックアップを保存し、旧版タブをすべて閉じてください。
 
 # 【非公式】＝LOVE 生写真管理
 
@@ -56,7 +56,7 @@ CSP、外部通信制限、バックアップJSONの厳格検証、画像形式�
 
 ## 公開版
 
-- Version: 1.01.16（改修・検証版 / Release Candidate）
+- Version: 1.01.17（改修・検証版 / Release Candidate）
 - Release date: 2026-12-27
 - Public URL: https://photomanager-0429.github.io/
 - 公開前確認: `RELEASE_CHECKLIST.md`

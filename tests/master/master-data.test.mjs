@@ -14,7 +14,7 @@ const baseline = readBaseline(root, baselinePath);
 /** data/ と検証が読む js/tools だけを複製して、書き換えた状態を検証する。 @param {(dir: string) => void} mutate */
 function mutated(mutate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-master-'));
-  for (const rel of ['data', 'js/rules.js', 'js/app.js', 'tools/add-event.js']) {
+  for (const rel of ['data', 'js/rules.js', 'js/groups.js', 'js/master.js', 'js/app.js', 'tools/add-event.js']) {
     fs.cpSync(path.join(root, rel), path.join(dir, rel), { recursive: true });
   }
   try {
@@ -228,4 +228,10 @@ test('検出: アプリと追加ツールで公式URLの許可ドメインが食
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/ALLOWED_HOSTS\s*=\s*\[([^\]]*)\]/, (_, hosts) => `ALLOWED_HOSTS = [${hosts}, "extra.example.com"]`));
   });
   assert.ok(hasError(r, /食い違っています/));
+});
+test('検出: ＝LOVE の衣装・メンバーに、別のグループのために予約した接頭辞（nme-・njy-）は使えない', () => {
+  const added = mutated((d) => editJson(d, 'events-add.json', (j) => { eventsOf(j).push({ ...eventsOf(j)[0], id: 'nme-2026-01', sort: 9000 }); }));
+  assert.ok(hasError(added, /nme-2026-01: 別のグループのために予約した接頭辞/));
+  const member = mutated((d) => editJson(d, 'members.json', (j) => { j.push({ ...j[0], id: 'njy-x' }); }));
+  assert.ok(hasError(member, /njy-x: 別のグループのために予約した接頭辞/));
 });

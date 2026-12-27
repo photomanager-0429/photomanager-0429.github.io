@@ -100,14 +100,22 @@ function hostsFromTool(root) {
 }
 
 /**
+ * js/groups.js に書いてある、≠ME・≒JOY の ID の接頭辞。
+ * @param {string} root
+ * @returns {string[]}
+ */
+export function reservedPrefixes(root) {
+  return [...readText(root, 'js/groups.js').matchAll(/prefix:"([^"]+)"/g)].map((m) => m[1]);
+}
+
+/**
  * アプリ本体の判定ロジックが、この検証の前提（再実装元）から変わっていないか。
  * 変わっていたら、検証と期待値計算を見直す必要がある。
  * @param {string} root
  */
 export function checkAppAssumptions(root) {
   /** @type {string[]} */ const errors = [];
-  const app = readText(root, 'js/app.js');
-  /** @type {[string, string][]} */
+  /** @type {[string, string, string?][]} 3つ目は、その行があるファイル（省略すると js/app.js） */
   const expectedSnippets = [
     ['参加資格の判定（卒業メンバーは sort<=maxSort）', 'return !isGraduated(m)||Number(e.sort)<=Number(m.maxSort);'],
     ['イベント側の除外', 'if(Array.isArray(e.excludeMemberIds)&&e.excludeMemberIds.includes(m.id))return false;'],
@@ -115,12 +123,12 @@ export function checkAppAssumptions(root) {
     ['メンバー側の追加', 'if(include.includes(e.id))return true;'],
     ['卒業の判定', 'function isGraduated(m){return m?.status==="graduated"}'],
     ['年の判定', 'const s=(e.period||e.id||"").match(/20\\d{2}/);derived.year=s?s[0]:"不明"'],
-    ['ポジションID形式', 'const POSITION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;'],
-    ['追加データの上限', 'const EVENT_ADD_MAX = 300;'],
-    ['カテゴリ', 'const EVENT_CATEGORIES = ["通常", "イベント", "コラボ"];'],
+    ['ポジションID形式', 'const POSITION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;', 'js/master.js'],
+    ['追加データの上限', 'const EVENT_ADD_MAX = 300;', 'js/master.js'],
+    ['カテゴリ', 'const EVENT_CATEGORIES = ["通常", "イベント", "コラボ"];', 'js/master.js'],
   ];
-  for (const [label, snippet] of expectedSnippets) {
-    if (!app.includes(snippet)) errors.push(`js/app.js の「${label}」が検証の前提と変わっています。master-data の再実装を見直してください`);
+  for (const [label, snippet, file = 'js/app.js'] of expectedSnippets) {
+    if (!readText(root, file).includes(snippet)) errors.push(`${file} の「${label}」が検証の前提と変わっています。master-data の再実装を見直してください`);
   }
   const fromApp = hostsFromApp(root);
   const fromTool = hostsFromTool(root);
@@ -278,6 +286,13 @@ export function validateMasterData(root, options = {}) {
   }
   if (data.positions.map((p) => p.id).join(',') !== DEFAULT_POSITION_IDS.join(',')) {
     fail(`positions.json: 既定ポジションの構成・順序が ${DEFAULT_POSITION_IDS.join(' → ')} ではありません（表示順と保存キーに影響）`);
+  }
+
+  // ---- ほかのグループのために予約した接頭辞（js/groups.js）。＝LOVE の衣装・メンバーには使えない
+  const reserved = reservedPrefixes(root);
+  if (!reserved.length) fail('js/groups.js のグループの接頭辞を読み取れません');
+  for (const id of [...data.events, ...data.additions, ...data.members].map((item) => String(item && item.id))) {
+    if (reserved.some((prefix) => id.startsWith(prefix))) fail(`${id}: 別のグループのために予約した接頭辞（${reserved.join('・')}）で始まる ID は、＝LOVE には使えません`);
   }
 
   // ---- members.json
