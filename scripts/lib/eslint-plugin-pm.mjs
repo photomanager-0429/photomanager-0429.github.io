@@ -34,9 +34,10 @@
  * 信用する定義。構文木（文字列の中身・演算子・順序をすべて含む。空白とコメントだけは無視）が同じものだけを認める。
  *   uses: 中で使ってよい、ほかの信用する定義。これ以外の名前は、ブラウザの標準のものでなければならない。
  *   only: この定義を使ってよい関数（ほかの場所から中身を変えられないようにする）。
- *   guard: この関数が返す控えのうち、決まった関数だけが書き込んでよい項目。控えそのものを、ほかへ渡すことも認めない（P1-R6-M02）。
+ *   guard: この関数が返す控えの使い方。読み書きしてよいのは properties の項目だけで、そのうち property に書き込めるのは writer だけ。
+ *     控えそのものを、ほかへ渡すことも、控えの関数を呼ぶことも認めない（P1-R6-M02）。アプリで控えの項目を増やすときは、ここにも加える。
  * アプリ側の実装を変えるときは、ここも同じ内容に変え、理由を残して監査を受ける。
- * @type {Readonly<Record<string, { code: string, uses?: string[], only?: string[], guard?: { property: string, writer: string } }>>}
+ * @type {Readonly<Record<string, { code: string, uses?: string[], only?: string[], guard?: { properties: string[], property: string, writer: string } }>>}
  */
 export const TRUSTED = Object.freeze({
   esc: { code: `function esc(v){return String(v||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}` },
@@ -57,7 +58,7 @@ export const TRUSTED = Object.freeze({
 }`,
   },
   eventDerivedCache: { code: 'const eventDerivedCache=new WeakMap();', only: ['eventDerived'] },
-  eventDerived: { uses: ['eventDerivedCache'], guard: { property: 'officialUrl', writer: 'eventOfficialUrl' }, code: 'function eventDerived(e){let derived=eventDerivedCache.get(e);if(!derived){derived={};eventDerivedCache.set(e,derived)}return derived;}' },
+  eventDerived: { uses: ['eventDerivedCache'], guard: { properties: ['officialUrl', 'positions', 'year', 'searchText'], property: 'officialUrl', writer: 'eventOfficialUrl' }, code: 'function eventDerived(e){let derived=eventDerivedCache.get(e);if(!derived){derived={};eventDerivedCache.set(e,derived)}return derived;}' },
   eventOfficialUrl: {
     uses: ['eventDerived', 'safeOfficialUrl'],
     code: 'function eventOfficialUrl(event){const derived=eventDerived(event);if(derived.officialUrl===undefined)derived.officialUrl=safeOfficialUrl(event.officialUrl);return derived.officialUrl;}',
@@ -141,12 +142,12 @@ function inspector(context) {
     return fn?.type === 'FunctionDeclaration' && within(node, fn);
   };
   /**
-   * 控えを返す関数の使い方が、決まった形だけか。認めるのは次の2つで、項目の名前が分かるものだけ。
+   * 控えを返す関数の使い方が、決まった形だけか。認めるのは次の2つで、決まった項目（properties）の読み書きだけ。
    *   eventDerived(x).項目 ／ const derived=eventDerived(x); derived.項目
    * それ以外（Object.assign などの関数へ渡す・別の名前や入れ物に入れる・返す・分割代入）は、書き換えを追えないので認めない。
-   * @param {any} id @param {any} scope @param {{ property: string, writer: string }} guard
+   * @param {any} id @param {any} scope @param {{ properties: string[], property: string, writer: string }} guard
    */
-  const isContained = (id, scope, { property, writer }) => {
+  const isContained = (id, scope, { properties, property, writer }) => {
     const call = id.parent;
     if (call.type !== 'CallExpression' || call.callee !== id) return false;
     /** @param {any} value 控えそのもの */
@@ -154,7 +155,10 @@ function inspector(context) {
       const member = value.parent;
       if (member.type !== 'MemberExpression' || member.object !== value) return false;
       const name = propertyName(member);
-      return name !== '' && name !== '__proto__' && !(name === property && isWriteTarget(member) && !insideFunction(member, scope, writer));
+      if (!properties.includes(name)) return false;
+      // 呼び出し（derived.項目(…)・new・タグ付きテンプレート）は、控えの中身を変えられるので認めない
+      if ([member.parent.callee, member.parent.tag].includes(member)) return false;
+      return !(name === property && isWriteTarget(member) && !insideFunction(member, scope, writer));
     };
     if (safeUse(call)) return true;
     const holder = call.parent;
@@ -498,13 +502,17 @@ function isWriteTarget(node) {
   return ['ArrayPattern', 'RestElement', 'UpdateExpression'].includes(parent.type) || (parent.type === 'UnaryExpression' && parent.operator === 'delete');
 }
 
-/** 文字列をそのまま HTML にするもの。使うこと自体を禁止する。 */
-const BANNED_MEMBERS = new Set(['setHTMLUnsafe', 'parseHTMLUnsafe', 'parseFromString', 'createContextualFragment', 'createAttribute', 'createAttributeNS', 'setAttributeNode', 'setAttributeNodeNS']);
+/** 文字列をそのまま HTML にするものと、値の中身をあとからすり替えるもの（__defineGetter__ など。P1-R6-M02）。使うこと自体を禁止する。 */
+const BANNED_MEMBERS = new Set(['setHTMLUnsafe', 'parseHTMLUnsafe', 'parseFromString', 'createContextualFragment', 'createAttribute', 'createAttributeNS', 'setAttributeNode', 'setAttributeNodeNS', '__defineGetter__', '__defineSetter__']);
 /** 直接呼び出すときだけ中身を確かめられるもの。取り出して使う書き方（分割代入・Reflect.get などを含む）を禁止する。 */
 const DIRECT_CALL_ONLY = new Set(['insertAdjacentHTML', 'setAttribute', 'setAttributeNS']);
 /** 信用する関数が使う、ブラウザの標準のもの。すり替えを禁止する。 */
 const STANDARD = new Set(['String', 'Number', 'Math', 'URL', 'Set', 'WeakMap', 'Array', 'Object']);
+/** 読むと document が得られるもの。 */
+const DOCUMENT_PROPERTIES = new Set(['document', 'ownerDocument', 'contentDocument']);
 const GLOBAL_OBJECTS = new Set(['window', 'self', 'globalThis', 'top', 'parent', 'frames']);
+/** document から使うと HTML を書き込むもの。stream.write のような、ほかの物の write は対象外。 */
+const DOCUMENT_WRITERS = new Set(['write', 'writeln']);
 const HTML_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'srcdoc']);
 /** @param {string} name */
 const isHtmlName = (name) => HTML_PROPERTIES.has(name) || BANNED_MEMBERS.has(name) || DIRECT_CALL_ONLY.has(name);
@@ -516,6 +524,57 @@ const forbiddenApi = {
     const { variableOf, isTrusted, staticText, propertyName } = inspector(context);
     /** @param {any} node @param {string} id */
     const forbid = (node, id) => context.report({ node, messageId: 'forbidden', data: { id } });
+    /** @type {Set<any>} */ const visiting = new Set();
+    /**
+     * document を指す式か（P1-R6-M03）。呼び出し・取り出し・Reflect.get のどれでも、この判定だけを使う。
+     * document・window.document・ownerDocument・contentDocument・Document.prototype と、それを入れた変数（const・let・分割代入・あとからの代入）を認識する。
+     * @param {any} node @returns {boolean}
+     */
+    const isDocument = (node) => {
+      if (!node) return false;
+      switch (node.type) {
+        case 'Identifier': {
+          if (node.name === 'document') return true;
+          const variable = variableOf(node);
+          if (!variable || visiting.has(variable)) return false;
+          visiting.add(variable);
+          try {
+            return variable.defs.some((/** @type {any} */ def) => def.type === 'Variable' && def.node.init && bindsDocument(def.node.id, def.node.init, variable.name))
+              || variable.references.some((/** @type {any} */ r) => {
+                const at = r.identifier.parent;
+                return r.isWrite() && !r.init && at.type === 'AssignmentExpression' && at.left === r.identifier && isDocument(at.right);
+              });
+          } finally { visiting.delete(variable); }
+        }
+        case 'MemberExpression': {
+          const name = propertyName(node);
+          return DOCUMENT_PROPERTIES.has(name) || (name === 'prototype' && ['Document', 'HTMLDocument'].includes(node.object.name ?? propertyName(node.object)));
+        }
+        case 'CallExpression':
+          return node.callee.type === 'MemberExpression' && propertyName(node.callee) === 'get' && node.callee.object.name === 'Reflect' && DOCUMENT_PROPERTIES.has(staticText(node.arguments[1]) ?? '');
+        case 'LogicalExpression':
+          return isDocument(node.left) || isDocument(node.right);
+        case 'ConditionalExpression':
+          return isDocument(node.consequent) || isDocument(node.alternate);
+        case 'AssignmentExpression':
+          return isDocument(node.right);
+        case 'SequenceExpression':
+          return isDocument(node.expressions.at(-1));
+        case 'ChainExpression':
+          return isDocument(node.expression);
+        default:
+          return false;
+      }
+    };
+    /** 変数の宣言で、name に document が入るか（const d=document・const {document: d}=window）。 @param {any} id @param {any} init @param {string} name @returns {boolean} */
+    const bindsDocument = (id, init, name) => {
+      if (id.type === 'Identifier') return isDocument(init);
+      if (id.type !== 'ObjectPattern') return false;
+      return id.properties.some((/** @type {any} */ p) => {
+        const target = p.type === 'Property' && p.value.type === 'AssignmentPattern' ? p.value.left : p.value;
+        return p.type === 'Property' && target.type === 'Identifier' && target.name === name && DOCUMENT_PROPERTIES.has(p.computed ? staticText(p.key) ?? '' : p.key.name ?? String(p.key.value));
+      });
+    };
     return {
       /** @param {any} node */
       MemberExpression(node) {
@@ -523,7 +582,7 @@ const forbiddenApi = {
         const called = node.parent.type === 'CallExpression' && node.parent.callee === node;
         if (BANNED_MEMBERS.has(name)) forbid(node, name);
         if (DIRECT_CALL_ONLY.has(name) && !called) forbid(node, `${name}-alias`);
-        if ((name === 'write' || name === 'writeln') && (node.object.name === 'document' || (node.object.type === 'MemberExpression' && propertyName(node.object) === 'document'))) forbid(node, 'document-write');
+        if (DOCUMENT_WRITERS.has(name) && isDocument(node.object)) forbid(node, 'document-write');
         if (isWriteTarget(node)) {
           const simple = node.parent.type === 'AssignmentExpression';
           if (HTML_PROPERTIES.has(name) && !(name === 'innerHTML' && simple)) forbid(node, `${name}-assign`);
@@ -541,13 +600,15 @@ const forbiddenApi = {
         } else if (node.arguments.some((/** @type {any} */ a) => a.type !== 'SpreadElement' && isHtmlName(staticText(a) ?? ''))) {
           forbid(node, 'html-property-by-name'); // Reflect.set(el, "innerHTML", …) など
         }
+        // Reflect.get(document, "write") のように、document と名前を渡して取り出す書き方
+        if (node.arguments.some((/** @type {any} */ a) => DOCUMENT_WRITERS.has(staticText(a) ?? '')) && node.arguments.some(isDocument)) forbid(node, 'document-write-by-name');
       },
       /** @param {any} node */
       Property(node) {
         const name = node.computed ? staticText(node.key) ?? '' : node.key.name ?? String(node.key.value);
         if (node.parent.type === 'ObjectExpression' && HTML_PROPERTIES.has(name)) forbid(node, 'html-property-key');
         // const {insertAdjacentHTML: put} = el のように、分割代入で取り出す書き方（引数・入れ子・代入を含む。P1-R6-M03）
-        if (node.parent.type === 'ObjectPattern' && (BANNED_MEMBERS.has(name) || DIRECT_CALL_ONLY.has(name) || name === 'write' || name === 'writeln')) forbid(node, `${name}-destructured`);
+        if (node.parent.type === 'ObjectPattern' && (BANNED_MEMBERS.has(name) || DIRECT_CALL_ONLY.has(name) || DOCUMENT_WRITERS.has(name))) forbid(node, `${name}-destructured`);
       },
       /** @param {any} node */
       AssignmentExpression(node) {
