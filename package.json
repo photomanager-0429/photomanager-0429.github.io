@@ -1,6 +1,6 @@
 {
   "name": "equal-love-photo-manager",
-  "version": "1.1.15",
+  "version": "1.1.16",
   "private": true,
   "description": "開発・検証用の設定のみ。アプリ本体（index.html, js/, css/, data/ ほか）は実行時の依存ライブラリを持たない。",
   "license": "UNLICENSED",

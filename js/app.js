@@ -141,10 +141,10 @@ function skipOverflow(status, total) {
 
 async function loadAppData() {
   const [eventsResponse, membersResponse, positionsResponse, configResponse] = await Promise.all([
-    fetch("./data/events.json?v=1.01.15",{cache:"no-store"}),
-    fetch("./data/members.json?v=1.01.15",{cache:"no-store"}),
-    fetch("./data/positions.json?v=1.01.15",{cache:"no-store"}),
-    fetch("./data/config.json?v=1.01.15",{cache:"no-store"})
+    fetch("./data/events.json?v=1.01.16",{cache:"no-store"}),
+    fetch("./data/members.json?v=1.01.16",{cache:"no-store"}),
+    fetch("./data/positions.json?v=1.01.16",{cache:"no-store"}),
+    fetch("./data/config.json?v=1.01.16",{cache:"no-store"})
   ]);
 
   if (!eventsResponse.ok || !membersResponse.ok || !positionsResponse.ok || !configResponse.ok) {
@@ -833,8 +833,8 @@ async function initializeApp() {
       const record=memberImageRecord(member.id),url=memberImageUrl(member.id);
       const preview=record&&url
         ?`<div class="member-image-setting-preview has-photo"><img src="${esc(url)}" alt="" style="${memberImageStyle(record)}"></div>`
-        :`<div class="member-image-setting-preview" style="background:${memberBackground(member)}"><span>${esc(member.emoji)}</span></div>`;
-      return `<article class="member-image-setting-card" style="${memberCssVars(member)}">
+        :`<div class="member-image-setting-preview" style="background:${esc(memberBackground(member))}"><span>${esc(member.emoji)}</span></div>`;
+      return `<article class="member-image-setting-card" style="${esc(memberCssVars(member))}">
         ${preview}
         <div class="member-image-setting-info name-only">
           <b>${esc(member.emoji)} ${esc(member.name)}</b>
@@ -854,7 +854,7 @@ async function initializeApp() {
       </div>
       <div class="member-image-summary">
         <div><b>${memberImageRecords.size}</b><span>画像設定済み</span></div>
-        <div><b>${formatImageBytes(imageBytesTotal())}</b><span>端末内使用量</span></div>
+        <div><b>${esc(formatImageBytes(imageBytesTotal()))}</b><span>端末内使用量</span></div>
       </div>
       <div class="member-image-settings-list">${cards}</div>
       ${memberImageRecords.size?`<div class="panel member-image-danger-panel"><h3>画像設定をリセット</h3><p>所持データ・直筆・欲しい・推し設定は残したまま、端末内のメンバー画像だけを削除します。</p><button id="deleteAllMemberImagesButton">すべての画像を削除</button></div>`:""}
@@ -934,14 +934,16 @@ async function initializeApp() {
       if(rank)data.oshis[id]=rank;else delete data.oshis[id];
     });
   }
-  function oshiBadge(m){const rank=OSHI_RANKS[oshiRank(m.id)];return rank?`<span class="oshi-badge rank-${oshiRank(m.id)}">${rank.icon} ${rank.label}</span>`:""}
+  function oshiBadge(m){const rank=OSHI_RANKS[oshiRank(m.id)];return rank?`<span class="oshi-badge rank-${esc(oshiRank(m.id))}">${esc(rank.icon)} ${esc(rank.label)}</span>`:""}
 
+  // Ver1.01.16：HTML に差し込む値は、文字なら esc()、数なら num() を必ず通す（scripts/security-scan.mjs が全部の箇所を確かめる）
   function esc(v){return String(v||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
+  function num(v){const n=Number(v);return Number.isFinite(n)?String(n):"0"}
   function yearOf(e){const derived=eventDerived(e);if(derived.year===undefined){const s=(e.period||e.id||"").match(/20\d{2}/);derived.year=s?s[0]:"不明"}return derived.year}
   function yearOptions(selected="",allLabel="すべての年代"){
     if(!yearListCache)yearListCache=[...new Set(EVENTS.map(yearOf).filter(y=>y!=="不明"))].sort((a,b)=>Number(b)-Number(a));
     const years=yearListCache;
-    return `<option value="">${allLabel}</option>`+years.map(y=>`<option value="${y}" ${String(selected)===String(y)?"selected":""}>${y}年</option>`).join("");
+    return `<option value="">${allLabel}</option>`+years.map(y=>`<option value="${esc(y)}" ${String(selected)===String(y)?"selected":""}>${esc(y)}年</option>`).join("");
   }
   // Ver1.01.09：検索では、全角・半角（ＡＢＣ／ABC、Ⅱ／II）とカタカナ・ひらがな（とくべチュ／とくべちゅ）を区別しない。
   // 「、」「／」「！」「〜」などの記号も、入れても入れなくても見つかるように取り除く（「2025/10」は「202510」として探す）。
@@ -1041,7 +1043,7 @@ async function initializeApp() {
       const counts=ownershipCounts(base||collectionBaseList());
       html+='<span class="chip-divider" aria-hidden="true"></span>'+OWNERSHIP_FILTERS.map(([value,label])=>{
         const selected=state.ownership===value;
-        return `<button type="button" class="ownership-chip${selected?" selected":""}" aria-pressed="${selected}" data-ownership="${value}"><b>${label}</b><small>${counts[value]}</small></button>`;
+        return `<button type="button" class="ownership-chip${selected?" selected":""}" aria-pressed="${selected}" data-ownership="${esc(value)}"><b>${esc(label)}</b><small>${num(counts[value])}</small></button>`;
       }).join("");
     }
     box.innerHTML=html;
@@ -1107,7 +1109,7 @@ async function initializeApp() {
     return "新しい順";
   }
   function filterChipsHtml(entries,page){
-    return entries.map(item=>`<button class="active-filter-chip" data-filter-page="${page}" data-filter-key="${item.key}">${esc(item.label)} <span>×</span></button>`).join("");
+    return entries.map(item=>`<button class="active-filter-chip" data-filter-page="${page}" data-filter-key="${esc(item.key)}">${esc(item.label)} <span>×</span></button>`).join("");
   }
   function listToolbarHtml(page){
     const entries=listFilterEntries(page);
@@ -1122,7 +1124,7 @@ async function initializeApp() {
   // ===== Ver1.01.05：一覧の上のカテゴリ切り替えタブ（すべて／通常／イベント／コラボ） =====
   const CATEGORY_TABS=[["","すべて"],["通常","通常"],["イベント","イベント"],["コラボ","コラボ"]];
   function categoryOptions(selected){
-    return CATEGORY_TABS.map(([value,label])=>`<option value="${value}" ${selected===value?"selected":""}>${value?label:"すべてのカテゴリ"}</option>`).join("");
+    return CATEGORY_TABS.map(([value,label])=>`<option value="${esc(value)}" ${selected===value?"selected":""}>${esc(value?label:"すべてのカテゴリ")}</option>`).join("");
   }
   // Ver1.01.11：カテゴリを選ぶシート（一覧の上の「全カテゴリ ▾」から開く）。並び順と同じシートを使う
   function openCategorySheet(){
@@ -1133,7 +1135,7 @@ async function initializeApp() {
     body.innerHTML=`<div class="sort-choice-list">${CATEGORY_TABS.map(([value,label])=>{
       const count=value?base.filter(e=>e.category===value).length:base.length;
       const selected=state.category===value;
-      return `<button type="button" class="sort-choice category-choice${selected?" selected":""}" data-category-choice="${value}"><span>${esc(value?label:"全カテゴリ")}</span><small class="year-jump-count">${count}セット</small><i>${selected?"✓":""}</i></button>`;
+      return `<button type="button" class="sort-choice category-choice${selected?" selected":""}" data-category-choice="${esc(value)}"><span>${esc(value?label:"全カテゴリ")}</span><small class="year-jump-count">${count}セット</small><i>${selected?"✓":""}</i></button>`;
     }).join("")}</div>`;
     body.querySelectorAll("[data-category-choice]").forEach(button=>button.onclick=()=>{
       closeUtilitySheet("sortSheetOverlay");
@@ -1260,7 +1262,7 @@ async function initializeApp() {
       state.missingEventOrder;
     const choices=page==="collection"?[["desc","新しい順"],["asc","古い順"],["new","NEW優先"]]:[["desc","新しい順"],["asc","古い順"]];
     setSortSheetHeading("並び順","一覧の表示順を選択してください");
-    $("sortSheetBody").innerHTML=`<div class="sort-choice-list">${choices.map(([value,label])=>`<button class="sort-choice ${current===value?"selected":""}" data-sort-value="${value}"><span>${label}</span><i>${current===value?"✓":""}</i></button>`).join("")}</div>`;
+    $("sortSheetBody").innerHTML=`<div class="sort-choice-list">${choices.map(([value,label])=>`<button class="sort-choice ${current===value?"selected":""}" data-sort-value="${esc(value)}"><span>${esc(label)}</span><i>${current===value?"✓":""}</i></button>`).join("")}</div>`;
     document.querySelectorAll("[data-sort-value]").forEach(button=>button.onclick=()=>applySortChoice(button.dataset.sortValue));
     openUtilitySheet("sortSheetOverlay");
   }
@@ -1473,7 +1475,7 @@ function openMember(id,preset=null){
     const member=MEMBERS.find(m=>m.id===state.memberId);
     if(!member){openMemberSelector("quick");return}
     $("quickPage").innerHTML=`<div class="page-head mode-page-head"><div><h2>⚡ クイック入力</h2><p>${esc(member.emoji)} ${esc(member.name)}｜購入後の登録を素早く行えます</p></div><button id="quickBackToList" class="mode-back-button">一覧へ</button></div>
-      <div class="mode-filter-grid mode-filter-grid-with-sort"><div class="searchbox"><span>🔍</span><input id="quickSearchInput" type="search" value="${esc(state.quickSearch)}" placeholder="イベント名を検索"></div><select id="quickYearFilter">${yearOptions(state.quickYear)}</select><button id="quickSortButton" class="mode-sort-button"><span>↕</span>${sortLabel("quick")}</button><button type="button" id="quickMissingToggle" class="mode-sort-button mode-toggle-button${state.quickMissingOnly?" on":""}" aria-pressed="${state.quickMissingOnly}"><span>${state.quickMissingOnly?"✓":"○"}</span>未所持ありだけ</button></div>
+      <div class="mode-filter-grid mode-filter-grid-with-sort"><div class="searchbox"><span>🔍</span><input id="quickSearchInput" type="search" value="${esc(state.quickSearch)}" placeholder="イベント名を検索"></div><select id="quickYearFilter">${yearOptions(state.quickYear)}</select><button id="quickSortButton" class="mode-sort-button"><span>↕</span>${sortLabel("quick")}</button><button type="button" id="quickMissingToggle" class="mode-sort-button mode-toggle-button${state.quickMissingOnly?" on":""}" aria-pressed="${state.quickMissingOnly?"true":"false"}"><span>${state.quickMissingOnly?"✓":"○"}</span>未所持ありだけ</button></div>
       <div id="quickBody"></div>`;
     $("quickBackToList").onclick=()=>showPage("collection");
     bindDeferredSearch($("quickSearchInput"),value=>{state.quickSearch=value;savePreferences();renderQuickBody()});
@@ -1495,7 +1497,7 @@ function openMember(id,preset=null){
     const list=modeEventList("quick"),event=ensureSelectedEvent("quick",list),index=event?list.findIndex(e=>e.id===event.id):-1;
     body.innerHTML=list.length?`<select id="quickEventSelect" class="mode-event-select">${eventSelectOptions(list,event.id)}</select>
       <article id="quickSwipeCard" class="quick-input-card">
-        <div class="quick-event-head"><div><span>${esc(eventLabel(event))}</span><h3>${esc(event.work||event.officialName)}</h3><small>${esc(event.category)}｜${index+1}/${list.length}</small></div><button id="quickBulkButton" class="card-bulk-button">⋯ 一括操作</button></div>
+        <div class="quick-event-head"><div><span>${esc(eventLabel(event))}</span><h3>${esc(event.work||event.officialName)}</h3><small>${esc(event.category)}｜${num(index+1)}/${list.length}</small></div><button id="quickBulkButton" class="card-bulk-button">⋯ 一括操作</button></div>
         <div id="quickPositionList" class="quick-position-list"></div>
         <div class="quick-nav-row"><button id="quickPreviousButton" ${index<=0?"disabled":""}>← 前へ</button><button id="quickNextButton" ${index>=list.length-1?"disabled":""}>次へ →</button></div>
       </article>`:state.quickMissingOnly&&!state.quickSearch&&!state.quickYear
@@ -1766,7 +1768,7 @@ function openMember(id,preset=null){
         complete:["🔍","コンプしたセットはまだありません","全種類そろったセットが、ここに並びます。"]
       };
       const message=messages[state.ownership];
-      if(message)return `<div class="empty-state"><span>${message[0]}</span><h3>${message[1]}</h3><p>${message[2]}</p><button id="resetFiltersButton">条件をリセット</button></div>`;
+      if(message)return `<div class="empty-state"><span>${esc(message[0])}</span><h3>${esc(message[1])}</h3><p>${esc(message[2])}</p><button id="resetFiltersButton">条件をリセット</button></div>`;
     }
     return `<div class="empty-state"><span>🔍</span><h3>該当するデータがありません</h3><p>検索条件やフィルターを変更してください。</p><button id="resetFiltersButton">条件をリセット</button></div>`;
   }
@@ -1827,7 +1829,7 @@ function openMember(id,preset=null){
     });
     setSortSheetHeading("年を選んで移動","選んだ年の先頭へ移動します");
     const body=$("sortSheetBody");
-    body.innerHTML=`<div class="sort-choice-list">${years.map((item,index)=>`<button type="button" class="sort-choice" data-year-jump="${index}"><span>${esc(yearLabel(item.year))}</span><small class="year-jump-count">${item.count}セット</small></button>`).join("")}</div>`;
+    body.innerHTML=`<div class="sort-choice-list">${years.map((item,index)=>`<button type="button" class="sort-choice" data-year-jump="${num(index)}"><span>${esc(yearLabel(item.year))}</span><small class="year-jump-count">${num(item.count)}セット</small></button>`).join("")}</div>`;
     body.querySelectorAll("[data-year-jump]").forEach(button=>button.onclick=()=>{
       const item=years[Number(button.dataset.yearJump)];
       closeUtilitySheet("sortSheetOverlay");
@@ -1898,12 +1900,12 @@ function openMember(id,preset=null){
   function renderStats(){
     const ms=scopeMembers(),all=statsFor(ms);
     const singleMember=ms.length===1?ms[0]:null;
-    const statsVars=memberCssVars(singleMember);
+    const statsVars=esc(memberCssVars(singleMember));
     let years=[...new Set(EVENTS.filter(e=>ms.some(m=>eventAvailableForMember(e,m))).map(yearOf))].sort();
-    let yearHtml=years.map(y=>{const ev=EVENTS.filter(e=>yearOf(e)===y),s=statsFor(ms,ev);return `<div class="year-row"><div class="year-line"><span>${y}年</span><span>${s.types}/${s.possible}種・${s.rate}%</span></div><div class="bar"><span style="width:${s.rate}%"></span></div></div>`}).join("");
+    let yearHtml=years.map(y=>{const ev=EVENTS.filter(e=>yearOf(e)===y),s=statsFor(ms,ev);return `<div class="year-row"><div class="year-line"><span>${esc(y)}年</span><span>${num(s.types)}/${num(s.possible)}種・${num(s.rate)}%</span></div><div class="bar"><span style="width:${num(s.rate)}%"></span></div></div>`}).join("");
     const categoryHtml=CATEGORY_TABS.filter(([value])=>value).map(([value,label])=>{
       const s=statsFor(ms,EVENTS.filter(e=>e.category===value));
-      return s.possible?`<div class="year-row"><div class="year-line"><span>${label}</span><span>${s.types}/${s.possible}種・${s.rate}%</span></div><div class="bar"><span style="width:${s.rate}%"></span></div></div>`:"";
+      return s.possible?`<div class="year-row"><div class="year-line"><span>${esc(label)}</span><span>${num(s.types)}/${num(s.possible)}種・${num(s.rate)}%</span></div><div class="bar"><span style="width:${num(s.rate)}%"></span></div></div>`:"";
     }).join("");
     const title=singleMember
       ?`${memberAvatarMarkup(singleMember,"stats-member-avatar")}<div><small>メンバー別統計</small><h2>${esc(singleMember.name)}</h2></div>`
@@ -1919,9 +1921,9 @@ function openMember(id,preset=null){
         if(s.owned===0)tally.none++;
       });
       const rows=[["complete","✅ コンプ済み"],["almost","🔸 あと1種でコンプ"],["unowned","🔎 未所持あり"],["none","⬜ 全部未所持"]];
-      setStatusHtml=`<div class="panel stats-year-panel set-status-panel" style="${statsVars}"><h3>セットごとの状況</h3><p class="set-status-lead">押すと、そのセットだけの一覧を開きます。</p>${rows.map(([key,label])=>`<button type="button" class="set-status-row" data-set-status="${key}"><span>${label}</span><b>${tally[key]}セット</b><i>›</i></button>`).join("")}</div>`;
+      setStatusHtml=`<div class="panel stats-year-panel set-status-panel" style="${statsVars}"><h3>セットごとの状況</h3><p class="set-status-lead">押すと、そのセットだけの一覧を開きます。</p>${rows.map(([key,label])=>`<button type="button" class="set-status-row" data-set-status="${esc(key)}"><span>${esc(label)}</span><b>${num(tally[key])}セット</b><i>›</i></button>`).join("")}</div>`;
     }
-    $("statsPage").innerHTML=`<div class="page-head stats-themed-head" style="${statsVars}"><div class="stats-title-row">${title}</div></div><div class="page-filter dual-filter"><select id="pageMemberFilter">${pageMemberOptions()}</select><button id="statsOshiToggle" class="oshi-toggle ${state.oshiOnly?"on":""}">👑 推しだけ</button></div><div class="stat-grid stats-color-grid" style="${statsVars}"><div class="big-stat"><b>${all.total}</b><span>総所持枚数</span></div><div class="big-stat"><b>${all.types}</b><span>所持種類数</span></div><div class="big-stat"><b>${all.completeSets}</b><span>コンプセット</span></div><div class="big-stat"><b>${all.rate}%</b><span>全体コンプ率</span></div></div>${setStatusHtml}<div class="panel stats-year-panel" style="${statsVars}"><h3>カテゴリ別コンプ率</h3>${categoryHtml}</div><div class="panel stats-year-panel" style="${statsVars}"><h3>年代別コンプ率</h3>${yearHtml}</div>`;
+    $("statsPage").innerHTML=`<div class="page-head stats-themed-head" style="${statsVars}"><div class="stats-title-row">${title}</div></div><div class="page-filter dual-filter"><select id="pageMemberFilter">${pageMemberOptions()}</select><button id="statsOshiToggle" class="oshi-toggle ${state.oshiOnly?"on":""}">👑 推しだけ</button></div><div class="stat-grid stats-color-grid" style="${statsVars}"><div class="big-stat"><b>${num(all.total)}</b><span>総所持枚数</span></div><div class="big-stat"><b>${num(all.types)}</b><span>所持種類数</span></div><div class="big-stat"><b>${num(all.completeSets)}</b><span>コンプセット</span></div><div class="big-stat"><b>${num(all.rate)}%</b><span>全体コンプ率</span></div></div>${setStatusHtml}<div class="panel stats-year-panel" style="${statsVars}"><h3>カテゴリ別コンプ率</h3>${categoryHtml}</div><div class="panel stats-year-panel" style="${statsVars}"><h3>年代別コンプ率</h3>${yearHtml}</div>`;
     bindPageMemberFilter();
     document.getElementById("statsOshiToggle").onclick=()=>{state.oshiOnly=!state.oshiOnly;savePreferences();renderStats()};
     if(singleMember)$("statsPage").querySelectorAll("[data-set-status]").forEach(button=>button.onclick=()=>{
@@ -1985,7 +1987,7 @@ function openMember(id,preset=null){
     return `<option value="">全メンバー横断</option><optgroup label="現役メンバー">${active}</optgroup><optgroup label="卒業メンバー">${graduated}</optgroup>`;
   }
   function missingPositionOptions(){
-    return `<option value="">全ポジション</option>`+POSITIONS.map(p=>`<option value="${p.id}" ${state.missingPositionId===p.id?"selected":""}>${p.name}</option>`).join("");
+    return `<option value="">全ポジション</option>`+POSITIONS.map(p=>`<option value="${esc(p.id)}" ${state.missingPositionId===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
   }
   function groupedMissingItems(){
     const q=normalizeText(state.missingSearch);
@@ -2005,15 +2007,15 @@ function openMember(id,preset=null){
   function missingResultsHtml(memberGroups){
     return memberGroups.length?memberGroups.map(group=>`
       <section class="missing-member-section">
-        <div class="missing-member-head" style="${memberCssVars(group.m)}">
+        <div class="missing-member-head" style="${esc(memberCssVars(group.m))}">
           <div><b>${esc(group.m.emoji)} ${esc(group.m.name)}</b>${isGraduated(group.m)?'<span class="mini-graduated">卒業</span>':''}</div>
-          <span>${group.items.reduce((s,x)=>s+x.positions.length,0)}種類</span>
+          <span>${num(group.items.reduce((s,x)=>s+x.positions.length,0))}種類</span>
         </div>
         <div class="missing-event-list">${group.items.map(x=>{const photo=itemPhotoHtml(group.m,x.e);return `
           <div class="item missing-event-item${photo?" has-set-photo":""}">
             <div class="item-title">${jumpButtonHtml(group.m,x.e)}${isNewEvent(x.e)?'<span class="inline-new">NEW</span>':''}${esc(eventLabel(x.e))}</div>
             <div class="item-meta">${esc(x.e.work)}｜${esc(x.e.category)}</div>
-            <div class="item-tags">${x.positions.map(p=>`<span class="pill missing-pill">${p.name}</span>`).join("")}${officialLinkHtml(x.e)}</div>${photo}
+            <div class="item-tags">${x.positions.map(p=>`<span class="pill missing-pill">${esc(p.name)}</span>`).join("")}${officialLinkHtml(x.e)}</div>${photo}
           </div>`}).join("")}
         </div>
       </section>`).join(""):'<div class="empty">条件に該当する未所持データはありません。</div>';
@@ -2078,7 +2080,7 @@ function openMember(id,preset=null){
     const selected=ordered.filter(m=>isOshi(m.id));
     const cards=ordered.map(m=>{
       const s=memberOshiStats(m),rank=oshiRank(m.id);
-      return `<div class="oshi-setting-card ${rank?`selected rank-${rank}`:""}" style="${memberCssVars(m)}">
+      return `<div class="oshi-setting-card ${rank?`selected rank-${esc(rank)}`:""}" style="${esc(memberCssVars(m))}">
         <div class="oshi-setting-main">
           <div class="oshi-setting-name">${memberAvatarMarkup(m,"oshi-setting-avatar")}<span class="oshi-setting-name-text"><b>${esc(m.name)}</b>${isGraduated(m)?'<span class="mini-graduated">卒業</span>':''}${oshiBadge(m)}</span></div>
           <select class="oshi-rank-select" data-member="${esc(m.id)}">
@@ -2088,16 +2090,16 @@ function openMember(id,preset=null){
             <option value="interest" ${rank==="interest"?"selected":""}>♡ 気になる</option>
           </select>
         </div>
-        <div class="oshi-mini-stats"><span><b>${s.rate}%</b>コンプ率</span><span><b>${s.missing}</b>未所持</span><span><b>${s.completeSets}</b>コンプセット</span></div>
-        <div class="member-rate-bar"><i style="width:${s.rate}%"></i></div>
+        <div class="oshi-mini-stats"><span><b>${num(s.rate)}%</b>コンプ率</span><span><b>${num(s.missing)}</b>未所持</span><span><b>${num(s.completeSets)}</b>コンプセット</span></div>
+        <div class="member-rate-bar"><i style="width:${num(s.rate)}%"></i></div>
       </div>`;
     }).join("");
     const focus=selected.map(m=>{
       const s=memberOshiStats(m),rank=OSHI_RANKS[oshiRank(m.id)];
-      return `<article class="oshi-focus-card ${s.rate===100?"complete-oshi":""}" style="${memberCssVars(m)}">
+      return `<article class="oshi-focus-card ${s.rate===100?"complete-oshi":""}" style="${esc(memberCssVars(m))}">
         ${s.rate===100?'<div class="oshi-celebrate">🎉 推しメンコンプリート！</div>':""}
-        <div class="oshi-focus-head">${memberAvatarMarkup(m,"oshi-focus-avatar")}<div><span>${rank.icon} ${rank.label}</span><h3>${esc(m.name)}</h3></div><b>${s.rate}%</b></div>
-        <div class="oshi-focus-stats"><span>所持 <b>${s.total}枚</b></span><span>未所持 <b>${s.missing}種</b></span><span>コンプ <b>${s.completeSets}セット</b></span></div>
+        <div class="oshi-focus-head">${memberAvatarMarkup(m,"oshi-focus-avatar")}<div><span>${esc(rank.icon)} ${esc(rank.label)}</span><h3>${esc(m.name)}</h3></div><b>${num(s.rate)}%</b></div>
+        <div class="oshi-focus-stats"><span>所持 <b>${num(s.total)}枚</b></span><span>未所持 <b>${num(s.missing)}種</b></span><span>コンプ <b>${num(s.completeSets)}セット</b></span></div>
         <div class="oshi-actions"><button data-missing="${esc(m.id)}">未所持を見る</button></div>
       </article>`;
     }).join("");
@@ -2177,7 +2179,7 @@ function openMember(id,preset=null){
     const status=EVENT_ADD_STATUS||{};
     const rows=[];
     if(status.error)rows.push(`<p class="add-status-error">⚠️ 追加データを読み込めませんでした：${esc(status.error)}</p>`);
-    else if(status.added||status.skipped)rows.push(`<p>追加データ：${status.added}件を反映${status.skipped?`／${status.skipped}件は形式が正しくないため未反映`:""}</p>`);
+    else if(status.added||status.skipped)rows.push(`<p>追加データ：${num(status.added)}件を反映${status.skipped?`／${num(status.skipped)}件は形式が正しくないため未反映`:""}</p>`);
     else rows.push(`<p>追加データ：なし（events-add.json は空です）</p>`);
     (status.reasons||[]).forEach(reason=>rows.push(`<p class="add-status-error">・${esc(reason)}</p>`));
     return rows.join("");
@@ -2198,6 +2200,8 @@ function openMember(id,preset=null){
         <div class="panel"><b>${graduated}</b><span>卒業メンバー</span></div>
       </div>
       <div class="panel about-notes">
+        <h3>Ver1.01.16（安全性の強化）</h3>
+        <p>画面に文字や数を出すすべての箇所で、決まった安全な出し方だけを使うようにしました。TOPの版番号が、起動の直後だけ古い番号で出ることがあったのを直しました。画面・使い方・登録済みのデータは変わりません。</p>
         <h3>Ver1.01.15（安全性の強化・不具合の修正）</h3>
         <p>Google Analytics（アクセス解析）を取り外し、外部との通信を無くしました。統計の「直筆あり」に「undefined」と出ていた欄を、「コンプセット」（全種類そろったセットの数）に直しました。更新ボタンを押した直後に、同じお知らせがもう一度出る不具合を直しました。登録済みのデータは変わりません。</p>
         <h3>Ver1.01.14（安全性・保存処理改善版）</h3>
@@ -2465,13 +2469,13 @@ function openMember(id,preset=null){
         pendingBackup=validateBackupPayload(payload);
         preview.innerHTML=`
           <div class="backup-preview-title">✅ バックアップを確認しました</div>
-          <div class="backup-preview-date">作成日時：${formatBackupDate(pendingBackup.exportedAt)}\n作成元：Ver ${esc(pendingBackup.sourceVersion)}\nデータ形式：Schema ${pendingBackup.schemaVersion}\nマスターデータ：${esc(pendingBackup.dataVersion)}</div>
+          <div class="backup-preview-date">作成日時：${esc(formatBackupDate(pendingBackup.exportedAt))}\n作成元：Ver ${esc(pendingBackup.sourceVersion)}\nデータ形式：Schema ${num(pendingBackup.schemaVersion)}\nマスターデータ：${esc(pendingBackup.dataVersion)}</div>
           <div class="backup-preview-counts">
             <span>所持 ${Object.keys(pendingBackup.counts).length}件</span>
             <span>直筆 ${Object.keys(pendingBackup.signs).length}件</span>
             <span>欲しい ${Object.keys(pendingBackup.wants).length}件</span><span>推し ${Object.keys(pendingBackup.oshis||{}).length}人</span>${pendingBackup.notes?`<span>メモ ${Object.keys(pendingBackup.notes).length}件</span>`:""}
           </div>
-          ${pendingBackup.unknownCount?`<div class="backup-preview-note">今のデータに無いセットの項目が${pendingBackup.unknownCount}件あります。消さずにそのまま保持します。</div>`:""}
+          ${pendingBackup.unknownCount?`<div class="backup-preview-note">今のデータに無いセットの項目が${num(pendingBackup.unknownCount)}件あります。消さずにそのまま保持します。</div>`:""}
           <button id="restoreBackupButton" class="primary-action">このバックアップを復元</button>`;
         preview.className="backup-preview valid";
         msg.textContent="内容に問題はありません。作成日時と件数を確認してから復元してください。";
@@ -2533,9 +2537,9 @@ function openMember(id,preset=null){
     $("backupPage").innerHTML=`
       <div class="page-head"><h2>💾 バックアップ・復元</h2><p>端末変更やブラウザデータ消去に備えて、定期的に保存してください</p></div>
       <div class="backup-summary">
-        <div><b>${s.counts}</b><span>所持データ</span></div>
-        <div><b>${s.notes}</b><span>カードのメモ</span></div>
-        <div><b>${s.oshis}</b><span>推し設定</span></div>
+        <div><b>${num(s.counts)}</b><span>所持データ</span></div>
+        <div><b>${num(s.notes)}</b><span>カードのメモ</span></div>
+        <div><b>${num(s.oshis)}</b><span>推し設定</span></div>
       </div>
       <div class="panel backup-panel">
         <div class="backup-icon">📤</div>
@@ -2566,8 +2570,8 @@ function openMember(id,preset=null){
       <div class="panel backup-panel">
         <div class="backup-icon">🕘</div>
         <h3>自動バックアップ履歴</h3>
-        <p>復元・全削除の直前に、現在の状態を端末内へ最大${APP_CONFIG.maxAutoBackups||3}件保存します。</p>
-        <div class="auto-backup-list">${getAutoBackups().length?getAutoBackups().map((item,index)=>`<div class="auto-backup-row"><div><b>${formatBackupDate(new Date(item.exportedAt))}</b><span>${esc(item.reason||"自動保存")}｜所持 ${Object.keys(item.data?.counts||{}).length}件</span></div><button data-restore-history="${index}">復元</button></div>`).join(""):'<div class="empty compact-empty">自動バックアップはまだありません。</div>'}</div>
+        <p>復元・全削除の直前に、現在の状態を端末内へ最大${num(APP_CONFIG.maxAutoBackups||3)}件保存します。</p>
+        <div class="auto-backup-list">${getAutoBackups().length?getAutoBackups().map((item,index)=>`<div class="auto-backup-row"><div><b>${esc(formatBackupDate(new Date(item.exportedAt)))}</b><span>${esc(item.reason||"自動保存")}｜所持 ${Object.keys(item.data?.counts||{}).length}件</span></div><button data-restore-history="${num(index)}">復元</button></div>`).join(""):'<div class="empty compact-empty">自動バックアップはまだありません。</div>'}</div>
         <div class="history-actions"><button id="saveHistoryNowButton" class="secondary-action">現在の状態を履歴へ保存</button>${getAutoBackups().length?'<button id="clearHistoryButton" class="text-danger-button">履歴を削除</button>':""}</div>
       </div>
       <div class="panel danger-panel">
@@ -3002,7 +3006,7 @@ function openMember(id,preset=null){
     }
     layout=normalizeEnclosedLayout(layout);
     $("enclosedLayoutType").value=layout.type;
-    $("enclosedLayoutCount").innerHTML=Array.from({length:ENCLOSED_MAX_SLOTS},(_,index)=>`<option value="${index+1}">${index+1}種</option>`).join("");
+    $("enclosedLayoutCount").innerHTML=Array.from({length:ENCLOSED_MAX_SLOTS},(_,index)=>`<option value="${num(index+1)}">${num(index+1)}種</option>`).join("");
     $("enclosedLayoutCount").value=String(layout.type==="ycf"?5:layout.count);
     syncEnclosedLayoutInputs();
     const titleList=$("enclosedTitleList");
@@ -3305,7 +3309,7 @@ function openMember(id,preset=null){
     applyMemberVars(b,m);
     b.style.borderColor=`color-mix(in srgb,${m.accent} 48%,white)`;
     const memberStats=statsFor([m]);
-    b.innerHTML=`${memberCardPhotoMarkup(m)}<div class="member-card-info-panel"><span class="name"><span class="name-emoji" aria-hidden="true">${esc(m.emoji)}</span><span>${esc(m.name)}</span></span><span class="member-card-meta"><span>所持 ${memberTotal(m.id)}枚</span><i></i><span>コンプ率 ${memberStats.rate}%</span></span></div>`;
+    b.innerHTML=`${memberCardPhotoMarkup(m)}<div class="member-card-info-panel"><span class="name"><span class="name-emoji" aria-hidden="true">${esc(m.emoji)}</span><span>${esc(m.name)}</span></span><span class="member-card-meta"><span>所持 ${memberTotal(m.id)}枚</span><i></i><span>コンプ率 ${num(memberStats.rate)}%</span></span></div>`;
     b.onclick=()=>openMember(m.id);
     return b;
   }
@@ -4386,11 +4390,12 @@ loadAppData().catch(error => {
         <div class="fatal-error-icon">${offline?"📴":"⚠️"}</div>
         <h1>${offline?"オフラインデータがありません":"データを読み込めませんでした"}</h1>
         <p>${offline?"最初の1回は通信できる状態でアプリを開いてください。":"通信状態とブラウザの端末内保存設定を確認し、もう一度読み込んでください。旧データは上書きしていません。"}</p>
-        <details><summary>詳しい情報</summary><code>${String(error.message||error).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}</code></details>
+        <details><summary>詳しい情報</summary><code></code></details>
         <button id="fatalReloadButton">もう一度読み込む</button>
         <a href="./">TOPへ戻る</a>
       </div>
     </main>`;
+  document.querySelector(".fatal-error code").textContent=String(error.message||error);
   document.getElementById("fatalReloadButton")?.addEventListener("click",()=>location.reload());
   if(error.code==="MIGRATED_DATA_MISSING"){
     const button=document.createElement("button");button.type="button";button.textContent="バックアップから復元するための空の保存領域を作る";

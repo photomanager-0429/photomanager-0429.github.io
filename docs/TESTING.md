@@ -54,8 +54,9 @@ PM_ROOT=dist npm run test:e2e   # 公開物（npm run build の出力）に対�
 | ファイル | 内容 |
 |---|---|
 | `tests/static/csp.test.mjs` | CSP の主要ディレクティブ固定（緩和の検出）、外部のホスト0件、インラインスクリプト・`on*=` 属性なし、外部のスクリプト・画像なし、アクセス解析の名残なし（第5回） |
-| `tests/security/browser-security.test.mjs` | CSP の実効（インライン・eval・`new Function`・文字列 `setTimeout`・インラインハンドラの拒否）、外部通信の許可リスト、悪意ある追加データ／メモによる XSS・プロトタイプ汚染、バックアップ件数上限、Service Worker のキャッシュ対象制限 |
-| `tests/scripts/scripts.test.mjs`（一部） | `security-scan` が `eval` / `new Function` / `document.write` / `outerHTML` / インラインハンドラ属性、未エスケープの `innerHTML` 増加を検出できること |
+| `tests/security/browser-security.test.mjs` | CSP の実効（インライン・eval・`new Function`・文字列 `setTimeout`・インラインハンドラの拒否）、外部通信の許可リスト、悪意ある追加データ／メモ／マスターデータ・設定・履歴の全項目による XSS・プロトタイプ汚染、起動できなかった時の画面、バックアップ件数上限、Service Worker のキャッシュ対象制限 |
+| `tests/scripts/html-output.test.mjs` | HTML の出力の検査（第6回）: 値の出どころを変数・関数・引数・配列までたどり、安全だと確かめられないものを必ず報告すること。`esc()`・`num()`・公式サイトの URL の確認は、文字列の中の空白1つの違いも別の実装とみなすこと。HTML を入れる別の書き方（角括弧・`srcdoc` 属性・取り出して使う書き方・分割代入など）を禁止すること（fix1〜fix3・156 件） |
+| `tests/scripts/scripts.test.mjs`（一部） | `security-scan` が `eval` / `new Function` / `document.write` / `outerHTML` / HTML を入れる別の書き方 / インラインハンドラ属性、`esc()` を通していない出力を検出し、基準の書き換えやコメントでの無効化（`eslint-disable` など）では合格しないこと |
 
 ### マスターデータ・開発スクリプト
 | ファイル | 内容 |

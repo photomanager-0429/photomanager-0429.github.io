@@ -1,0 +1,9 @@
+更新しました: data/config.json, manifest.webmanifest, package.json, index.html, service-worker.js, js/bootstrap.js, js/app.js
+基準を更新しました: 21ファイル（rollback17）→ tests/fixtures/runtime-baseline.json
+check exit=0 
+lint exit=0 
+typecheck exit=0 
+build exit=0 
+test:unit exit=0 
+test:static exit=0 ℹ pass 232 ℹ fail 0 
+test:security exit=0 ℹ pass 9 ℹ fail 0 

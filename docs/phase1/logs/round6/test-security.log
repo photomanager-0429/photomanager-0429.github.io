@@ -1,0 +1,25 @@
+
+> equal-love-photo-manager@1.1.16 test:security
+> node --test --test-concurrency=2 --test-timeout=240000 --test-reporter=spec "tests/security/**/*.test.mjs"
+
+✔ CSP の実効: ページ内のスクリプトから見て、インライン実行・eval・インラインハンドラが拒否される (1082.47491ms)
+✔ 外部通信: 主要画面を一通り操作しても、外部のホストへの通信を1件も試みない (5384.343196ms)
+  [観測] 悪意ある追加データ適用後の表示セット数(検索「2099」): 3 / 表示文字列: "2099年 3セット 年を選ぶ ▾ 2099年 <img src=x onerror=\"window.__pwned=1\"><script>window._ XSS検証 <img src=x onerror=\"window.__pwned=1\"><script>window.__"
+✔ XSS: events-add.json の悪意ある値を画面に出しても、実行・要素注入されない (2965.704874ms)
+✔ XSS: メモ・推し等のユーザー入力に HTML を保存しても、再表示で実行・要素注入されない (2939.005388ms)
+✔ バックアップの容量制限: 上限を超える件数は拒否し、既存データを変えない (911.687887ms)
+✔ キャッシュ管理: 許可外のレスポンス（HTML・エラー・未知のパス）は Service Worker にキャッシュされない (1034.466284ms)
+✔ XSS: members.json の名前に HTML があっても、文字として表示され実行されない (3787.884882ms)
+  [観測] emoji に <img> を入れた場合: 要素生成=0件, 実行=なし
+✔ XSS: members.json の emoji に HTML があっても、スクリプトは実行されない（CSP が最後の防御） (3809.188457ms)
+✔ XSS（KI-004）: members.json の emoji・名前に HTML があっても、どの画面でも要素が生成されず、文字として表示される (9179.894533ms)
+✔ XSS（R-02）: マスターデータ・設定・端末の保存データの、文字でない項目（色・種類・件数・履歴）に HTML があっても、どの画面でも要素が生成されない (6942.559423ms)
+✔ 起動できなかった時の画面: 原因の文字に HTML があっても、文字として表示される (250.699282ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38747.393848

@@ -78,7 +78,7 @@
 | 変更の内容と理由 | |
 | 基準の更新（`docs/baseline-changes.json` の追記） | 更新したファイルと理由。無ければ「なし」 |
 | E2E（Chromium・ソースと dist） | 成功・失敗・todo の件数 |
-| E2E（WebKit・CI） | 成功・失敗の件数（PR の CI の「E2E・WebKit」。Service Worker・オフラインは対象外） |
+| E2E（WebKit・CI） | 成功・失敗の件数（PR の CI の「E2E・WebKit」。オフラインは対象外） |
 | 第三者監査（公開前） | 点数・条件・指摘への対応 |
 | 反映の照合（C2） | 監査済みの全体 ZIP の一覧の要約・ツリー番号、ブランチの ZIP と全体 ZIP の照合結果、head・base・CI の仮のマージコミットの番号、マージ後の main の照合結果 |
 | 公開（Actions の Deploy） | 実行番号・コミット・結果。deploy ジョブのログで「配信直前の公開版との比較」と「配信する公開物の照合」が OK であること |

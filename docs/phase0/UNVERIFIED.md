@@ -1,6 +1,6 @@
 # 未検証事項
 
-最終更新: 2026-12-27（Phase 1 第5回。U-12・U-41 を解消し、U-44・U-45 を追加）
+最終更新: 2026-12-27（Phase 1 第6回 fix3。U-04・U-16 を更新し、U-36・U-44・U-45 を解消、U-46 を追加）
 
 前回: 2026-12-26（Phase 1 第3回 fix1。U-39・U-40 に、PR の CI の試行と第三者監査の確認の結果を追記）
 
@@ -14,7 +14,7 @@
 | U-01 | ~~`package-lock.json` が無い~~ → **解消**（2026-12-01）: 利用者が生成したロックで、GitHub 上の CI（`npm ci --ignore-scripts`）が成功。構造は第三者監査（ChatGPT）が確認 | — | — |
 | U-02 | ~~GitHub Actions 上での CI 実行~~ → **解消**（2026-12-01）: PR #131 で CI 2 ジョブ・CodeQL が緑（利用者が画面で確認。当方は直接見ていない） | — | — |
 | U-03 | ~~actions のコミットSHA固定~~ → **解消**: すべて完全なコミットSHAで固定し、r7 から許可リスト（名前とSHAの組）で強制。公式リリースとの一致は U-19・U-28 | — | — |
-| U-04 | **実機**（iPhone Safari・ホーム画面のPWA・Android Chrome・デスクトップ Safari / Firefox / Edge） | Chromium（ヘッドレス・Linux）のみ。WebKit/Gecko は未実行 | `DEVICE_CHECKS.md` |
+| U-04 | **実機**（iPhone Safari・ホーム画面のPWA・Android Chrome・デスクトップ Safari / Firefox / Edge） | 自動の試験は、Chromium（Linux）と、CI の WebKit（Linux・一部の機能。R-09）。Gecko は未実行。iPhone の Safari とホーム画面のアプリは、公開のたびに利用者が確かめている（最後は 1.01.15・2026-12-27）。Android・デスクトップの Safari / Firefox / Edge は未確認 | `DEVICE_CHECKS.md` |
 | U-05 | **実際の旧版データからの移行**。移行テストの旧データは、`js/storage.js` の旧キーと検証条件から再構築した固定データ | 旧版ビルドの実データを持っていない | 旧版を使っていた端末で更新し、`DEVICE_CHECKS.md` D-05 |
 | U-06 | 実際の容量不足（`QuotaExceededError`）・ストレージ消去（Safari の自動削除、プライベートブラウズ）。保存失敗は `IDBObjectStore.put` を失敗させて**模擬** | 実環境で再現できない | 実機で容量を逼迫させる／プライベートブラウズで確認 |
 | U-07 | **本番ホスティング**（GitHub Pages）での Service Worker 更新・CDN キャッシュ・HTTPヘッダー。更新テストは、一時ディレクトリに作った版 1.01.99 の複製をローカルサーバーで配信して実施 | 本番へ接続していない | 検証用同一オリジンへのデプロイ（`RELEASE_CHECKLIST.md` D） |
@@ -26,7 +26,7 @@
 | U-13 | アクセシビリティ（読み上げ・コントラスト）、視覚的な退行（スクリーンショット比較） | 範囲外 | 実機確認・次フェーズ |
 | U-14 | macOS / Windows での開発手順 | Linux のみで検証 | — |
 | U-15 | 複数タブの同時操作の厳密な競合（同時刻の書き込みの順序保証）。Chromium で 5+5 回の同時操作が失われないことと、反映を確認。他ブラウザの `BroadcastChannel` 挙動は未確認 | — | `DEVICE_CHECKS.md` D-04 |
-| U-16 | ESLint の `innerHTML` 分類（自作ルール）の**正確さ**。「esc() 経由」と判定した箇所の `esc()` の実装は、既存の単体テストと E2E（悪意ある文字列の表示）の範囲でのみ確認 | 静的解析の限界 | コードレビュー |
+| U-16 | HTML の出力の検査（自作のルール）の**正確さ**。第6回で、値の出どころをたどる検査に作り替えた。第三者監査（P1-R6-M01〜M03）で、実装の比べ方・URL と数の確かめ方・ほかの書き方の見逃しが見つかり、fix1〜fix3 で直した。確かめたこと: 安全な例と危ない例の試験（`tests/scripts/html-output.test.mjs`・156 件）、検査を弱める 84 件の改変、アプリの `esc()`・`num()` を1つずつ外した 171 通りの改変で、全部を捕まえた | 静的解析の限界（R-02 の「残り」）。試験は、思いついた書き方しか確かめられない | 第三者監査・コードレビュー |
 | U-17 | テストの間欠失敗が無いこと。最終構成では、ソース/`dist` の E2E を計 8 回以上連続実行して失敗なし（途中の間欠失敗（3回）は原因をテスト側の即時読み取りと特定し修正済み。`TEST_RESULTS.md` 4） | 回数が有限 | CI で継続観測 |
 | U-18 | `tests/fixtures/legacy-v13.zip`（旧版アプリ一式）は、ChatGPT の Phase 0 一式から取り込んだもの。**配布済みの v1.01.13 そのものかは独立に確認できていない**（SHA-256 `759b240b…ed2a5` を固定し、改変は検出できるが真正性は不明） | 旧版の配布物の原本が手元に無い | 公開リポジトリの旧タグから取得した ZIP と SHA-256 を照合 |
 | U-19 | CI の Actions は**コミット SHA で固定済み**（checkout v4.2.2 / setup-node v4.4.0 / upload-artifact v4.6.2）。ただし SHA がそれぞれの公式リリースと一致するかは、**接続できる環境で未照合**（ChatGPT 版と同じ値を採用） | 作業環境から GitHub へ接続できない | 各アクションのリリースページでコミットを確認 |
@@ -48,6 +48,7 @@
 | U-34 | 未公開の追加との比較（1A-2）・デプロイの状態の記録（1A-3）を実際の GitHub で確かめたのは、**正常系だけ**（2026-12-07・作り直した Phase 1 第1回 PR の CI。実際の比較 API と PR のマージ結果のコミットで、範囲 2 件・未公開の追加 0 件・エラー0）。消失・衣装名の変更・behind・404・上限などの異常系は、模擬 API の試験でだけ確かめている | 実際の衣装データで事故を起こすことになるため、実地では試さない | 異常系は模擬 API の試験（`tests/scripts/published.test.mjs`）で継続して確かめる |
 | U-35 | ~~公開用ワークフローの3ジョブ構成（Phase 1A-4）を実際の GitHub で動かしていない~~ → **ほぼ解消**（2026-12-16・利用者が貼ったログと画面で確認。当方は直接見ていない）。① build ジョブの出力が test・deploy ジョブに渡ること、② 一意の名前（`github-pages-<run_id>-<run_attempt>`）で配信できること、③ 公開物の一覧 API の応答がそろっていること、⑥ deploy ジョブを `node` で直接実行して動くことは、**Deploy #5**（同期修正 PR のマージ後・コミット 98f3b29）で確認: `node scripts/check-artifact.mjs` が、公開物 `github-pages-49603122966-1`（ID 16910246404・実行 49603122966）がちょうど1件で、実行・コミットが一致すると判定し、配信に成功。④ deploy ジョブの中の公開版との比較が、自分の実行中のデプロイを飛ばして配信中の版と比べることは、**Deploy #4**（PR #136 のマージ後）で確認: GraphQL の2回の問い合わせでデプロイ 139 件を読み切り、実行中の自分のデプロイ（8574062042）を飛ばして、配信中のデプロイ（8330361637）を比較先にした（最新の状態が success のほかのデプロイは 0 件）。Deploy #4 の deploy ジョブは、反映の取りこぼしのため fix1 の版（npm 経由・名前 `github-pages`）だった（`docs/phase1/PROGRESS.md`「第2回のインシデント」）。**残り**: ⑤「Re-run all jobs」の後も、新しい試行の名前で公開できること | 再実行が必要になる失敗がまだ起きていない | 再実行が必要になったときに、deploy ジョブのログで公開物の名前（試行番号）と照合の結果を確かめる |
 | U-36 | **WebKit の E2E（Phase 1A-5）は、作業環境では一度も動かしていない**（WebKit を取得できないため）。GitHub の CI（`ci.yml` の `e2e`）でだけ動く。最初の実行で失敗した場合は、同じ PR の上で直す（利用者の了承済み・2026-12-07）。**1回目の CI（2026-12-07）**: 全件が「アプリの初期化が完了しませんでした」で失敗。原因は、WebKit が 127.0.0.1 にも CSP の `upgrade-insecure-requests` を適用し、スクリプトの読み込みを https に書き換えたためと推定（WebKit Bug 250776。ログに読み込み失敗の詳細が出ないため推定）。WebKit のときだけテスト用サーバーがこの1語を外す修正と、失敗時にページの記録（例外・コンソール・読み込み失敗）をエラーに添える修正を入れた。**2回目（fix1・2026-12-08）の PR の CI で成功**（E2E のジョブ「E2E・セキュリティ回帰（dist を対象）」が成功。WebKit のステップは失敗を無視しない設定なので、WebKit の E2E も成功している。件数はログ未確認）。Linux の WebKit で動くことを確かめたもので、iOS Safari での確認の代わりにはならない（R-09）。**fix2 の CI でも成功（51 秒）。fix3 の CI で1回失敗**: バックアップの復元の試験で、復元後の再読み込みと Service Worker の更新確認が重なり、受け止められていない例外（KI-008）がページに出た。WebKit では既定で Service Worker の登録を止める修正を入れた（fix3b）。修正後の結果は未確認 | WebKit を取得できない | PR の CI の「E2E・WebKit」の結果 |
+| U-36 結果 | **解消**: 第3回からは Playwright 公式イメージの中で動かし、第5回で KI-008 を直して Service Worker も有効に戻した。第5回 fix1 と第6回の PR の CI で、WebKit の E2E 28 件がすべて成功（todo 0・利用者が貼ったログ） | — | — |
 | U-37 | **ロールバックの E2E（Phase 1A-6）と KI-007 は、作業環境の Chromium（ヘッドレス・Linux）でだけ確かめた**。iPhone の Safari・ホーム画面の PWA で、更新バナーが2回出るか、2回押して落ち着くかは未確認 | 実機が無い | 次のリリースの公開後の確認（DEVICE_CHECKS D-09） |
 | U-38 | **git のツリー番号での照合は、GitHub 側の値とまだ比べていない**（第3回）。`scripts/repo-manifest.mjs` のツリー番号は、手元の `git write-tree` と一致することを試験で確かめた（固定の例と、手元の git）。main（98f3b29）の Download ZIP から計算した番号は `2188dbc5fd642576579e884c8ef2467c031db689`。GitHub の API（`/repos/photomanager-0429/photomanager-0429.github.io/commits/98f3b29…` の `commit.tree.sha`）と一致すれば、ZIP を取ってこなくても照合できる見込み | 作業環境から GitHub の API に接続できない | 第3回の PR で、ブランチの ZIP の照合と、API のツリー番号の両方を記録し、同じ結論になることを確かめる（RELEASE_CHECKLIST C2 の【試行】） |
 | U-39 | **Action の SHA と、Playwright のイメージの digest は、当方の環境から GitHub・Microsoft のレジストリに直接つないで確かめていない**（第3回）。checkout v6.0.3 `df4cb1c069e1874edd31b4311f1884172cec0e10`・setup-node v6.4.0 `48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e`・upload-artifact v7.0.1 `043fb46d1a93c77aae656e7c1c64a875d1fc6a0a`・upload-pages-artifact v5.0.0 `fc324d3547104276b827a68afc52ff2a11cc49c9`・deploy-pages v5.0.0 `cd2ce8fcbc39b97be8ca5fce6e763baed58fa128` は、公開されている他のリポジトリの更新の記録（Dependabot・Renovate の PR と、GitHub のリポジトリの写し）で、2か所以上一致したもの（checkout・upload-pages-artifact・deploy-pages は、短い番号と長い番号の組で確認）。イメージ `mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27` の digest は、2つのリポジトリが v1.63.0-noble の digest として記録していたもの | 作業環境から外へ接続できない | マージの前に、利用者か第三者監査が、`https://api.github.com/repos/actions/<名前>/commits/<タグ>` の `sha` が上の値と一致することを確かめる（5つ）。digest は、CI の「Initialize containers」のログに出る値と照らす。違う digest や存在しない digest なら、取得で失敗する（fail closed）。版の違うイメージなら、ブラウザが見つからずに E2E が失敗する |
@@ -63,4 +64,7 @@
 | U-43 追記 | **コードの PR では確認**（2026-12-27）: 第4回の PR の CI で、「変更 37 ファイル・対象外（data/events-add.json を変えない PR）」で合格した（利用者が貼ったログ）。残り: 衣装の追加としての合格 | — | 最初の本物の衣装追加の PR |
 | U-44 | **WebKit で Service Worker を有効にした E2E**（第5回）を、作業環境では動かしていない。登録・制御・キャッシュ、再読み込みを続けたときの例外（KI-008）、更新のお知らせ（KI-007）の試験を `tests/webkit/service-worker.test.mjs` に加え、ほかの WebKit の E2E も Service Worker を有効にした | 作業環境に WebKit が無い | 第5回の PR の CI |
 | U-44 追記 | **第5回の PR の CI で確認**（2026-12-27）: WebKit の E2E 27 件がすべて成功（利用者が貼ったログ）。Service Worker の登録・制御、KI-007・KI-008 を含む。fix1 で、初めて開いたままのタブの更新（P1-R5-M01）の試験を1件加えた | 作業環境に WebKit が無い（加えた試験の手順は、Chromium で動かして確かめた） | fix1 の PR の CI |
+| U-44 結果 | **解消**（2026-12-27）: 第5回 fix1 の PR の CI で、WebKit の E2E 28 件がすべて成功した（todo 0・利用者が貼ったログ）。第三者監査も解消と認めた | — | — |
 | U-45 | **iPhone での Ver.1.01.14 → 1.01.15 の更新**（第5回）。作業環境の Chromium では、公開中の版の dist から今回の dist への更新で、お知らせが1回・保存データが同じ・オフラインで起動・外部通信0件を確かめた（ログ `docs/phase1/logs/round5/upgrade-from-1.01.14.log`） | 実機が必要 | 公開後に、`docs/phase0/DEVICE_CHECKS.md` の D-01〜D-03・D-06・D-08・D-09 |
+| U-45 結果 | **解消**（2026-12-27）: 利用者が iPhone で 1.01.14 → 1.01.15 に更新し、問題が無いことと、お知らせが1回だけだったことを確かめた | — | — |
+| U-46 | **iPhone での Ver.1.01.15 → 1.01.16 の更新**（第6回）。作業環境の Chromium では、1.01.15 の dist から今回の dist への更新で、お知らせが1回・保存データが同じ・オフラインで起動することを確かめた | 実機が必要 | 公開後に、Safari とホーム画面のアプリで確かめる |

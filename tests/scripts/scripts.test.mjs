@@ -17,7 +17,7 @@ function copyApp() {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(root, rel), path.join(dir, rel));
   }
-  for (const rel of ['package.json', 'CHANGELOG.md']) if (fs.existsSync(path.join(root, rel))) fs.copyFileSync(path.join(root, rel), path.join(dir, rel));
+  for (const rel of ['package.json', 'package-lock.json', 'CHANGELOG.md']) if (fs.existsSync(path.join(root, rel))) fs.copyFileSync(path.join(root, rel), path.join(dir, rel));
   return dir;
 }
 /** @param {string} script @param {string[]} args */
@@ -53,6 +53,69 @@ test('version: CACHE_NAME が版と食い違うと失敗する（旧キャッシ
   });
 });
 
+test('version: TOP の版番号の初期表示（versionLabel）が古いまま・無い・2つあると失敗する（P1-R5-L02）', () => {
+  /** @type {[string, (t: string) => string, RegExp][]} */
+  const cases = [
+    ['古い', (t) => t.replace(/(id="versionLabel"[^>]*>Ver )[^<]*/, '$11.01.14'), /初期表示\(1\.01\.14\) が .* と不一致/],
+    ['無い', (t) => t.replace('id="versionLabel"', 'id="otherLabel"'), /1つではありません（0箇所/],
+    ['2つ', (t) => t.replace(/<div id="versionLabel".*<\/div>/, '$&$&'), /1つではありません（2箇所/],
+  ];
+  for (const [name, change, expected] of cases) {
+    const dir = copyApp();
+    withDir(dir, () => {
+      edit(dir, 'index.html', change);
+      const r = run('version.mjs', ['check', '--root', dir]);
+      assert.equal(r.code, 1, `${name}: ${r.out}`);
+      assert.match(r.out, expected, name);
+    });
+  }
+});
+
+test('version: write で必ず直る項目（初期表示・package.json・package-lock.json）が古くても、write は止まらず直す。ほかの不整合があれば止まる', () => {
+  const dir = copyApp();
+  withDir(dir, () => {
+    const current = JSON.parse(fs.readFileSync(path.join(dir, 'data/config.json'), 'utf8')).version;
+    const breakAll = () => {
+      edit(dir, 'index.html', (t) => t.replace(/(id="versionLabel"[^>]*>Ver )[^<]*/, '$11.01.14'));
+      edit(dir, 'package.json', (t) => t.replace(/("version": ")[^"]+/, '$11.1.14'));
+      edit(dir, 'package-lock.json', (t) => t.replace(/("version": ")[^"]+/, '$11.1.14'));
+    };
+    const lockVersions = () => { const lock = JSON.parse(fs.readFileSync(path.join(dir, 'package-lock.json'), 'utf8')); return [lock.version, lock.packages[''].version]; };
+    breakAll();
+    assert.equal(run('version.mjs', ['check', '--root', dir]).code, 1);
+    // 同じ版番号でも直す
+    const same = run('version.mjs', ['write', current, '--root', dir]);
+    assert.equal(same.code, 0, same.out);
+    assert.match(same.out, /index\.html/);
+    assert.match(same.out, /package-lock\.json/);
+    assert.equal(run('version.mjs', ['check', '--root', dir]).code, 0);
+    assert.match(run('version.mjs', ['write', current, '--root', dir]).out, /直すところはありません/);
+    // 新しい版番号
+    breakAll();
+    assert.equal(run('version.mjs', ['write', '1.01.99', '--root', dir]).code, 0);
+    assert.equal(run('version.mjs', ['check', '--root', dir]).code, 0);
+    assert.deepEqual(lockVersions(), ['1.1.99', '1.1.99']);
+    // 依存パッケージの版は変えない
+    const [before, after] = [root, dir].map((d) => JSON.parse(fs.readFileSync(path.join(d, 'package-lock.json'), 'utf8')).packages);
+    delete before['']; delete after[''];
+    assert.deepEqual(after, before);
+    edit(dir, 'service-worker.js', (t) => t.replace(/public-v\d+/, 'public-v1'));
+    assert.equal(run('version.mjs', ['write', '1.02.00', '--root', dir]).code, 1);
+  });
+});
+
+test('version: package-lock.json の版（2か所のどちらでも）が違うと検査で見つける', () => {
+  for (const pattern of [/("version": ")[^"]+/, /("": \{\s*"name": "[^"]+",\s*"version": ")[^"]+/]) {
+    const dir = copyApp();
+    withDir(dir, () => {
+      edit(dir, 'package-lock.json', (t) => t.replace(pattern, '$11.1.1'));
+      const r = run('version.mjs', ['check', '--root', dir]);
+      assert.equal(r.code, 1);
+      assert.match(r.out, /package-lock\.json/);
+    });
+  }
+});
+
 test('version: write で全箇所が一括更新され、再チェックが通る（元の版には影響しない）', () => {
   const original = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
   const dir = copyApp();
@@ -60,6 +123,7 @@ test('version: write で全箇所が一括更新され、再チェックが通�
     const w = run('version.mjs', ['write', '1.01.99', '--root', dir]);
     assert.equal(w.code, 0, w.out);
     assert.equal(run('version.mjs', ['check', '--root', dir]).code, 0);
+    assert.match(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /id="versionLabel"[^>]*>Ver 1\.01\.99</);
     assert.match(fs.readFileSync(path.join(dir, 'service-worker.js'), 'utf8'), /public-v10199/);
     assert.match(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /app\.js\?v=1\.01\.99/);
     assert.doesNotMatch(original, /public-v10199/, '試験の前提: 元の版が 1.01.99 ではない');
@@ -161,31 +225,72 @@ test('security-scan: 現行ツリーは基準内', () => {
   assert.equal(r.code, 0, r.out);
 });
 
-test('security-scan: eval・document.write・outerHTML・インラインハンドラ属性の追加を検出する', () => {
-  for (const snippet of ['eval("1")', 'new Function("1")', 'document.write("x")', 'el.outerHTML = x', 'el.setAttribute("onclick","x()")']) {
+test('security-scan: eval・document.write・outerHTML・HTML を入れる別の書き方・インラインハンドラ属性の追加を検出する', () => {
+  for (const snippet of ['eval("1")', 'new Function("1")', 'document.write("x")', 'el.outerHTML = x', 'el["outerHTML"] = x', 'el.srcdoc = x', 'Object.assign(el, { innerHTML: x })', 'el.setHTMLUnsafe(x)', 'new DOMParser().parseFromString(x, "text/html")', 'el.insertAdjacentHTML.call(el, "beforeend", x)', 'el.setAttribute("onclick","x()")']) {
     const dir = copyApp();
     withDir(dir, () => {
       edit(dir, 'js/rules.js', (t) => `${t}\n;(function(el,x){${snippet}})(null,1);\n`);
       const r = run('security-scan.mjs', ['--root', dir]);
       assert.equal(r.code, 1, `${snippet} を検出できない（終了コード ${r.code}）\n${r.out}`);
-      assert.match(r.out, /ERROR/, r.out);
+      assert.match(r.out, /ERROR 禁止構文/, r.out);
     });
   }
 });
 
-test('security-scan: 未エスケープの可能性がある innerHTML 補間の増加を検出し、esc() 経由は許容する', () => {
+test('security-scan: コメントで検査を止める・緩める書き方は効かない（P1-R6-M03）', () => {
+  const unsafe = 'document.body.innerHTML=location.hash;document.body["setHTMLUnsafe"](location.hash);eval("1");';
+  const tricks = [
+    `/* eslint-disable */\n${unsafe}\n/* eslint-enable */`,
+    `/* eslint-disable pm/html-output, pm/forbidden-api, no-eval */\n${unsafe}`,
+    `/* eslint pm/html-output: "off", pm/forbidden-api: "off", no-eval: "off", no-restricted-syntax: "off" */\n${unsafe}`,
+    `// eslint-disable-next-line\n${unsafe}`,
+    `${unsafe} // eslint-disable-line`,
+    `/* global String:writable */\n${unsafe}`,
+  ];
+  for (const code of tricks) {
+    const dir = copyApp();
+    withDir(dir, () => {
+      edit(dir, 'js/rules.js', (t) => `${code}\n${t}`);
+      const r = run('security-scan.mjs', ['--root', dir]);
+      assert.equal(r.code, 1, `見逃した: ${code}\n${r.out}`);
+      assert.match(r.out, /データをそのまま差し込んでいる/, code);
+      assert.match(r.out, /SECURITY:setHTMLUnsafe/, code);
+      assert.match(r.out, /no-eval/, code);
+    });
+  }
+});
+
+test('security-scan: アプリの esc()・URL の確認を弱めると失敗する（P1-R6-M01・M02）', () => {
+  for (const [from, to] of [['.replaceAll("<","&lt;")', '.replaceAll("< ","&lt;")'], ['return url.href;', 'return value;'], ['"store.plusmember.jp"]', '"store.plusmember.jp","evil.example"]']]) {
+    const dir = copyApp();
+    withDir(dir, () => {
+      edit(dir, 'js/app.js', (t) => t.replace(from, to));
+      const r = run('security-scan.mjs', ['--root', dir]);
+      assert.equal(r.code, 1, `${from} → ${to} を見逃した\n${r.out}`);
+    });
+  }
+});
+
+test('security-scan: esc() を通していない HTML の出力が1件でもあれば失敗する。基準を書き換えても許されない', () => {
   const dir = copyApp();
   withDir(dir, () => {
-    edit(dir, 'js/rules.js', (t) => `${t}\n;(function(el,userText){el.innerHTML = "<b>" + userText + "</b>";})(null,"");\n`);
+    edit(dir, 'js/app.js', (t) => t.replace('<b>${esc(m.name)}</b>', '<b>${m.name}</b>'));
     const r = run('security-scan.mjs', ['--root', dir]);
-    assert.equal(r.code, 1, `増加を検出できない（終了コード ${r.code}）\n${r.out}`);
-    assert.match(r.out, /innerHTML/, r.out);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /js\/app\.js:\d+ データをそのまま差し込んでいる: m\.name/, r.out);
   });
-  const dir2 = copyApp();
-  withDir(dir2, () => {
-    edit(dir2, 'js/rules.js', (t) => `${t}\n;(function(el,userText,esc){el.innerHTML = \`<b>\${esc(userText)}</b>\`;})(null,"",String);\n`);
-    const r = run('security-scan.mjs', ['--root', dir2]);
-    assert.equal(r.code, 0, r.out);
+  // 基準ファイルの「許す件数」は 0 で固定
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-secbase-'));
+  withDir(copy, () => {
+    for (const name of ['scripts', 'js', 'tools', 'tests', 'service-worker.js', 'package.json']) fs.cpSync(path.join(REPO_ROOT, name), path.join(copy, name), { recursive: true });
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(copy, 'node_modules'));
+    const file = path.join(copy, 'tests', 'fixtures', 'security-baseline.json');
+    const scan = () => spawnSync(process.execPath, [path.join(copy, 'scripts', 'security-scan.mjs')], { cwd: copy, encoding: 'utf8' });
+    assert.equal(scan().status, 0, scan().stdout + scan().stderr);
+    fs.writeFileSync(file, JSON.stringify({ counts: { unproven: 1 } }));
+    assert.equal(scan().status, 1);
+    fs.rmSync(file);
+    assert.equal(scan().status, 1);
   });
 });
 

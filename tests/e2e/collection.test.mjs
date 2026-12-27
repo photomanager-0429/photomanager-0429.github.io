@@ -40,6 +40,16 @@ async function waitSaved(page, key, expected) {
   assert.equal(last, expected, `保存値が ${expected} に収束しなかった`);
 }
 
+/**
+ * 使い方の案内（初めて一覧を開いた 0.7 秒後に1回だけ出る）が出終わるまで待つ。
+ * 案内は取り消しの帯と同じ場所を上書きするので、取り消しと同時に出ると「取り消しました」が消える（KI-010。枚数は正しい）。
+ * 利用者の普段の操作（案内は最初の1回だけ）と同じ状態にしてから、取り消しを確かめる。
+ * @param {import('playwright').Page} page
+ */
+async function waitSlotHint(page) {
+  await pollPage(page, () => /長押しで、1枚減らせます/.test(document.querySelector('.undo-snack-text b')?.textContent || ''), { message: '使い方の案内が出ない' });
+}
+
 /** 現役メンバー1名と、そのメンバーが対象になる先頭セットを選ぶ。 */
 function pick() {
   const data = loadMasterData(env.root);
@@ -69,6 +79,7 @@ test('削除（−）と取り消し: 1枚減らし、↶取り消すで元の�
   const { page, pageErrors } = await openApp(s);
   const { member, event } = pick();
   await openMemberByName(page, member.name);
+  await waitSlotHint(page);
   const target = slot(page, event.id, 'chuu');
   await target.row.scrollIntoViewIfNeeded();
   for (let i = 0; i < 3; i++) await target.plus.click();
@@ -131,6 +142,7 @@ test('連続した−→取り消しを繰り返しても枚数が増減しす�
   const { page } = await openApp(s);
   const { member, event } = pick();
   await openMemberByName(page, member.name);
+  await waitSlotHint(page);
   const target = slot(page, event.id, 'yori');
   await target.row.scrollIntoViewIfNeeded();
   for (let i = 0; i < 5; i++) await target.plus.click();
