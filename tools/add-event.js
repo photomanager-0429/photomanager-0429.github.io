@@ -1,9 +1,10 @@
 "use strict";
 /*
   生写真セット 追加ツール（管理用・Ver1.01.02）
-  - ../data/events.json（マスター）と ../data/events-add.json（追加分）を読み込み
+  - 最初にグループを選ぶ（./add-event.html?group=…。開いた後は変わらない）。＝LOVE は ../data/、ほかは ../data/<グループ>/ を使う
+  - events.json（マスター）と events-add.json（追加分）を読み込み
   - 入力内容から id / sort / period / officialName を自動生成
-  - data/events-add.json の全文を作り、コピー・保存できるようにする
+  - events-add.json の全文を作り、コピー・保存できるようにする
   ブラウザ内だけで動き、外部への送信は一切しない。
 */
 (function () {
@@ -23,8 +24,13 @@
   const MONTHS = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"];
   const ORDINAL_SUFFIX = ["", "-Ⅱ", "-Ⅲ", "-Ⅳ", "-Ⅴ", "-Ⅵ", "-Ⅶ", "-Ⅷ"];
-  const ALLOWED_HOSTS = ["equal-love.jp", "sp.equal-love.jp", "store.plusmember.jp"];
-  const STORE_KEY = "equal-love-photo-add-tool-v1";
+  const ALLOWED_HOSTS = ["equal-love.jp", "sp.equal-love.jp", "store.plusmember.jp", "not-equal-me.jp", "nearly-equal-joy.jp"];
+  // 開いたグループ。選んでいない・知らない名前なら空のままで、選ぶ画面だけを出す（＝LOVE とみなして続けない）
+  const GROUP = PhotoGroups.fromSearch(location.search).id;
+  const GROUP_NAME = GROUP ? PhotoGroups.get(GROUP).name : "";
+  const ID_PREFIX = GROUP ? PhotoGroups.get(GROUP).prefix : "";
+  const DATA_PATH = GROUP ? PhotoGroups.dataFolder(GROUP).slice(2) : ""; // リポジトリの中の場所（data/ など）
+  const STORE_KEY = GROUP ? PhotoGroups.storageName("equal-love-photo-add-tool-v1", GROUP) : "";
   // 5種セットの構成。yori / chuu / hiki はアプリ共通の目印なので、そのまま使う
   const FIVE_POSITIONS = [
     {id: "yori", name: "ヨリ1", group: "yori"},
@@ -87,7 +93,7 @@
   function loadDrafts() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-      state.drafts = Array.isArray(saved.drafts) ? saved.drafts : [];
+      state.drafts = (Array.isArray(saved.drafts) ? saved.drafts : []).filter(entry => entry && PhotoGroups.owns(GROUP, entry.id));
       state.repo = cleanText(saved.repo, 120) || DEFAULT_REPO;
       state.branch = cleanText(saved.branch, 60) || DEFAULT_BRANCH;
     } catch (error) {
@@ -103,7 +109,7 @@
     return /[a-z]/.test(slug) ? slug : "";
   }
   function countInMonth(year, month) {
-    const prefix = `${year}-${pad2(month)}`;
+    const prefix = `${ID_PREFIX}${year}-${pad2(month)}`;
     const period = `${year}.${MONTHS[month - 1]}`;
     const ids = usedIds();
     let count = 0;
@@ -127,13 +133,13 @@
     let period;
     let officialName;
     if (category === "通常") {
-      id = `${year}-${pad2(month)}-${pad2(ordinal)}`;
+      id = `${ID_PREFIX}${year}-${pad2(month)}-${pad2(ordinal)}`;
       period = `${year}.${MONTHS[month - 1]}${suffix}`;
       officialName = `${year} ${MONTHS[month - 1]}${suffix} 生写真セット(${work || "衣装名"})`;
     } else {
       const base = asciiSlug(label) || (category === "コラボ" ? "collaboration" : "event");
       const head = category === "コラボ" && !base.startsWith("collaboration")
-        ? `${year}-collaboration-${base}` : `${year}-${base}`;
+        ? `${ID_PREFIX}${year}-collaboration-${base}` : `${ID_PREFIX}${year}-${base}`;
       id = head;
       let serial = 2;
       while (taken.has(id) && serial < 40) id = `${head}-${pad2(serial++)}`;
@@ -187,11 +193,12 @@
   }
   async function loadData() {
     const [events, members, additions] = await Promise.all([
-      fetchJson("../data/events.json"),
-      fetchJson("../data/members.json"),
-      fetchJson("../data/events-add.json").catch(() => null)
+      fetchJson(`../${DATA_PATH}events.json`),
+      fetchJson(`../${DATA_PATH}members.json`),
+      fetchJson(`../${DATA_PATH}events-add.json`).catch(() => null)
     ]);
     if (!Array.isArray(events) || !Array.isArray(members)) throw new Error("マスターデータの形式が正しくありません");
+    PhotoGroups.assertOwns(GROUP, ...events.concat(members).map(item => item && item.id));
     state.master = events;
     state.members = members;
     const list = Array.isArray(additions) ? additions
@@ -341,6 +348,9 @@
     if (!PhotoRules.eventId(id)) {
       return showMessage("addMessage", "idは英数字で始まる3〜40文字（英数字・ハイフン・ピリオド・単独のアンダースコア）にしてください。", false);
     }
+    if (!PhotoGroups.owns(GROUP, id)) {
+      return showMessage("addMessage", ID_PREFIX ? `${GROUP_NAME}のidは「${ID_PREFIX}」で始めてください。` : `このidはほかのグループのものです。${GROUP_NAME}では使えません。`, false);
+    }
     if (usedIds().has(id)) {
       return showMessage("addMessage", `idが重複しています（${id}）。「自動で作った値を手で直す」からidを変更してください。`, false);
     }
@@ -455,7 +465,7 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showMessage("outputMessage", "events-add.json を保存しました。GitHubの data フォルダへアップロードしてください。", true);
+    showMessage("outputMessage", `events-add.json を保存しました。GitHubの ${DATA_PATH} フォルダへアップロードしてください（${GROUP_NAME}用）。`, true);
   }
   function openGithub() {
     const repo = cleanText($("repoInput").value, 120) || state.repo;
@@ -463,7 +473,7 @@
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
       return showMessage("outputMessage", "リポジトリを「owner/repo」の形で入力してください。", false);
     }
-    window.open(`https://github.com/${repo}/edit/${branch}/data/events-add.json`, "_blank", "noopener");
+    window.open(`https://github.com/${repo}/edit/${branch}/${DATA_PATH}events-add.json`, "_blank", "noopener");
   }
 
   /* ---------- 起動 ---------- */
@@ -504,7 +514,26 @@
     });
   }
 
+  function setupGroup() {
+    const box = $("groupChoices");
+    PhotoGroups.published.forEach(id => {
+      const link = document.createElement("a");
+      link.href = `./add-event.html?group=${id}`;
+      link.dataset.group = id;
+      link.textContent = PhotoGroups.get(id).name;
+      if (id === GROUP) link.setAttribute("aria-current", "page");
+      box.appendChild(link);
+    });
+    $("groupNote").textContent = GROUP
+      ? `${GROUP_NAME}の衣装を追加します。作るファイル：${DATA_PATH}events-add.json`
+      : "先に、衣装を追加するグループを選んでください。";
+    $("toolBody").hidden = !GROUP;
+    document.querySelectorAll("[data-group-path]").forEach(node => { node.textContent = `${DATA_PATH}events-add.json`; });
+  }
+
   async function start() {
+    setupGroup();
+    if (!GROUP) { $("jsStatus").hidden = true; return; }
     loadDrafts();
     setupForm();
     $("jsStatus").hidden = true;

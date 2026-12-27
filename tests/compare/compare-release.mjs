@@ -5,14 +5,16 @@
  *
  * - 違いが出た画面・保存データは、その場所と前後の文字を出して、終了コード 1 で終わる。
  * - 版番号と、バージョン情報の一番新しい項目だけは、版ごとに違うので比べない。日時は決まった文字に置き換えて比べる。
+ * - 決めた変更は tests/compare/decided.mjs に1つずつ書く。書いていない違いは、すべて「違う」と出る。
  * - CI では動かさない（前の版の公開物が要るため）。内部の作りを変える時に、手元で動かす。
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { launch, openApp, openBackupPage, openMemberByName, readSnapshot, writeSnapshot, waitReady, keyOf, slot, pollPage } from '../helpers/app.mjs';
+import { HOME, launch, openApp, openBackupPage, openMemberByName, readSnapshot, writeSnapshot, waitReady, keyOf, slot, pollPage } from '../helpers/app.mjs';
 import { loadMasterData, positionIdsOf } from '../../scripts/lib/master-data.mjs';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
 import { makePng } from '../helpers/png.mjs';
+import { applyDecided } from './decided.mjs';
 
 const [oldArg, newArg] = process.argv.slice(2);
 if (!oldArg) {
@@ -37,7 +39,7 @@ const backup = { app: 'equal-love-photo-manager', backupVersion: 2, schemaVersio
 /** 版番号・日時・一番新しい更新履歴だけを、決まった文字に置き換える。 @param {string} text */
 const settle = (text) => text
   .replace(/<div class="panel about-notes">[\s\S]*?<h3>Ver1\.01\.15/, 'NOTES')
-  .replace(/1\.01\.1[67]/g, 'V')
+  .replace(/1\.0(?:1\.1[67]|2\.00)/g, 'V')
   .replace(/20\d\d-\d\d-\d\dT[\d:.]+Z/g, (m) => (m === EXPORTED ? m : 'TIME'));
 
 /** 画面の HTML。読み込む js の数は版で違うので、<script src> と、その後ろの改行は除く（ページの中で動く） */
@@ -123,7 +125,7 @@ async function tour(root) {
   out['確認の文'] = settle(dialogs.join('\n')).replace(/20\d\d\/\d\d\/\d\d \d\d:\d\d/g, 'TIME');
 
   const bad = await env.newSession(); env.server.override('/data/members.json', { status: 500, headers: {}, body: '' });
-  const broken = await bad.context.newPage(); await broken.goto(`${env.server.origin}/`); await broken.waitForTimeout(2500);
+  const broken = await bad.context.newPage(); await broken.goto(`${env.server.origin}${HOME}`); await broken.waitForTimeout(2500);
   out['画面 起動できない時'] = await broken.evaluate(() => document.querySelector('main.fatal-error')?.outerHTML || 'なし');
   env.server.clearOverride('/data/members.json');
   assert.deepEqual(pageErrors, []);
@@ -149,6 +151,10 @@ async function readEverything() {
 }
 
 const [before, after] = [await tour(OLD), await tour(NEW)];
+const save = process.env.PM_COMPARE_SAVE; // 違いを調べる時だけ、比べる前の文字を残す
+if (save) (await import('node:fs')).writeFileSync(save, JSON.stringify([before, after]));
+// 決めた変更（tests/compare/decided.mjs）を、新しい版の文字から取り除く。1回も当てはまらない決まりが残っていたら失敗にする
+const unused = applyDecided(before, after);
 let different = 0;
 for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
   const [x, y] = [before[name] ?? '', after[name] ?? ''];
@@ -160,4 +166,5 @@ for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
 }
 const kinds = Object.keys(before);
 console.log(`比べたもの ${kinds.length}（画面 ${kinds.filter((k) => k.startsWith('画面')).length}・保存データほか ${kinds.filter((k) => !k.startsWith('画面')).length}）・合計 ${Object.values(before).reduce((t, x) => t + x.length, 0)} 文字・違い ${different}`);
-process.exitCode = different ? 1 : 0;
+if (unused.length) console.log(`一度も当てはまらなかった「決めた変更」: ${unused.join('・')}`);
+process.exitCode = different || unused.length ? 1 : 0;

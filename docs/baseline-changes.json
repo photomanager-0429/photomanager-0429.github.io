@@ -70,6 +70,24 @@
       "files": {
         "tests/fixtures/runtime-baseline.json": "19cdbf5bfbee3131d54ff54d066ea24f8627369c5745cadc5c0112ad0f4f1a21"
       }
+    },
+    {
+      "date": "2026-12-28",
+      "version": "1.02.00",
+      "reason": "Phase 3 第2回（Ver.1.02.00）: ≠ME・≒JOY に対応。一覧（data/not-equal-me/・data/nearly-equal-joy/）、3グループを選ぶ画面（js/top.js）、グループ別の画面・まとめたバックアップ・追加ツールのグループの選択を加えた。＝LOVE の衣装データ・ID・保存キーは変えていない（master-baseline.json も同じ）。≠ME・≒JOY の基準は、第三者監査に合格した一覧（173 セット・86 セット）から作った",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "fef85dfc48704cb0b1b6a0b3fb4c4ff889e32ac69c43bd20929391fdf3054f3e",
+        "tests/fixtures/master-baseline.not-equal-me.json": "4779ed6e43a51106de946038882d0d48f979a7c1a7675af69743508433ccfdb0",
+        "tests/fixtures/master-baseline.nearly-equal-joy.json": "ebe8a280d240344aa6f39a27e58c3f07b1389edba1cdd4ec6a51f3056a5b5628"
+      }
+    },
+    {
+      "date": "2026-12-28",
+      "version": "1.02.00",
+      "reason": "Phase 3 第2回 fix1（第三者監査 P3-R2-M01〜M03・L02）: バックアップの書き出しと復元の確認（js/app.js）、旧版の記録が残っている時の区別（js/storage.js・js/top.js）を直した。1.02.00 はまだ公開していないので、版番号は変えない",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "368f9e6ff03e9cf9b44cf5895c780fee9336261de57a2f52e2e7eadab5cd1772"
+      }
     }
   ]
 }

@@ -3,7 +3,7 @@
  * 基準ファイルの更新記録の検査（Phase 1A-7。docs/phase0/RESIDUAL_RISKS.md R-11）。
  *   node scripts/check-baselines.mjs [--root <dir>]
  *
- * 基準ファイル（tests/fixtures/ の4つ）を更新すると、検査はその変更を「正しい状態」として受け入れる。
+ * 基準ファイル（tests/fixtures/ の6つ）を更新すると、検査はその変更を「正しい状態」として受け入れる。
  * つまり、基準の更新は変更の承認にあたる。そこで、更新のたびに docs/baseline-changes.json に
  * 日付・版・理由と、更新後の SHA-256 を書くことを必須にする。記録と一致しない基準（記録のない更新）は失敗にする。
  *
@@ -23,6 +23,8 @@ export const RECORD_FILE = 'docs/baseline-changes.json';
 export const TRACKED = Object.freeze([
   'tests/fixtures/runtime-baseline.json',
   'tests/fixtures/master-baseline.json',
+  'tests/fixtures/master-baseline.not-equal-me.json',
+  'tests/fixtures/master-baseline.nearly-equal-joy.json',
   'tests/fixtures/security-baseline.json',
   'tests/fixtures/typecheck-baseline.json',
 ]);

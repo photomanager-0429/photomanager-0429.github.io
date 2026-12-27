@@ -3,12 +3,14 @@
 (() => {
   "use strict";
   const DEFAULT_ID="equal-love";
+  // published: 画面で使えるか。止める時は false にする（記録もデータのファイルも消さない）
+  // since: 初めて公開した版。一度付けたら、公開を止めても消さない・変えない（公開済みの ID を守る検査が使う）
   const GROUPS=Object.freeze([
-    Object.freeze({id:DEFAULT_ID,name:"＝LOVE",prefix:"",published:true}),
-    Object.freeze({id:"not-equal-me",name:"≠ME",prefix:"nme-",published:false}),
-    Object.freeze({id:"nearly-equal-joy",name:"≒JOY",prefix:"njy-",published:false})
+    Object.freeze({id:DEFAULT_ID,name:"＝LOVE",kana:"イコールラブ",mark:"💗",prefix:"",published:true,since:"1.00.00"}),
+    Object.freeze({id:"not-equal-me",name:"≠ME",kana:"ノットイコールミー",mark:"💎",prefix:"nme-",published:true,since:"1.02.00"}),
+    Object.freeze({id:"nearly-equal-joy",name:"≒JOY",kana:"ニアリーイコールジョイ",mark:"👑",prefix:"njy-",published:true,since:"1.02.00"})
   ]);
-  /** @type {Map<string, {id: string, name: string, prefix: string, published: boolean}>} */
+  /** @type {Map<string, {id: string, name: string, kana: string, mark: string, prefix: string, published: boolean, since: string}>} */
   const byId=new Map(GROUPS.map(group=>[group.id,group]));
   const prefixes=GROUPS.map(group=>group.prefix).filter(Boolean);
   function has(id){return typeof id==="string"&&byId.has(id);}
@@ -28,11 +30,15 @@
     const group=get(groupId);
     return group.id===DEFAULT_ID?base:`${base}:${group.id}`;
   }
+  // 衣装・追加分・メンバーのファイルの場所。＝LOVE は今までの data/ のまま
+  function dataFolder(groupId){return get(groupId).id===DEFAULT_ID?"./data/":`./data/${groupId}/`;}
+  // 別のグループの ID が混ざっていたら止める（写真を書く前など、保存の入口の手前で使う）
+  function assertOwns(groupId,...values){if(!values.every(value=>owns(groupId,value)))throw new Error("別のグループのデータが混ざっています。中止しました。");}
   // 開いたアドレスの ?group= を読む。指定が無ければ requested は false。決まった名前と一字一句同じ1つだけを認める
   function fromSearch(search){
     const values=new URLSearchParams(search).getAll("group");
     if(!values.length)return {requested:false,id:""};
     return {requested:true,id:values.length===1&&has(values[0])&&get(values[0]).published?values[0]:""};
   }
-  window.PhotoGroups=Object.freeze({DEFAULT_ID,ids:Object.freeze(GROUPS.map(group=>group.id)),has,get,owns,storageName,fromSearch});
+  window.PhotoGroups=Object.freeze({DEFAULT_ID,ids:Object.freeze(GROUPS.map(group=>group.id)),published:Object.freeze(GROUPS.filter(group=>group.published).map(group=>group.id)),has,get,owns,assertOwns,storageName,dataFolder,fromSearch});
 })();

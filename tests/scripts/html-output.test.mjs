@@ -140,7 +140,7 @@ test('P1-R6-M02: 公式サイトの URL の確認は、関数・許可するサ�
     ['条件を弱める', (c) => c.replace('"https:" ||', '"https:" &&')],
     ['確かめた後に元の値を返す', (c) => c.replace('return url.href;', 'return value;')],
     ['失敗したとき元の値を返す', (c) => c.replace('catch (error) {\n    return "";', 'catch (error) {\n    return value;')],
-    ['許可するサイトを増やす', (c) => c.replace('"store.plusmember.jp"]', '"store.plusmember.jp", "evil.example"]')],
+    ['許可するサイトを増やす', (c) => c.replace('"nearly-equal-joy.jp"]', '"nearly-equal-joy.jp", "evil.example"]')],
     ['許可するサイトをあとから足す', (c) => `${c}\nOFFICIAL_LINK_HOSTS.add(user.host);`],
     ['確かめずに控える', (c) => c.replace('derived.officialUrl=safeOfficialUrl(event.officialUrl)', 'derived.officialUrl=event.officialUrl')],
     ['控えをほかで書き換える', (c) => `${c}\neventDerived(user).officialUrl=user.a;`],

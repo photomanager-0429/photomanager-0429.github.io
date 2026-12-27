@@ -1,0 +1,857 @@
+{
+  "generatedFrom": "nearly-equal-joy のデータ（Ver.1.01.17）",
+  "events": {
+    "njy-0001": {
+      "sort": 1,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-ozawa-aimi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0002": {
+      "sort": 2,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-ozawa-aimi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0003": {
+      "sort": 3,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-ozawa-aimi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0004": {
+      "sort": 4,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0005": {
+      "sort": 5,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0006": {
+      "sort": 6,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0007": {
+      "sort": 7,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0008": {
+      "sort": 8,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0009": {
+      "sort": 9,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0010": {
+      "sort": 10,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0011": {
+      "sort": 11,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0012": {
+      "sort": 12,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [],
+      "source": "events.json"
+    },
+    "njy-0013": {
+      "sort": 13,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0014": {
+      "sort": 14,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0015": {
+      "sort": 15,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0016": {
+      "sort": 16,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0017": {
+      "sort": 17,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0018": {
+      "sort": 18,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0019": {
+      "sort": 19,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0020": {
+      "sort": 20,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0021": {
+      "sort": 21,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0022": {
+      "sort": 22,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0023": {
+      "sort": 23,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0024": {
+      "sort": 24,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0025": {
+      "sort": 25,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0026": {
+      "sort": 26,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0027": {
+      "sort": 27,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0028": {
+      "sort": 28,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0029": {
+      "sort": 29,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0030": {
+      "sort": 30,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0031": {
+      "sort": 31,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0032": {
+      "sort": 32,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-onishi-aoi"
+      ],
+      "source": "events.json"
+    },
+    "njy-0033": {
+      "sort": 33,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0034": {
+      "sort": 34,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0035": {
+      "sort": 35,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0036": {
+      "sort": 36,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0037": {
+      "sort": 37,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0038": {
+      "sort": 38,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0039": {
+      "sort": 39,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0040": {
+      "sort": 40,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0188": {
+      "sort": 41,
+      "category": "コラボ",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0041": {
+      "sort": 42,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0162": {
+      "sort": 43,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0042": {
+      "sort": 44,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0043": {
+      "sort": 45,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0163": {
+      "sort": 46,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0044": {
+      "sort": 47,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0045": {
+      "sort": 48,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0046": {
+      "sort": 49,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0047": {
+      "sort": 50,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0189": {
+      "sort": 51,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0048": {
+      "sort": 52,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0049": {
+      "sort": 53,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0050": {
+      "sort": 54,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0051": {
+      "sort": 55,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0052": {
+      "sort": 56,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0164": {
+      "sort": 57,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0053": {
+      "sort": 58,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0054": {
+      "sort": 59,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0055": {
+      "sort": 60,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0056": {
+      "sort": 61,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0190": {
+      "sort": 62,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0057": {
+      "sort": 63,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0058": {
+      "sort": 64,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0059": {
+      "sort": 65,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0060": {
+      "sort": 66,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0166": {
+      "sort": 67,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0061": {
+      "sort": 68,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0062": {
+      "sort": 69,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0063": {
+      "sort": 70,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0064": {
+      "sort": 71,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0065": {
+      "sort": 72,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0066": {
+      "sort": 73,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0067": {
+      "sort": 74,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0068": {
+      "sort": 75,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0069": {
+      "sort": 76,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0167": {
+      "sort": 77,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0070": {
+      "sort": 78,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0071": {
+      "sort": 79,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0072": {
+      "sort": 80,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-yamano-arisu"
+      ],
+      "source": "events.json"
+    },
+    "njy-0073": {
+      "sort": 81,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0074": {
+      "sort": 82,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-yamano-arisu"
+      ],
+      "source": "events.json"
+    },
+    "njy-0075": {
+      "sort": 83,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-yamano-arisu"
+      ],
+      "source": "events.json"
+    },
+    "njy-0076": {
+      "sort": 84,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka",
+        "njy-yamano-arisu"
+      ],
+      "source": "events.json"
+    },
+    "njy-0191": {
+      "sort": 86,
+      "category": "通常",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    },
+    "njy-0192": {
+      "sort": 87,
+      "category": "イベント",
+      "positions": null,
+      "excludeMemberIds": [
+        "njy-fukuyama-moeka"
+      ],
+      "source": "events.json"
+    }
+  },
+  "members": {
+    "njy-aida-jurii": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-amano-konoa": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-ichihara-ayumi": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-esumi-renon": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-oshida-mitsuki": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-onishi-aoi": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-ozawa-aimi": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-takahashi-mai": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-fujisawa-riko": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-murayama-yuuka": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-yamada-momoka": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-yamano-arisu": {
+      "status": "active",
+      "maxSort": null,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    },
+    "njy-fukuyama-moeka": {
+      "status": "graduated",
+      "maxSort": 12,
+      "includeEventIds": [],
+      "excludeEventIds": []
+    }
+  },
+  "positions": [
+    "yori",
+    "chuu",
+    "hiki"
+  ]
+}

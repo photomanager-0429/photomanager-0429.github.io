@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
-import { ADDITIONS, ADDITION_FILES, MASTER, checkScope, parseRawDiff } from '../../scripts/check-pr-scope.mjs';
+import { publishAll } from '../helpers/app.mjs';
+import { ADDITIONS, ADDITION_FILES, MASTER, checkScope, compareVersions, parseRawDiff } from '../../scripts/check-pr-scope.mjs';
 
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-pr-scope.mjs');
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
@@ -168,4 +169,107 @@ test('pr-scope: git の差分の形が想定と違えば例外にする', () => 
     assert.throws(() => parseRawDiff(bad), /git の差分/, JSON.stringify(bad));
   }
   assert.equal(checkScope([]).kind, 'other');
+});
+
+// ---- 第2回（2-2）: グループ別の追加と、B〜E の組み合わせ
+const NME = 'data/not-equal-me';
+const NJY = 'data/nearly-equal-joy';
+const GROUPS_NOW = publishAll(fs.readFileSync(path.join(REPO_ROOT, 'js/groups.js'), 'utf8'));
+/** まだ公開していない（since が無い）ときの定義 */
+const GROUPS_BEFORE = GROUPS_NOW.replaceAll('published:true,since:"1.02.00"', 'published:false');
+assert.notEqual(GROUPS_NOW, GROUPS_BEFORE);
+const conf = (/** @type {string} */ version) => JSON.stringify({ version });
+/** @param {'before'|'after'} state main が、新しいグループの公開の前か後か @param {(d: string) => void} change */
+function checkGroups(state, change) {
+  const published = state === 'after';
+  return check((d) => {
+    // pullRequest の「base」の後に main 側の土台を足す（PR の差に入れないため、main にも同じ内容を先に置く）
+    git(d, 'checkout', '-q', 'main');
+    write(d, 'js/groups.js', published ? GROUPS_NOW : GROUPS_BEFORE);
+    write(d, 'data/config.json', conf('1.02.00'));
+    write(d, 'data/members.json', '[]\n');
+    if (published) for (const g of [NME, NJY]) for (const f of ['events.json', 'members.json', 'events-add.json']) write(d, `${g}/${f}`, '{"events": []}\n');
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'groups');
+    git(d, 'checkout', '-q', 'pr'); git(d, 'merge', '-q', '--ff-only', 'main');
+    change(d);
+  });
+}
+const introduce = (/** @type {string} */ d, /** @type {string} */ g, add = '{"events": []}\n') => { write(d, `${g}/events.json`, '[]\n'); write(d, `${g}/members.json`, '[]\n'); write(d, `${g}/events-add.json`, add); };
+
+test('pr-scope（種類 A）: ≠ME・≒JOY の追加も1つのグループだけなら合格。2つのグループ・マスター・コードを混ぜると止める', () => {
+  const add = (/** @type {string} */ d, /** @type {string} */ f) => write(d, f, '{"events": [1]}\n');
+  const good = checkGroups('after', (d) => { add(d, `${NME}/events-add.json`); write(d, 'docs/data-corrections.json', 'x\n'); });
+  assert.equal(good.code, 0, good.out);
+  assert.match(good.out, /種類: 衣装の追加/);
+  /** @type {[string, (d: string) => void, RegExp][]} */
+  const cases = [
+    ['2つのグループ', (d) => { add(d, `${NME}/events-add.json`); add(d, `${NJY}/events-add.json`); }, /2つ以上のグループの衣装の追加は、同じ PR にできません/],
+    ['＝LOVE と ≠ME', (d) => { add(d, ADDITIONS); add(d, `${NME}/events-add.json`); }, /2つ以上のグループの衣装の追加/],
+    ['同じグループのマスター', (d) => { add(d, `${NME}/events-add.json`); add(d, `${NME}/events.json`); }, /not-equal-me\/events\.json（マスター）は、同じ PR で変えられません/],
+    ['別のグループのマスター', (d) => { add(d, `${NME}/events-add.json`); add(d, MASTER); }, /data\/events\.json（マスター）は、同じ PR/],
+    ['メンバー', (d) => { add(d, `${NME}/events-add.json`); add(d, `${NME}/members.json`); }, /一緒に変えられないファイル/],
+    ['コード', (d) => { add(d, `${NME}/events-add.json`); write(d, 'js/app.js', 'x\n'); }, /一緒に変えられないファイル/],
+    ['追加データの削除', (d) => fs.rmSync(path.join(d, `${NME}/events-add.json`)), /状態 D/],
+  ];
+  for (const [label, change, pattern] of cases) {
+    const r = checkGroups('after', change);
+    assert.equal(r.code, 1, `${label}: ${r.out}`);
+    assert.match(r.out, pattern, label);
+  }
+});
+
+test('pr-scope（種類 B・C・E）: まだ公開していないグループの一覧と空の追加データを、コード・公開の開始と一緒に足せる。中身入り・一覧の不足は止める', () => {
+  const start = (/** @type {string} */ d) => { write(d, 'js/groups.js', GROUPS_NOW); write(d, 'data/config.json', conf('1.03.00')); write(d, 'js/app.js', 'x\n'); };
+  const good = checkGroups('before', (d) => { introduce(d, NME); introduce(d, NJY); start(d); });
+  assert.equal(good.code, 0, good.out);
+  assert.match(good.out, /種類: 一覧・グループの設定の変更/);
+  /** @type {['before'|'after', string, (d: string) => void, RegExp][]} */
+  const cases = [
+    ['before', '中身入り', (d) => { introduce(d, NME, '{"events": [{"id": "nme-x"}]}\n'); start(d); }, /空（"events": \[\]）で足してください/],
+    ['before', '壊れた JSON', (d) => { introduce(d, NME, '{'); start(d); }, /空（"events": \[\]）で足してください/],
+    ['before', '一覧が無い', (d) => { introduce(d, NME); fs.rmSync(path.join(d, `${NME}/events.json`)); start(d); }, /events\.json が、.* と一緒に足されていません/],
+    ['before', '追加データが無い', (d) => { introduce(d, NME); fs.rmSync(path.join(d, `${NME}/events-add.json`)); start(d); }, /空の追加データと一緒に足してください/],
+    ['before', '知らないグループ', (d) => introduce(d, 'data/other-group'), /js\/groups\.js に無いグループ/],
+    ['before', '＝LOVE の衣装の追加を混ぜる', (d) => { introduce(d, NME); start(d); write(d, ADDITIONS, 'x\n'); }, /2つ以上のグループの衣装の追加/],
+    ['before', '版番号を上げない', (d) => { introduce(d, NME); write(d, 'js/groups.js', GROUPS_NOW); }, /版番号（data\/config\.json）を上げてください/],
+  ];
+  for (const [state, label, change, pattern] of cases) {
+    const r = checkGroups(state, change);
+    assert.equal(r.code, 1, `${label}: ${r.out}`);
+    assert.match(r.out, pattern, label);
+  }
+});
+
+test('pr-scope（種類 C・D）: 公開の停止・一覧の訂正は版番号と一緒なら合格。since の削除・一覧の削除・2グループの訂正は止める', () => {
+  const up = (/** @type {string} */ d) => write(d, 'data/config.json', conf('1.02.01'));
+  const stop = GROUPS_NOW.replace('prefix:"nme-",published:true', 'prefix:"nme-",published:false');
+  for (const change of [(/** @type {string} */ d) => { write(d, 'js/groups.js', stop); up(d); }, (/** @type {string} */ d) => { write(d, `${NME}/members.json`, '[1]\n'); up(d); }, (/** @type {string} */ d) => { write(d, 'data/members.json', '[1]\n'); write(d, 'js/app.js', 'x\n'); up(d); }]) {
+    const r = checkGroups('after', change);
+    assert.equal(r.code, 0, r.out);
+  }
+  /** @type {[string, (d: string) => void, RegExp][]} */
+  const cases = [
+    ['停止・版番号なし', (d) => write(d, 'js/groups.js', stop), /版番号/],
+    ['停止・版番号を下げる（P3-R2-M04）', (d) => { write(d, 'js/groups.js', stop); write(d, 'data/config.json', conf('1.01.99')); }, /版番号.*1\.02\.00 → 1\.01\.99/],
+    ['訂正・版番号なし', (d) => write(d, `${NME}/events.json`, '[1]\n'), /版番号/],
+    ['since の削除', (d) => { write(d, 'js/groups.js', GROUPS_BEFORE); up(d); }, /「not-equal-me」の since（初めて公開した版）は、消す・変えることができません/],
+    ['since の変更', (d) => { write(d, 'js/groups.js', GROUPS_NOW.replace('prefix:"nme-",published:true,since:"1.02.00"', 'prefix:"nme-",published:true,since:"1.02.01"')); up(d); }, /1\.02\.00 → 1\.02\.01/],
+    ['一覧の削除', (d) => { fs.rmSync(path.join(d, `${NME}/events.json`)); up(d); }, /一覧のファイルは、消したり/],
+    ['2グループの訂正', (d) => { write(d, `${NME}/members.json`, '[1]\n'); write(d, 'data/members.json', '[1]\n'); up(d); }, /2つ以上のグループの一覧の訂正/],
+  ];
+  for (const [label, change, pattern] of cases) {
+    const r = checkGroups('after', change);
+    assert.equal(r.code, 1, `${label}: ${r.out}`);
+    assert.match(r.out, pattern, label);
+  }
+  // 定義を読めない形に変えたら、合格にせず止める
+  const broken = checkGroups('after', (d) => write(d, 'js/groups.js', 'x\n'));
+  assert.equal(broken.code, 2, broken.out);
+});
+
+test('pr-scope（P3-R2-M04）: 版番号は数字として比べ、同じ・減少を区別する。形が違えば止める', () => {
+  for (const [a, b, sign] of /** @type {[string, string, number][]} */ ([['1.02.01', '1.02.00', 1], ['1.02.00', '1.02.01', -1], ['1.02.00', '1.02.00', 0], ['10.00.00', '9.99.99', 1], ['1.10.00', '1.09.99', 1], ['1.01.99', '1.02.00', -1]])) assert.equal(Math.sign(compareVersions(a, b)), sign, `${a} と ${b}`);
+  for (const bad of ['1.2.0', '1.02', '', 'undefined', '1.02.00-rc', '1.02.00\n']) assert.throws(() => compareVersions(bad, '1.02.00'), /版番号を読めません/, bad);
+  const unreadable = checkGroups('after', (d) => { write(d, `${NME}/members.json`, '[1]\n'); write(d, 'data/config.json', '{}'); });
+  assert.equal(unreadable.code, 2, unreadable.out);
 });

@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { REPO_ROOT, resolveRoot, report } from './lib/paths.mjs';
 import { collectPublicFiles } from './build-dist.mjs';
 import { verifyRuntime } from './verify-runtime.mjs';
-import { validateMasterData, readBaseline } from './lib/master-data.mjs';
+import { validateAllGroups } from './lib/master-data.mjs';
 
 const sha256 = (/** @type {string} */ file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -50,7 +50,7 @@ export function verifyDist(root, dist) {
   try {
     const runtime = verifyRuntime(dist);
     errors.push(...runtime.errors.map((m) => `dist: ${m}`));
-    const master = validateMasterData(dist, { baseline: readBaseline(dist, path.join(REPO_ROOT, 'tests', 'fixtures', 'master-baseline.json')) });
+    const master = validateAllGroups(dist, path.join(REPO_ROOT, 'tests', 'fixtures'));
     errors.push(...master.errors.map((m) => `dist: ${m}`));
   } catch (error) {
     errors.push(`dist の検査中に異常が発生しました（失敗扱い）: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);

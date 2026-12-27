@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * グループ別の記録とバックアップ形式3（Phase 2 第1回・Ver.1.01.17）。
- * この版で画面に出るのは ＝LOVE だけ。≠ME・≒JOY の記録は、3グループ対応の版で使った後に戻した時などに端末へ残っているもの。
+ * グループ別の記録とバックアップ形式3（Phase 2 第1回・Ver.1.01.17。第2回・Ver.1.02.00 で、通常の書き出しを形式3・3グループにした）。
+ * ここでは ＝LOVE の画面から確かめる。≠ME・≒JOY の画面の操作は three-groups.test.mjs。
  * tests/fixtures/release-1.01.16.zip は、公開した 1.01.16 の公開物（要約 adb006358f5f…a45802）。
  */
 import { test, before, after } from 'node:test';
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, openApp, openBackupPage, openMemberByName, readSnapshot, writeSnapshot, keyOf, slot, waitReady, pollPage } from '../helpers/app.mjs';
+import { launch, openApp, openBackupPage, openMemberByName, readSnapshot, writeSnapshot, keyOf, slot, waitReady, waitTop, pollPage } from '../helpers/app.mjs';
 import { extractZip } from '../helpers/zip.mjs';
 import { REPO_ROOT } from '../../scripts/lib/paths.mjs';
 import { loadMasterData } from '../../scripts/lib/master-data.mjs';
@@ -106,13 +106,15 @@ async function start(love = {}, rest = {}) {
 }
 const BOTH = () => ({ [ME]: other('nme-', 3), [JOY]: other('njy-', 5) });
 
-test('＝LOVE だけの時は、今までと同じ画面。書き出しは形式2で、保存済みになるのも ＝LOVE だけ', async () => {
+test('＝LOVE だけを使っている時の書き出しは、＝LOVE だけの形式3。保存済みになるのも ＝LOVE だけ', async () => {
   const { page, pageErrors } = await start();
   await openBackupPage(page); await page.waitForTimeout(500);
-  assert.equal(await page.locator('#otherGroupsPanel').count(), 0);
+  assert.match(await page.locator('#backupScope').innerText(), /＝LOVE\s*所持 1件[\s\S]*≠ME\s*まだ記録がありません[\s\S]*≒JOY\s*まだ記録がありません/);
   const file = await download(page, '#exportBackupButton');
-  assert.match(file.name, /^equal-love-photo-backup-\d{8}-\d{4}\.json$/);
-  assert.equal(JSON.parse(file.text).backupVersion, 2);
+  assert.match(file.name, /^photo-manager-backup-all-\d{8}-\d{4}\.json$/);
+  assert.equal(JSON.parse(file.text).backupVersion, 3);
+  assert.deepEqual(Object.keys(JSON.parse(file.text).groups), [LOVE]);
+  assert.match(await page.locator('#backupMessage').innerText(), /保存しました（＝LOVEの記録）/);
   assert.deepEqual(await exportKeys(page), [EXPORT_KEY]);
   assert.deepEqual(pageErrors, []);
 });
@@ -134,22 +136,23 @@ test('＝LOVE の操作（追加・取り消し・メモ・書き出し・復元
   const note = page.locator(`.set-card[data-event-id="${costumes[1].id}"] textarea`); await note.fill('x'); await note.blur(); await page.waitForTimeout(700); await same('メモ');
   await page.reload(); await waitReady(page); await openBackupPage(page);
   const file = await download(page, '#exportBackupButton'); await same('書き出し');
-  assert.doesNotMatch(file.text, /nme-|njy-/);
-  assert.ok((await choose(page, file.text)).ok); await restore(page); await same('形式2の復元');
+  const love = JSON.parse(file.text); love.groups = { [LOVE]: love.groups[LOVE] };
+  assert.ok((await choose(page, JSON.stringify(love))).ok); await restore(page); await same('＝LOVE だけの復元');
   await openBackupPage(page); await Promise.all([page.waitForEvent('load'), page.locator('#deleteAllDataButton').click()]); await waitReady(page); await same('全削除');
   assert.ok(seen.some((m) => /消えるのは＝LOVEの記録だけです。≠ME・≒JOYの記録は、この端末に残ります/.test(m)), seen.join('\n'));
+  assert.ok(seen.some((m) => /＝LOVEの記録を削除します[\s\S]*「全削除」/.test(m)), seen.join('\n'));
   await openBackupPage(page); await Promise.all([page.waitForEvent('load'), page.locator('[data-restore-history]').first().click()]); await waitReady(page); await same('履歴の復元');
   assert.equal((await readSnapshot(page)).counts[key(0)], 3);
   assert.deepEqual(pageErrors, []);
 });
 
-test('救出用バックアップ（形式3）: 端末のデータを全部消しても、3グループとも記録・メモ・推し・設定が元に戻る', async () => {
+test('通常のバックアップ（形式3）: 端末のデータを全部消しても、3グループとも記録・メモ・推し・設定が元に戻る', async () => {
   const { page, pageErrors } = await start({ counts: { [key(0)]: 12000, 'gone-event__left-member__yori': 2 }, oshis: { [member.id]: 'favorite', 'left-member': 'oshi' }, notes: { [`${costumes[0].id}__${member.id}`]: '直筆の行を消したメモ' }, signs: { [key(0)]: true }, signNotesDone: true, preferences: { missingEventOrder: 'asc', memberId: 'left-member' } }, BOTH());
   const before = await records(page);
   await openBackupPage(page);
-  await page.locator('#otherGroupsPanel').waitFor();
-  assert.match(await page.locator('#otherGroupsPanel').innerText(), /≠ME：所持 1件[\s\S]*≒JOY：所持 1件/);
-  const file = await download(page, '#exportAllGroupsButton');
+  await page.locator(`[data-scope-group="${ME}"]`).waitFor();
+  assert.match(await page.locator('#backupScope').innerText(), /≠ME\s*所持 1件[\s\S]*≒JOY\s*所持 1件/);
+  const file = await download(page, '#exportBackupButton');
   assert.match(file.name, /^photo-manager-backup-all-/);
   assert.deepEqual(Object.keys(JSON.parse(file.text).groups), [LOVE, ME, JOY]);
   assert.deepEqual(await exportKeys(page), [EXPORT_KEY, `${EXPORT_KEY}:${JOY}`, `${EXPORT_KEY}:${ME}`]);
@@ -158,7 +161,7 @@ test('救出用バックアップ（形式3）: 端末のデータを全部消�
   assert.deepEqual(Object.keys(await records(page)), [LOVE]);
   await openBackupPage(page);
   const result = await choose(page, file.text);
-  assert.match(result.preview, /≠ME（この版では表示できません[\s\S]*今：記録なし[\s\S]*復元後：所持 1件/);
+  assert.match(result.preview, /≠ME[\s\S]*今：記録なし[\s\S]*復元後：所持 1件/);
   await restore(page);
   const after = await records(page);
   for (const id of [LOVE, ME, JOY]) assert.deepEqual(content(after[id]), content(before[id]), id);
@@ -197,8 +200,8 @@ test('形式3の復元: 空のデータで上書きする時はもう一度確�
 
 test('形式3の復元が途中で失敗したら、全部のグループが元のまま。最終保存日も変わらない', async () => {
   const { page } = await start({}, BOTH());
-  await openBackupPage(page); await page.locator('#otherGroupsPanel').waitFor();
-  const file = await download(page, '#exportAllGroupsButton');
+  await openBackupPage(page);
+  const file = await download(page, '#exportBackupButton');
   const changed = JSON.parse(file.text); for (const id of [LOVE, ME, JOY]) changed.groups[id].data.counts = {};
   await page.evaluate((k) => { for (const x of Object.keys(localStorage)) if (x.startsWith(k)) localStorage.removeItem(x); }, EXPORT_KEY);
   const before = await records(page);
@@ -216,13 +219,13 @@ test('救出専用ファイル: 1グループで5MBを超える時は、名前�
   const { page, seen } = await start({ notes });
   await openBackupPage(page);
   const file = await download(page, '#exportBackupButton');
-  assert.match(file.name, /^rescue-only-equal-love-photo-backup-/);
+  assert.match(file.name, /^rescue-only-photo-manager-backup-all-/);
   assert.equal(JSON.parse(file.text).app, 'equal-love-photo-manager-rescue-only');
-  assert.equal(Object.keys(JSON.parse(file.text).data.notes).length, 9000);
+  assert.equal(Object.keys(JSON.parse(file.text).groups[LOVE].data.notes).length, 9000);
   assert.ok(seen.some((m) => /救出専用ファイル.*アプリで復元できません/s.test(m)), seen.join('\n'));
   assert.match(await page.locator('#backupMessage').innerText(), /アプリで復元できません/);
   assert.deepEqual(await exportKeys(page), []);
-  const small = JSON.parse(file.text); small.data.notes = {};
+  const small = JSON.parse(file.text); small.groups[LOVE].data.notes = {};
   const result = await choose(page, JSON.stringify(small));
   assert.match(result.text, /救出専用ファイル/); assert.equal(result.ok, false);
 });
@@ -231,9 +234,9 @@ test('3グループの合計が5MBを超える時は、グループごとに分�
   const many = (/** @type {string} */ p, /** @type {string} */ m) => Object.fromEntries(Array.from({ length: 4000 }, (_, i) => [`${p}e${i}-x__${m}`, 'あ'.repeat(200)]));
   const { page } = await start({ notes: many('', member.id) }, { [ME]: { ...other('nme-', 3), notes: many('nme-', 'nme-a') }, [JOY]: { ...other('njy-', 5), notes: many('njy-', 'njy-a') } });
   const before = await records(page);
-  await openBackupPage(page); await page.locator('#otherGroupsPanel').waitFor();
-  await page.locator('#exportAllGroupsButton').click();
-  await page.locator(`[data-backup-group="${ME}"]`).waitFor();
+  await openBackupPage(page);
+  await page.locator('#exportBackupButton').click();
+  assert.ok(await pollPage(page, () => !!document.querySelector('[data-backup-group="not-equal-me"]'), { timeout: 15000 }).catch(() => false), 'グループごとに保存するボタンが出ない');
   assert.deepEqual(await exportKeys(page), [], '保存していないのに、保存済みになった');
   const file = await download(page, `[data-backup-group="${ME}"]`);
   assert.deepEqual(Object.keys(JSON.parse(file.text).groups), [ME]);
@@ -263,7 +266,8 @@ test('ロールバック: 形式3を復元 → 1.01.16 に戻して操作 → �
   env.server.setRoot(env.root); await page.reload(); await waitReady(page);
   assert.equal(await others(page), before);
   assert.equal((await readSnapshot(page)).counts[key(1)], 1);
-  await openBackupPage(page); await page.locator('#otherGroupsPanel').waitFor();
+  await openBackupPage(page); await page.locator(`[data-scope-group="${ME}"]`).waitFor();
+  assert.match(await page.locator('#backupScope').innerText(), /≠ME\s*所持 1件[\s\S]*≒JOY\s*所持 1件/);
 });
 
 test('1.01.16 のタブと新しい版のタブを同時に使っても、どちらの登録も失われず、ほかのグループの記録も変わらない', async () => {
@@ -283,8 +287,8 @@ test('1.01.16 のタブと新しい版のタブを同時に使っても、どち
 test('別のタブで復元した後の「取り消す」は効かず、復元した内容を上書きしない', async () => {
   const { s, page } = await start({}, BOTH());
   const second = (await openApp(s)).page;
-  await openBackupPage(second); await second.locator('#otherGroupsPanel').waitFor();
-  const file = JSON.parse((await download(second, '#exportAllGroupsButton')).text); file.groups[LOVE].data.counts = { [key(3)]: 1 };
+  await openBackupPage(second);
+  const file = JSON.parse((await download(second, '#exportBackupButton')).text); file.groups[LOVE].data.counts = { [key(3)]: 1 };
   await openMemberByName(page, member.name); await slot(page, costumes[3].id, 'yori').plus.click();
   await pollPage(page, () => !!document.querySelector('.undo-snack.has-undo.open'));
   answer(second); await choose(second, JSON.stringify(file)); await restore(second);
@@ -292,12 +296,15 @@ test('別のタブで復元した後の「取り消す」は効かず、復元�
   assert.deepEqual((await readSnapshot(page)).counts, { [key(3)]: 1 });
 });
 
-test('?group= : 開けないグループの指定は、案内を出してTOPを開く。保存領域は作らない', async () => {
+test('?group= : 開けない指定は、案内を出して3グループの選択に戻す。記録は作らない', async () => {
   const { s } = await start();
-  for (const [query, notice] of /** @type {[string, boolean][]} */ ([['?group=not-equal-me', true], ['?group=', true], ['?group=equal-love&group=not-equal-me', true], ['?group=equal-love', false], ['?x=1', false]])) {
-    const { page, pageErrors } = await openApp(s, { path: `/${query}` });
-    assert.equal(new URL(page.url()).search, notice ? '' : query, query);
-    assert.equal(/開けません/.test((await page.locator('#actionToast').textContent()) || ''), notice, query);
+  for (const [query, kind] of /** @type {[string, 'notice'|'top'|'open'][]} */ ([['?group=other', 'notice'], ['?group=', 'notice'], ['?group=EQUAL-LOVE', 'notice'], ['?group=equal-love&group=not-equal-me', 'notice'], ['', 'top'], ['?x=1', 'top'], ['?group=equal-love', 'open']])) {
+    const { page, pageErrors } = await openApp(s, { path: `/${query}`, wait: false });
+    if (kind === 'open') await waitReady(page); else await waitTop(page);
+    assert.equal(new URL(page.url()).search, kind === 'notice' ? '' : query, query);
+    assert.equal(await page.locator('#groupTop').isVisible(), kind !== 'open', query);
+    assert.equal(await page.locator('#homeScreen').isVisible(), kind === 'open', query);
+    if (kind === 'notice') await page.locator('#actionToast', { hasText: 'このリンクのグループは開けません' }).waitFor();
     assert.doesNotMatch(await others(page), /:not-equal-me|:nearly-equal-joy/);
     assert.deepEqual(pageErrors, []);
     await page.close();
@@ -380,17 +387,20 @@ test('一覧に無い表示設定（分類・年・並び順・メンバー）�
   assert.deepEqual(pageErrors, []);
 });
 
-test('別のグループの記録が壊れていて読めない時は、無いことにせず知らせる。＝LOVE の書き出しは続けられ、壊れた記録も消さない', async () => {
+test('別のグループの記録が壊れていて読めない時は、無いことにせず知らせる。＝LOVE だけの書き出しは続けられ、壊れた記録も消さない', async () => {
   const { page, seen } = await start({ counts: { [key(0)]: 2 } }, { [ME]: { ...other('nme-', 3), counts: null } });
   const before = await others(page);
   await openBackupPage(page);
-  assert.ok(await pollPage(page, () => !!document.getElementById('otherGroupsPanel')), '読めないことを知らせない');
-  assert.match(await page.locator('#otherGroupsPanel').innerText(), /読み込めませんでした。記録は消していません/);
-  assert.equal(await page.locator('#exportAllGroupsButton').count(), 0);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#exportBackupButton').click()]);
-  assert.match(download.suggestedFilename(), /^equal-love-photo-backup-/);
+  await page.locator(`[data-scope-group="${ME}"]`).waitFor();
+  assert.match(await page.locator(`[data-scope-group="${ME}"]`).innerText(), /読み込めませんでした。記録は消していません/);
+  await page.locator('#exportBackupButton').click(); await page.waitForTimeout(500);
+  assert.match(await page.locator('#backupMessage').innerText(), /≠MEの記録を読み込めないため、まとめて保存できません/);
+  assert.deepEqual(await exportKeys(page), [], '保存していないのに、保存済みになった');
+  assert.equal(await page.locator(`[data-backup-group="${ME}"]`).count(), 0);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator(`[data-backup-group="${LOVE}"]`).click()]);
+  assert.match(file.suggestedFilename(), /^photo-manager-backup-equal-love-/);
   await Promise.all([page.waitForEvent('load'), page.locator('#deleteAllDataButton').click()]); await waitReady(page);
-  assert.ok(seen.some((m) => /別のグループの記録は、この端末に残ります/.test(m)), seen.join('|'));
+  assert.ok(seen.some((m) => /消えるのは＝LOVEの記録だけです。≠ME・≒JOYの記録は/.test(m)), seen.join('|'));
   assert.equal(await others(page), before);
 });
 
@@ -413,51 +423,38 @@ test('P2-R1-M01: 知らない表示設定と、今の一覧に無い値は、ほ
   assert.deepEqual(pageErrors, []);
 });
 
-test('P2-R1-M01: 形式2で戻らない項目がある時は知らせて、形式3で全部を保存・復元できる。無い時は今までの画面のまま', async () => {
-  const { page } = await start();
-  await openBackupPage(page); await download(page, '#exportBackupButton');
-  assert.equal(await page.locator('#exportCompleteButton').count(), 0);
-  assert.equal(await page.locator('#backupMessage').innerText(), 'バックアップファイルを保存しました。');
-  await writeSnapshot(page, { ...(await readSnapshot(page)), oshis: { [member.id]: 'favorite', 'left-member': 'oshi' }, preferences: EVERY_PREFERENCE });
-  await page.reload(); await waitReady(page); const before = content(await readSnapshot(page));
-  const marked = await page.evaluate((k) => { localStorage.setItem(k, '2026-01-01T00:00:00.000Z'); return localStorage.getItem(k); }, EXPORT_KEY);
+test('P2-R1-M01: 今の一覧に無い推し・表示設定があっても、通常のバックアップ1つで全部が戻る', async () => {
+  const { page } = await start({ oshis: { [member.id]: 'favorite', 'left-member': 'oshi' }, preferences: EVERY_PREFERENCE });
+  const before = content(await readSnapshot(page));
   await openBackupPage(page);
-  const simple = await download(page, '#exportBackupButton');
-  assert.equal(JSON.parse(simple.text).backupVersion, 2);
-  assert.equal(await lastExport(page), marked, '一部が戻らないファイルで、最終保存日を変えた');
-  assert.match(await page.locator('#backupMessage').innerText(), /推し設定・表示設定の一部.*復元しても戻りません/);
-  const complete = await download(page, '#exportCompleteButton');
-  assert.deepEqual([JSON.parse(complete.text).backupVersion, Object.keys(JSON.parse(complete.text).groups)], [3, [LOVE]]);
-  assert.notEqual(await lastExport(page), marked, '全部が残るファイルを保存したのに、最終保存日が変わらない');
+  const file = await download(page, '#exportBackupButton');
+  assert.notEqual(await lastExport(page), null);
   await Promise.all([page.waitForEvent('load'), page.locator('#deleteAllDataButton').click()]); await waitReady(page);
-  await openBackupPage(page); assert.ok((await choose(page, complete.text)).ok); await restore(page);
+  await openBackupPage(page); assert.ok((await choose(page, file.text)).ok); await restore(page);
   assert.deepEqual(content(await readSnapshot(page)), before);
 });
 
 /** 1つのグループの記録だけを消す（端末の側で消えた時の再現。印は残る）。 @param {Page} page @param {string} group */
 const lose = (page, group) => page.evaluate((id) => new Promise((resolve) => { const r = indexedDB.open('equal-love-photo-manager-collection', 1); r.onsuccess = () => { const tx = r.result.transaction('snapshots', 'readwrite'); tx.objectStore('snapshots').delete(`collection:${id}`); tx.oncomplete = () => { r.result.close(); resolve(true); }; }; }), group);
 test('P2-R1-M02: 印があるのに記録が無いグループは、未使用と区別して知らせる。黙って除いて書き出さない。バックアップからは戻せる', async () => {
-  const { page, seen } = await start({}, BOTH());
-  await openBackupPage(page); await page.locator('#otherGroupsPanel').waitFor();
-  assert.equal(await page.locator('#missingGroupsNote').count(), 0);
-  const whole = await download(page, '#exportAllGroupsButton');
+  const { page } = await start({}, BOTH());
+  await openBackupPage(page);
+  const whole = await download(page, '#exportBackupButton');
+  assert.deepEqual(Object.keys(JSON.parse(whole.text).groups), [LOVE, ME, JOY]);
   const before = await records(page);
   await lose(page, ME); await page.reload(); await waitReady(page); await openBackupPage(page);
-  assert.ok(await pollPage(page, () => !!document.getElementById('missingGroupsNote')), '記録が消えたことを知らせない');
-  assert.match(await page.locator('#missingGroupsNote').innerText(), /^≠MEは.*記録が見つかりません/);
+  await page.locator(`[data-scope-group="${ME}"]`).waitFor();
+  assert.match(await page.locator(`[data-scope-group="${ME}"]`).innerText(), /記録が見つかりません/);
   let accept = false; const asked = answer(page, () => accept);
-  await page.locator('#exportAllGroupsButton').click(); await page.waitForTimeout(500);
+  await page.locator('#exportBackupButton').click(); await page.waitForTimeout(500);
   assert.match(asked[0] || '', /≠MEの記録が見つからないため、このファイルには入りません/);
   accept = true;
-  assert.deepEqual(Object.keys(JSON.parse((await download(page, '#exportAllGroupsButton')).text).groups), [LOVE, JOY]);
+  assert.deepEqual(Object.keys(JSON.parse((await download(page, '#exportBackupButton')).text).groups), [LOVE, JOY]);
   const result = await choose(page, whole.text);
   assert.ok(result.ok, result.text); assert.match(result.preview, /≠ME[^]*保存した記録が見つかりません/);
   await restore(page);
   const after = await records(page);
   for (const id of [LOVE, ME, JOY]) assert.deepEqual(content(after[id]), content(before[id]), id);
-  await lose(page, ME); await lose(page, JOY); await page.reload(); await waitReady(page); await openBackupPage(page);
-  assert.match(await page.locator('#otherGroupsPanel').innerText(), /^≠ME・≒JOYは/); assert.equal(await page.locator('#exportAllGroupsButton').count(), 0);
-  assert.ok(seen);
 });
 
 test('P2-R1-M03: 衣装かメンバーのどちらかが別のグループなら、書き込みを止める。もともとあった混在は、消さずに残して使い続けられる', async () => {
@@ -497,17 +494,17 @@ test('P2-R1-L01: 形式3の確認の後に別のタブで記録が変わった�
   assert.deepEqual((await readSnapshot(page))?.counts, { [key(1)]: 7 });
 });
 
-test('P2-R1-M01（再監査）: 形式2では復元できない記録（推し13人）は、別のグループの記録が壊れていても、形式3で保存・復元できる', async () => {
+test('P2-R1-M01（再監査）: 形式2では復元できない記録（推し13人）も、別のグループの記録が壊れていても、＝LOVE だけを保存・復元できる', async () => {
   const oshis = { ...Object.fromEntries(data.members.map((m) => [String(m?.id), 'oshi'])), 'left-member': 'interest' };
   assert.equal(Object.keys(oshis).length, 13);
   const broken = { ...other('nme-', 3), counts: null };
   const { page } = await start({ oshis, preferences: EVERY_PREFERENCE }, { [ME]: broken });
   const before = content(await readSnapshot(page)), rest = await others(page);
   await openBackupPage(page);
-  const file = await download(page, '#exportBackupButton');
+  await page.locator(`[data-backup-group="${LOVE}"]`).waitFor();
+  const file = await download(page, `[data-backup-group="${LOVE}"]`);
   assert.match(file.name, /^photo-manager-backup-equal-love-\d{8}-\d{4}\.json$/);
   assert.deepEqual([JSON.parse(file.text).app, JSON.parse(file.text).backupVersion, Object.keys(JSON.parse(file.text).groups)], ['equal-love-photo-manager', 3, [LOVE]]);
-  assert.match(await page.locator('#backupMessage').innerText(), /ふだんの形では復元できないため.*推し設定の件数が多すぎます.*1\.01\.17以降/);
   assert.ok(await lastExport(page), '復元できるファイルなのに、最終保存日が変わらない');
   await Promise.all([page.waitForEvent('load'), page.locator('#deleteAllDataButton').click()]); await waitReady(page);
   assert.deepEqual((await readSnapshot(page))?.oshis, {});
@@ -525,13 +522,8 @@ test('P2-R1-M01（再監査）: 形式2では復元できない記録（推し13
   assert.equal(await others(page), rest);
 });
 
-test('P2-R1-M01（再監査）: 一部が戻らない時の「全部を残せる形でも保存」も、別のグループの記録の破損で止まらない', async () => {
-  const { page } = await start({ preferences: EVERY_PREFERENCE }, { [ME]: { ...other('nme-', 3), counts: null } });
-  await page.evaluate(() => localStorage.setItem('equal-love-photo-manager-collection-saved-v1:not-equal-me', '1')); // 保存したことがある印も付いている
-  assert.deepEqual(await page.evaluate(async () => { const { records: found, missing, broken } = await /** @type {any} */ (window).PhotoStorage.createStore({ group: 'equal-love' }).readAll(); return [Object.keys(found), missing, broken]; }), [[LOVE], [], [ME]], '壊れているのと、消えたのを区別していない');
-  await openBackupPage(page); await download(page, '#exportBackupButton');
-  assert.equal(await lastExport(page), null, '一部が戻らないファイルで、最終保存日を付けた');
-  const file = await download(page, '#exportCompleteButton');
-  assert.deepEqual(JSON.parse(file.text).groups[LOVE].data.preferences, EVERY_PREFERENCE);
-  assert.ok(await lastExport(page));
+test('壊れている記録と、消えた記録を区別する（保存したことがある印が付いていても、読めない記録は「見つからない」にしない）', async () => {
+  const { page } = await start({}, { [ME]: { ...other('nme-', 3), counts: null } });
+  await page.evaluate(() => localStorage.setItem('equal-love-photo-manager-collection-saved-v1:not-equal-me', '1'));
+  assert.deepEqual(await page.evaluate(async () => { const { records: found, missing, broken } = await /** @type {any} */ (window).PhotoStorage.createStore({ group: 'equal-love' }).readAll(); return [Object.keys(found), missing, broken]; }), [[LOVE], [], [ME]]);
 });

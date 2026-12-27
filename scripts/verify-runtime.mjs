@@ -22,7 +22,7 @@ export const DEFAULT_BASELINE = path.join(REPO_ROOT, 'tests', 'fixtures', 'runti
  * バイト単位の比較はせず、存在だけを確認する。中身は master:validate（形式・既存IDの保護）が検査する。
  * アプリ本体（HTML・JS・CSS・Service Worker・マスター等）は従来どおりバイト単位で固定。
  */
-export const CONTENT_MANAGED = Object.freeze(['data/events-add.json']);
+export const CONTENT_MANAGED = Object.freeze(['data/events-add.json', 'data/not-equal-me/events-add.json', 'data/nearly-equal-joy/events-add.json']);
 
 /** @param {string} file */
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');

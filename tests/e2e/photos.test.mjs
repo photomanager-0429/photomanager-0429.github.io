@@ -111,3 +111,21 @@ test('画像: 正しい PNG は受け付けられる（拒否が過剰でない�
   await chooser.setFiles({ name: 'ok.png', mimeType: 'image/png', buffer: makePng(200, 200, [30, 90, 200]) });
   await pollPage(page, () => !document.getElementById('imageAdjustSheetOverlay')?.classList.contains('hidden'), { timeout: 8000, message: '正常なPNGで調整画面が開かなかった' });
 });
+
+test('画像の確認: 本物の PNG・JPEG・WebP の大きさを読め、種類の食い違いと、大きすぎる画像を断る（旧 browser_audit.py から引き継ぎ）', async () => {
+  const { page } = await openApp(await env.newSession());
+  const result = await page.evaluate(async () => {
+    const { PhotoImageSafety } = /** @type {any} */ (window), types = ['image/png', 'image/jpeg', 'image/webp'], out = [];
+    const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 24;
+    for (const type of types) {
+      const blob = /** @type {Blob} */ (await new Promise((resolve) => { canvas.toBlob(resolve, type); }));
+      const bytes = new Uint8Array(await blob.arrayBuffer()), size = PhotoImageSafety.checkDimensions(bytes, blob.type);
+      out.push([blob.type, size.width, size.height, ...types.map((t) => PhotoImageSafety.headerMatches(bytes, t))]);
+      if (type !== 'image/png') continue;
+      new DataView(bytes.buffer).setUint32(16, 30000);
+      try { PhotoImageSafety.checkDimensions(bytes, type); out.push('大きすぎる画像を通した'); } catch { /* 断るのが正しい */ }
+    }
+    return out;
+  });
+  assert.deepEqual(result, [['image/png', 32, 24, true, false, false], ['image/jpeg', 32, 24, false, true, false], ['image/webp', 32, 24, false, false, true]]);
+});

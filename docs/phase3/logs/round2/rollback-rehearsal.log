@@ -1,0 +1,21 @@
+# ロールバックの予行演習（2026-12-28・作業環境。リポジトリの複製の上で行い、元のファイルは変えていない）
+A: ≠ME の公開だけを止める（docs/ROLLBACK.md「グループの公開だけを止める」。版 1.02.01）
+  check 成功 
+  lint 成功 
+  typecheck 成功 
+  build 成功 
+  dist-verify 成功 
+  test-unit 成功 
+  test-static 成功 ℹ pass 422 ℹ fail 0 
+  test-e2e 成功 ℹ pass 104 ℹ fail 0 
+  test-security 成功 ℹ pass 12 ℹ fail 0 
+B: 1.01.17 の内容へ戻す（同「1.01.17 へ戻すときの追加」。版 1.02.01。検査・試験は 1.01.17 のもの）
+  check 成功 
+  lint 成功 
+  typecheck 成功 
+  build 成功 
+  dist-verify 成功 
+  test-unit 成功 
+  test-static 成功 ℹ pass 411 ℹ fail 0 
+  test-e2e 成功 ℹ pass 84 ℹ fail 0 
+  test-security 成功 ℹ pass 12 ℹ fail 0 

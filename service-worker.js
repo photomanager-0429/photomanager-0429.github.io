@@ -1,23 +1,28 @@
 "use strict";
-const CACHE_NAME = "equal-love-photo-manager-public-v10117";
+const CACHE_NAME = "equal-love-photo-manager-public-v10200";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=1.01.17",
-  "./js/rules.js?v=1.01.17",
-  "./js/groups.js?v=1.01.17",
-  "./js/storage.js?v=1.01.17",
-  "./js/backup.js?v=1.01.17",
-  "./js/image-safety.js?v=1.01.17",
-  "./js/photo-store.js?v=1.01.17",
-  "./js/master.js?v=1.01.17",
-  "./js/app.js?v=1.01.17",
-  "./js/bootstrap.js?v=1.01.17",
-  "./data/events.json?v=1.01.17",
-  "./data/members.json?v=1.01.17",
-  "./data/positions.json?v=1.01.17",
-  "./data/config.json?v=1.01.17",
-  "./manifest.webmanifest?v=1.01.17",
+  "./css/style.css?v=1.02.00",
+  "./js/rules.js?v=1.02.00",
+  "./js/groups.js?v=1.02.00",
+  "./js/storage.js?v=1.02.00",
+  "./js/backup.js?v=1.02.00",
+  "./js/image-safety.js?v=1.02.00",
+  "./js/photo-store.js?v=1.02.00",
+  "./js/master.js?v=1.02.00",
+  "./js/top.js?v=1.02.00",
+  "./js/app.js?v=1.02.00",
+  "./js/bootstrap.js?v=1.02.00",
+  "./data/events.json?v=1.02.00",
+  "./data/members.json?v=1.02.00",
+  "./data/not-equal-me/events.json?v=1.02.00",
+  "./data/not-equal-me/members.json?v=1.02.00",
+  "./data/nearly-equal-joy/events.json?v=1.02.00",
+  "./data/nearly-equal-joy/members.json?v=1.02.00",
+  "./data/positions.json?v=1.02.00",
+  "./data/config.json?v=1.02.00",
+  "./manifest.webmanifest?v=1.02.00",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"
@@ -25,7 +30,11 @@ const APP_SHELL = [
 // Ver1.01.02：あとから追加した生写真セットのファイル。
 // アプリのバージョンを上げずに反映させるため、常に通信を先に試し、
 // オフラインのときだけ前回の内容を使う（他のファイルとは扱いを分ける）。
-const FRESH_DATA = ["./data/events-add.json"];
+const FRESH_DATA = [
+  "./data/events-add.json",
+  "./data/not-equal-me/events-add.json",
+  "./data/nearly-equal-joy/events-add.json"
+];
 const SCOPE_PATH = new URL("./", self.registration.scope).pathname;
 const ALLOWED_ASSET_URLS = new Set(
   APP_SHELL

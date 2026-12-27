@@ -31,6 +31,15 @@
     data.signNotesDone = !!storage.getItem("equal-love-photo-manager-sign-notes-v113");
     return data;
   }
+  // 旧版（1.01.13 以前）の記録が、まだ移されずに残っているか。読めない中身も「残っている」とみなす（無いことにしない）
+  function legacyWaiting(storage){
+    if(storage.getItem(MIGRATION_MARK))return false;
+    return Object.values(LEGACY).some(key=>{
+      const raw=storage.getItem(key);
+      if(raw===null)return false;
+      try{const value=JSON.parse(raw);return !value||typeof value!=="object"||Object.keys(value).length>0;}catch(error){return true;}
+    });
+  }
   // 記録がまだ無い時の始め方。旧版からの移行があるのは ＝LOVE だけ
   function firstSnapshot(groupId,storage){
     if(isDefault(groupId))return legacySnapshot(storage);
@@ -133,11 +142,13 @@
      * 端末にある全グループの記録を、同じ時点のものとして読む。記録が無いグループは作らない。
      * missing は、保存した印があるのに記録が見つからないグループ（使ったことが無いグループとは区別する）
      * broken は、記録はあるが形が壊れていて読めないグループ（1つが壊れていても、ほかのグループは読める）
-     * @returns {Promise<{records: Record<string, any>, missing: string[], broken: string[]}>}
+     * pending は、旧版の記録が残っていて、まだ移していないグループ（＝LOVE だけ。その画面を開いた時に移す）
+     * @returns {Promise<{records: Record<string, any>, missing: string[], broken: string[], pending: string[]}>}
      */
     async function readAll(){
       const db=await open();
       const marked=PhotoGroups.ids.filter(id=>legacy.getItem(markKey(id))); // 読む前に見る（読んだ後に別のタブが作った記録を、消えたと間違えない）
+      const waiting=legacyWaiting(legacy)?[PhotoGroups.DEFAULT_ID]:[];
       return new Promise((resolve,reject)=>{
         const tx=db.transaction(STORE,"readonly"),store=tx.objectStore(STORE);
         const requests=PhotoGroups.ids.map(id=>({id,request:store.get(recordKey(id))}));
@@ -146,7 +157,7 @@
             const data={},broken=[];
             for(const {id,request} of requests)if(request.result!==undefined)try{data[id]=checkSnapshot(request.result,id);}catch(error){broken.push(id);}
             mark(Object.keys(data));
-            resolve({records:data,missing:marked.filter(id=>!data[id]&&!broken.includes(id)),broken});
+            resolve({records:data,missing:marked.filter(id=>!data[id]&&!broken.includes(id)),broken,pending:waiting.filter(id=>!data[id]&&!broken.includes(id))});
           }catch(error){reject(error);}
         };
         tx.onabort=()=>reject(tx.error||new Error("保存データを読み込めませんでした"));

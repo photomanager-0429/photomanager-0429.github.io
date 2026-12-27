@@ -11,7 +11,7 @@ main は保護しているので（`docs/MAIN_PROTECTION.md`）、追加は **Pu
 
 **1. PR を作る**
 
-1. 追加ツールを開き、**衣装名・楽曲名**を入力する（年月とカテゴリは選ぶだけ）
+1. 追加ツールを開き、**グループを選んで**から、**衣装名・楽曲名**を入力する（年月とカテゴリは選ぶだけ）
 2. 「ファイル全文をコピー」→「GitHubで編集」を押す
 3. GitHubの編集画面で中身を全部消して貼り付け、`Commit changes` を押す
 4. **「Create a new branch for this commit and start a pull request」** を選び、PR を作る（`Propose changes` → `Create pull request`）
@@ -19,7 +19,7 @@ main は保護しているので（`docs/MAIN_PROTECTION.md`）、追加は **Pu
 **2. 検査と監査**
 
 5. PR の画面で、自動の検査（CI・CodeQL）がすべて緑（✓）になるのを待つ
-6. PR の「Files changed」で、変わったのが `data/events-add.json` だけで、中身が入力したとおりであることを見る
+6. PR の「Files changed」で、変わったのが、**選んだグループの追加ファイル**（下の表）だけで、中身が入力したとおりであることを見る
 7. ChatGPT に監査を頼む（下の文を使う）
 
 **3. マージ**
@@ -30,6 +30,16 @@ main は保護しているので（`docs/MAIN_PROTECTION.md`）、追加は **Pu
 
 PR の検査に通らなければ、マージできません。マージ後の公開前の検査に通らなかった場合も公開されず、アプリは前の状態のままです（データは消えません）。GitHub の「Actions」タブで「Deploy (dist only)」が赤（×）になっていたら、そのページのエラー内容を確認してください。
 
+### グループと追加ファイル
+
+| グループ | 追加ファイル | `id` の始まり |
+| --- | --- | --- |
+| ＝LOVE | `data/events-add.json` | なし（今までどおり） |
+| ≠ME | `data/not-equal-me/events-add.json` | `nme-` |
+| ≒JOY | `data/nearly-equal-joy/events-add.json` | `njy-` |
+
+ファイルの場所も `id` の始まりも、追加ツールが自動で決めます。**1つの PR では、1つのグループだけ**を追加します（2つのグループを混ぜると、検査で止まります）。以下で `events-add.json`・`events.json` と書いてあるものは、そのグループのファイルのことです。
+
 ### 監査を頼む文
 
 ```
@@ -38,7 +48,7 @@ PR: （PR の URL）
 最後のコミット（head）: （番号）
 
 確認してほしいこと:
-- 変わったのが data/events-add.json だけか
+- 変わったのが、1つのグループの events-add.json だけか（＝LOVE: data/・≠ME: data/not-equal-me/・≒JOY: data/nearly-equal-joy/）
 - 追加した行のほかに、既存の行が変わったり消えたりしていないか
 - id・sort が重複していないか。category・period・衣装名・公式URL・除外メンバーが、公式のお知らせと合っているか
 - 架空・テスト用の衣装ではないか
@@ -72,7 +82,7 @@ PR: （PR の URL）
 | 期間の呼び名 | イベント・コラボの時だけ（例: `tour` / `kokuritsu` / `cinnamoroll`） |
 | ツアー名・イベント名 | イベントの時だけ・任意（例: `8th ANNIVERSARY PREMIUM TOUR`）。入れると、アプリの一覧の上の行に period の代わりに出ます。同じツアーのセットを続けて入れやすいよう、追加しても消えません |
 | 衣装名・楽曲名 | **ここだけは手入力**（例: `21stcw「タイトル」`） |
-| 公式URL | 任意。`equal-love.jp` `sp.equal-love.jp` `store.plusmember.jp` のみ有効 |
+| 公式URL | 任意。`equal-love.jp` `sp.equal-love.jp` `not-equal-me.jp` `nearly-equal-joy.jp` `store.plusmember.jp` のみ有効 |
 | 発売・追加日 | 初期値は今日 |
 
 `id` `sort` `period` `officialName` は自動で作られます。「自動で作った値を手で直す」を開けば個別に直せます。
@@ -93,7 +103,7 @@ PR: （PR の URL）
   - **衣装名（`work`・`officialName`）を変える**（公開済みの行も同じ）
   
   意図した変更なら、検査のエラーに表示される1件を `docs/data-corrections.json` に追加し、理由と日付を書いてください（PC での作業がおすすめです）。
-- `data/events.json`（マスター）は編集しません。追加は `data/events-add.json` だけです。
+- `data/events.json`（マスター）は編集しません。追加は、そのグループの `events-add.json` だけです。
 - 追加ツールは管理用です。検索避け（noindex）を設定していますが、アプリの画面からはリンクしていません。
 
 ## うまくいかない時
@@ -131,7 +141,7 @@ PR: （PR の URL）
 }
 ```
 
-- `id`: 英数字とハイフンで3文字以上。通常セットは `YYYY-MM-NN`、コラボは `YYYY-collaboration-名前`
+- `id`: 英数字とハイフンで3文字以上。通常セットは `YYYY-MM-NN`、コラボは `YYYY-collaboration-名前`。≠ME・≒JOY は、その前に `nme-`・`njy-` を付ける
 - `sort`: 並び順。いまの最大値より大きい数字（追加ツールに表示されます）。省略すると自動で最後になります
 - `category`: `通常` / `イベント` / `コラボ` のどれか（他の値は `通常` として扱います）
 - `excludeMemberIds`: 空なら省略可

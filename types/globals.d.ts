@@ -11,9 +11,12 @@ declare const PhotoRules: PhotoRulesApi;
 interface PhotoGroupsApi {
   DEFAULT_ID: string;
   ids: readonly string[];
+  published: readonly string[];
   has(id: unknown): boolean;
-  get(id: unknown): { id: string; name: string; prefix: string; published: boolean };
+  get(id: unknown): { id: string; name: string; kana: string; mark: string; prefix: string; published: boolean; since: string };
   owns(groupId: unknown, value: unknown): boolean;
+  assertOwns(groupId: unknown, ...values: unknown[]): void;
+  dataFolder(groupId: unknown): string;
   storageName(base: string, groupId: unknown): string;
   fromSearch(search: string): { requested: boolean; id: string };
 }
@@ -21,6 +24,7 @@ declare const PhotoGroups: PhotoGroupsApi;
 declare const PhotoStorage: any;
 declare const PhotoStore: any;
 declare const PhotoMaster: any;
+declare const PhotoTop: any;
 declare const PhotoBackup: any;
 declare const PhotoImageSafety: any;
 interface Window {
@@ -29,6 +33,7 @@ interface Window {
   PhotoStorage: any;
   PhotoStore: any;
   PhotoMaster: any;
+  PhotoTop: any;
   PhotoBackup: any;
   PhotoImageSafety: any;
   [name: string]: any;
