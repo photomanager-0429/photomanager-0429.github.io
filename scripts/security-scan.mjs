@@ -3,7 +3,7 @@
  * ランタイム（公開ファイル）のセキュリティ静的スキャン。
  *   node scripts/security-scan.mjs [--root <dir>] [--update-baseline]
  *
- * - 禁止構文（FORBIDDEN_SELECTORS）と eval 系は 0 件でなければ失敗。
+ * - 禁止構文（FORBIDDEN_SELECTORS・pm/forbidden-api）と eval 系は 0 件でなければ失敗。コメントでは止められない。
  * - innerHTML / insertAdjacentHTML に渡す HTML は、差し込む値の出どころを全部たどり（lib/eslint-plugin-pm.mjs）、
  *   安全だと確かめられない箇所が1件でもあれば失敗する。基準（tests/fixtures/security-baseline.json）の
  *   「許す件数」は 0 で固定。基準を書き換えても、増やすことはできない。
@@ -36,8 +36,10 @@ export async function scan(root) {
       {
         files: SCAN_FILES,
         plugins: { pm },
+        // コメントで検査を止める・緩める書き方（eslint-disable・/* eslint … */・/* global … */）は受け付けない（P1-R6-M03）
+        linterOptions: { noInlineConfig: true },
         languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...BROWSER_GLOBALS, ...WORKER_GLOBALS, ...APP_MODULE_GLOBALS } },
-        rules: { ...SECURITY_CORE_RULES, 'no-restricted-syntax': ['error', ...restrictedSyntax(FORBIDDEN_SELECTORS)], 'pm/html-output': 'warn' },
+        rules: { ...SECURITY_CORE_RULES, 'no-restricted-syntax': ['error', ...restrictedSyntax(FORBIDDEN_SELECTORS)], 'pm/forbidden-api': 'error', 'pm/html-output': 'warn' },
       },
     ],
   });

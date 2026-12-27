@@ -6,11 +6,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Linter } from 'eslint';
-import pm, { SAFE_HELPERS } from '../../scripts/lib/eslint-plugin-pm.mjs';
+import pm, { TRUSTED } from '../../scripts/lib/eslint-plugin-pm.mjs';
 
 const linter = new Linter();
+const HELPERS = `${TRUSTED.esc.code}\n${TRUSTED.num.code}`;
+/** 公式サイトの URL を確かめる、アプリと同じ一式。 */
+const URL_HELPERS = ['OFFICIAL_LINK_HOSTS', 'safeOfficialUrl', 'eventDerivedCache', 'eventDerived', 'eventOfficialUrl'].map((name) => TRUSTED[name].code).join('\n');
+const LINK = 'const url=eventOfficialUrl(user);el.innerHTML=`<a href="${esc(url)}">x</a>`';
 /** @param {string} body @param {string} [helpers] @returns {string[]} 報告された理由 */
-function scan(body, helpers = `${SAFE_HELPERS.esc}\n${SAFE_HELPERS.num}`) {
+function scan(body, helpers = HELPERS) {
   const code = `(function(el,user,document){\n${helpers}\n${body}\n})();`;
   const messages = linter.verify(code, [{ plugins: { pm: /** @type {any} */ (pm) }, languageOptions: { ecmaVersion: 2023, sourceType: 'script' }, rules: { 'pm/html-output': 'warn' } }]);
   const fatal = messages.find((m) => m.fatal);
@@ -32,7 +36,8 @@ const SAFE = [
   ['名前つきの関数を渡す map', 'const row=x=>`<b>${esc(x)}</b>`;el.innerHTML=user.list.map(row).join("")'],
   ['push した配列の join', 'const rows=[];rows.push(`<b>${esc(user.a)}</b>`);el.innerHTML=rows.join("")'],
   ['タグの中の決まった文字', 'el.innerHTML=`<option ${user.a===1?"selected":""}>${esc(user.a)}</option>`'],
-  ['確かめたリンク先', 'function eventOfficialUrl(e){return e.url}const url=eventOfficialUrl(user);el.innerHTML=`<a href="${esc(url)}">x</a>`'],
+  ['確かめたリンク先', `${URL_HELPERS}\n${LINK}`],
+  ['計算した数の toFixed', 'el.innerHTML=`<b>${(user.a/1024).toFixed(1)}${Number(user.a).toFixed(1)}${(1+2).toFixed(1)}</b>`'],
   ['画像の src', 'el.innerHTML=`<img src="${esc(user.a)}">`'],
   ['insertAdjacentHTML', 'el.insertAdjacentHTML("beforeend",`<b>${esc(user.a)}</b>`)'],
 ];
@@ -78,6 +83,10 @@ const UNSAFE = [
   ['+ でつないだ、引用符の無い属性', "el.innerHTML='<b title='+esc(user.a)+'>x</b>'", /引用符の無い場所/],
   ['on… の属性', 'el.innerHTML=`<b onclick="${esc(user.a)}">x</b>`', /on… の属性/],
   ['確かめていないリンク先', 'el.innerHTML=`<a href="${esc(user.a)}">x</a>`', /確かめていないリンク先/],
+  ['名前だけ同じ、素通しの URL の関数（P1-R6-M02）', `function eventOfficialUrl(e){return e.url}${LINK}`, /確かめていないリンク先/],
+  ['toFixed を持つ物（P1-R6-M02）', 'el.innerHTML=user.a.toFixed(1)', /たどれない呼び出し/],
+  ['toFixed を持つ自作の物（P1-R6-M02）', 'const x={toFixed(){return user.a}};el.innerHTML=x.toFixed()', /たどれない呼び出し/],
+  ['文字かもしれない足し算の toFixed', 'el.innerHTML=(user.a+1).toFixed(1)', /たどれない呼び出し/],
   ['画像でない src', 'el.innerHTML=`<iframe src="${esc(user.a)}"></iframe>`', /リンク先/],
   ['script の中', 'el.innerHTML=`<script>${esc(user.a)}</script>`', /<script> への/],
   ['タグの途中で切った文字列', "let html='<a href=\"';html+=esc(user.a);html+='\">';el.innerHTML=html", /途中で切れた/],
@@ -86,9 +95,85 @@ for (const [name, body, why] of UNSAFE) test(`報告する: ${name}`, () => { co
 
 test('決まった実装でない esc()・num() は認めない（弱い実装・同じ名前の引数や変数）', () => {
   const use = 'el.innerHTML=`<b>${esc(user.a)}${num(user.b)}</b>`';
-  assert.equal(scan(use, `${SAFE_HELPERS.esc.replace('.replaceAll("<","&lt;")', '')}\n${SAFE_HELPERS.num}`).length, 1);
-  assert.equal(scan(use, `${SAFE_HELPERS.esc}\nfunction num(v){return v}`).length, 1);
+  const { esc: { code: esc }, num: { code: num } } = TRUSTED;
+  assert.equal(scan(use, `${esc.replace('.replaceAll("<","&lt;")', '')}\n${num}`).length, 1);
+  assert.equal(scan(use, `${esc}\nfunction num(v){return v}`).length, 1);
   assert.equal(scan(use, 'const esc=user.esc,num=user.num;').length, 2);
   assert.equal(scan(`function f(esc){${use}}f(String)`).length, 1);
   assert.equal(scan(`${use};esc=user.esc`).length, 1);
+});
+
+test('P1-R6-M01: 文字列の中の空白・文字・順序・演算子の違いも、別の実装とみなす。書き方だけの違いは認める', () => {
+  const use = 'el.innerHTML=`<b>${esc(user.a)}${num(user.b)}</b>`';
+  const { esc: { code: esc }, num: { code: num } } = TRUSTED;
+  /** @type {[string, string][]} */
+  const changes = [
+    ['"<"', '"< "'], ['"<"', '" <"'], ['"<"', '"<\\n"'], ['">"', '"> "'], ['"&"', '"& "'], [`'"'`, `'" '`], [`"'"`, `"' "`],
+    ['"&lt;"', '"& lt;"'], ['"&lt;"', '"<"'], ['"&quot;"', '" &quot;"'], ['v||""', 'v&&""'], ['v||""', 'v||" "'],
+    ['.replaceAll("&","&amp;").replaceAll("<","&lt;")', '.replaceAll("<","&lt;").replaceAll("&","&amp;")'],
+    ['replaceAll("<"', 'replace("<"'], ['function esc(', 'async function esc('],
+  ];
+  for (const [from, to] of changes) {
+    assert.ok(esc.includes(from), `試験の誤り: ${from}`);
+    assert.equal(scan(use, `${esc.replace(from, () => to)}\n${num}`).length, 1, `${from} → ${to} を見逃した`);
+  }
+  for (const [from, to] of [['"0"', 'v'], ['?String(n):"0"', '?"0":String(v)'], ['const n=Number(v)', 'const n=v']]) {
+    assert.ok(num.includes(from), `試験の誤り: ${from}`);
+    assert.equal(scan(use, `${esc}\n${num.replace(from, () => to)}`).length, 1, `num: ${from} → ${to} を見逃した`);
+  }
+  // 中で使う標準の名前のすり替え
+  assert.equal(scan(use, `const String=user.s;\n${HELPERS}`).length, 2);
+  assert.equal(scan(use, `const Number=user.s;\n${HELPERS}`).length, 1);
+  // 空白・改行・コメント・引用符の種類だけの違い
+  assert.deepEqual(scan(use, `function esc( v ) {\n  // 説明\n  return String(v || '')\n    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');\n}\n${num}`), []);
+});
+
+test('P1-R6-M02: 公式サイトの URL の確認は、関数・許可するサイト・控えの全部が本物のときだけ認める', () => {
+  /** @type {[string, (code: string) => string][]} */
+  const weak = [
+    ['https を確かめない', (c) => c.replace('url.protocol !== "https:" || ', '')],
+    ['http を許す', (c) => c.replace('"https:"', '"http:"')],
+    ['サイトを確かめない', (c) => c.replace(' || !OFFICIAL_LINK_HOSTS.has(url.hostname)', '')],
+    ['条件を弱める', (c) => c.replace('"https:" ||', '"https:" &&')],
+    ['確かめた後に元の値を返す', (c) => c.replace('return url.href;', 'return value;')],
+    ['失敗したとき元の値を返す', (c) => c.replace('catch (error) {\n    return "";', 'catch (error) {\n    return value;')],
+    ['許可するサイトを増やす', (c) => c.replace('"store.plusmember.jp"]', '"store.plusmember.jp", "evil.example"]')],
+    ['許可するサイトをあとから足す', (c) => `${c}\nOFFICIAL_LINK_HOSTS.add(user.host);`],
+    ['確かめずに控える', (c) => c.replace('derived.officialUrl=safeOfficialUrl(event.officialUrl)', 'derived.officialUrl=event.officialUrl')],
+    ['控えをほかで書き換える', (c) => `${c}\neventDerived(user).officialUrl=user.a;`],
+    ['控えをほかで書き換える（角括弧）', (c) => `${c}\neventDerived(user)["officialUrl"]=user.a;`],
+    ['控えの入れ物をほかで触る', (c) => `${c}\neventDerivedCache.set(user,user);`],
+    ['控えの作り方を変える', (c) => c.replace('derived={};', 'derived=e;')],
+    ['関数を上書きする', (c) => `${c}\nsafeOfficialUrl=user.f;`],
+    ['URL をすり替える', (c) => `const URL=user.URL;\n${c}`],
+  ];
+  for (const [name, change] of weak) {
+    const code = change(URL_HELPERS);
+    assert.notEqual(code, URL_HELPERS, `試験の誤り: ${name}`);
+    assert.match(scan(`${code}\n${LINK}`).join('\n'), /確かめていないリンク先/, `${name} を見逃した`);
+  }
+  // 確かめる前に使っていても、あとの書き換えを見る
+  assert.match(scan(`${URL_HELPERS}\n${LINK};eventDerived(user).officialUrl=user.a`).join('\n'), /リンク先/);
+  // 直接 safeOfficialUrl を使うのはよい
+  assert.deepEqual(scan(`${URL_HELPERS}\nel.innerHTML=\`<a href="\${esc(safeOfficialUrl(user.a))}">x</a>\``), []);
+});
+
+/** @param {string} code @returns {string[]} 禁止した使い方 */
+function forbidden(code) {
+  const messages = linter.verify(code, [{ plugins: { pm: /** @type {any} */ (pm) }, linterOptions: { noInlineConfig: true }, languageOptions: { ecmaVersion: 2023, sourceType: 'script' }, rules: { 'pm/forbidden-api': 'error' } }]);
+  assert.ok(!messages.some((m) => m.fatal), `試験の構文エラー: ${code}`);
+  return messages.filter((m) => m.ruleId === 'pm/forbidden-api').map((m) => m.message);
+}
+const FORBIDDEN = [
+  'el.setHTMLUnsafe(x)', 'el["setHTMLUnsafe"](x)', 'el[`setHTMLUnsafe`](x)', 'el["setHTML"+"Unsafe"](x)', 'const k="setHTMLUnsafe";el[k](x)', 'el?.["setHTMLUnsafe"]?.(x)', 'const f=el.setHTMLUnsafe',
+  'parser["parseFromString"](x,"text/html")', 'new DOMParser().parseFromString(x,"text/html")', 'Document["parseHTMLUnsafe"](x)', 'range["createContextualFragment"](x)',
+  'el.setAttribute("srcdoc",x)', 'el.setAttribute("SRCDOC",x)', 'el["setAttribute"]("srcdoc",x)', 'el.setAttribute(`srcdoc`,x)', 'el.setAttribute("onclick",x)', 'el.setAttributeNS(null,"srcdoc",x)', 'el.setAttribute(name,x)', 'el.setAttribute.call(el,"srcdoc",x)', 'document.createAttribute("srcdoc")',
+  'el["outerHTML"]=x', 'el.outerHTML+=x', 'el[`srcdoc`]=x', '[el.innerHTML]=[x]', '({a:el.innerHTML}=x)', 'for(el.innerHTML of x);', 'Reflect.set(el,"innerHTML",x)', 'Object.defineProperty(el,"outerHTML",x)', 'Object.assign(el,{innerHTML:x})', 'Object.assign(el,{["srcdoc"]:x})',
+  'document["write"](x)', 'window.document.writeln(x)', 'el["insertAdjacentHTML"].call(el,"beforeend",x)',
+  'window.safeOfficialUrl=x', 'safeOfficialUrl=x', 'function safeOfficialUrl(v){return v}', 'function esc(v){return v}', 'window.String=x', 'Number.isFinite=x', 'Math["max"]=x',
+];
+for (const code of FORBIDDEN) test(`禁止する（P1-R6-M03）: ${code}`, () => assert.ok(forbidden(code).length > 0, '見逃した'));
+
+test('禁止しない: ふつうの使い方', () => {
+  for (const code of ['el.setAttribute("aria-label",x)', 'const t=el.innerHTML', 'el.innerHTML=x', 'el.insertAdjacentHTML("beforeend",x)', 'el.textContent=x', 'stream.write(x)', 'const map={a:1};map[key]=2', URL_HELPERS]) assert.deepEqual(forbidden(code), [], code);
 });

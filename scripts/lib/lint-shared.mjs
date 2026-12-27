@@ -142,6 +142,7 @@ export const SECURITY_CORE_RULES = /** @type {const} */ ({
   'no-extend-native': 'error',
   'no-caller': 'error',
   'no-iterator': 'error',
+  'no-global-assign': 'error',
 });
 
 /**
