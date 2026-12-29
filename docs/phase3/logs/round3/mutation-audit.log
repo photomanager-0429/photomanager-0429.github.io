@@ -1,0 +1,39 @@
+捕まえた 追加データ }else if(more>0)announce(
+捕まえた 追加データ: takeFreshEvents();
+    if(!fromHistory)rememberView(
+捕まえた A-M2 if(++freshRuns>3)return;
+捕まえた 追加データ: if (!isAdditions(request, text)) return response;
+捕まえた A-L3 const MAX_DEPTH=30;
+捕まえた A-L5 if(hasRecords(state)&&!hasRecords(pendingBackup)){if(!co
+捕まえた A-L4 if (!document.documentElement.classList.contains("bo
+捕まえた B-M1 .offline-banner{position:fixed;bottom:calc(66px + env(sa
+捕まえた B-M2 theme(!home&&state.mode==="member"
+捕まえた B-M3 if(notify)try{refreshSidebarCounts()}catch
+捕まえた B-M3 if(focused)[...
+捕まえた B-M3 openMember(m.id)};
+      return b;
+捕まえた B-L2 PhotoUi.setupSheetDrag(
+捕まえた B-L3 .booting .bottom-nav{pointer-events:none}
+捕まえた B-L3 $("clearFilterSheetButton").onclick=clearFilterSheet;
+捕まえた B-L3 legal:"利用上の注意"
+捕まえた B-L3 id="openSettingsButton" class="hero-button" aria-label="
+捕まえた A-L3 overflowViews.push(history.state);
+捕まえた 追加データ: resetScrollMemory(); //
+捕まえた A-M2 .some(id=>id&&!EVENTS.some(e=>e.id===id)))announce(
+捕まえた A-L4 if (toast?.textContent === SLOW_START)
+捕まえた A2-L1 if(notify)try{refreshSidebarCounts()}catch(error){
+捕まえた A2-L1 body.undo-open .action-toast{bottom:calc(166px
+捕まえた A3-L1 if(managerOpen&&closeAllSheets()){pushView(true);return}
+捕まえた A3-L1 if(historyDepth()<MAX_DEPTH-1)overflowViews.length=0
+捕まえた ホームのシート guardHomeSheet();
+  }
+  function sheetClosed
+捕まえた ホームのシート setTimeout(dropHomeSheetGuard,0);
+捕まえた ホームのシート if(sheetGuarded())history.replaceState(next,"");
+      e
+捕まえた シートとキーボード sheet.focus({preventScroll:true})
+捕まえた シートとキーボード sheetOpener.focus({preventScroll:true});
+捕まえた シートとキーボード if(event.key!=="Tab")return;
+捕まえた 復元: 枚数だけ [["counts","枚数"],
+捕まえた 更新のお知らせ body.undo-open .update-banner{bottom:calc(166px
+見逃し 0

@@ -2,6 +2,7 @@
 /**
  * 3グループ対応（Phase 3・第2回・Ver.1.02.00）。トップの選択画面・≠ME と ≒JOY の画面・切り替え・混在・バックアップ・ロールバック。
  * tests/fixtures/release-1.01.17.zip は、公開した 1.01.17 の公開物（要約 91e48c71f5c4…795738）。
+ * tests/fixtures/release-1.02.00.zip は、公開した 1.02.00 の公開物（要約 b4b14401eb54…58ed6b）。
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,9 +33,10 @@ const pick = Object.fromEntries(GROUPS.map((g) => {
 
 /** @type {Awaited<ReturnType<typeof launch>>} */ let env;
 /** @type {string} */ let old17;
+/** @type {string} */ let old20;
 /** @type {string[]} */ const temps = [];
 const temp = (/** @type {string} */ name) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), name)); temps.push(d); return d; };
-before(async () => { old17 = temp('pm-1.01.17-'); extractZip(path.join(REPO_ROOT, 'tests/fixtures/release-1.01.17.zip'), old17); env = await launch(); });
+before(async () => { old17 = temp('pm-1.01.17-'); extractZip(path.join(REPO_ROOT, 'tests/fixtures/release-1.01.17.zip'), old17); old20 = temp('pm-1.02.00-'); extractZip(path.join(REPO_ROOT, 'tests/fixtures/release-1.02.00.zip'), old20); env = await launch(); });
 after(async () => { await env.close(); for (const d of temps) fs.rmSync(d, { recursive: true, force: true }); });
 
 /** 全部のデータベースの中身。履歴の日時なども含めてそのまま比べる。 @param {Page} page @returns {Promise<Record<string, any>>} */
@@ -143,16 +145,17 @@ test('トップ: 3グループの名前・所持枚数・コンプ率が、別�
   assert.deepEqual(await dump(page), before);
 });
 
-test('トップ: 背景の白・黒を選べ、開き直しても残る。設定から使い方・注意・版の情報、下のボタンからバックアップを開ける', async () => {
+test('背景の色: 白・黒を選べ、開き直しても残り、グループの画面にも使う。設定から使い方・注意・版の情報、下のボタンからバックアップを開ける', async () => {
   const { page, s, pageErrors } = await start('/');
-  const theme = () => page.locator('#groupTop').evaluate((e) => [e.dataset.theme, getComputedStyle(e).backgroundColor]);
+  const theme = () => page.locator('#groupTop').evaluate((e) => [document.documentElement.dataset.theme, getComputedStyle(e).backgroundColor]);
   assert.deepEqual(await theme(), ['light', 'rgb(250, 247, 249)']);
-  await page.locator('#topSettingsButton').click(); await page.locator('[data-top-theme="dark"]').click();
-  assert.deepEqual(await theme(), ['dark', 'rgb(27, 26, 29)']);
+  await page.locator('#topSettingsButton').click(); await page.locator('#topSettingsOverlay [data-app-theme="dark"]').click();
+  assert.deepEqual(await theme(), ['dark', 'rgb(23, 19, 26)']);
   await page.keyboard.press('Escape'); assert.equal(await page.locator('#topSettingsOverlay').isVisible(), false);
   await page.reload(); await waitTop(page); assert.equal((await theme())[0], 'dark');
   await page.locator('.group-card[data-group="not-equal-me"]').click(); await waitReady(page);
-  assert.equal(await page.evaluate(() => document.body.classList.contains('top-dark')), false, '管理画面まで黒くした');
+  // 1.03.00 から、背景の色は全部の画面に使う（設定は3グループ共通）
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor]), ['dark', 'rgb(12, 22, 19)']);
   for (const [open, id] of [['help', '#helpPage'], ['legal', '#legalPage'], ['about', '#aboutPage']]) {
     await go(page, s.origin, '/'); await page.locator('#topSettingsButton').click(); await page.locator(`[data-top-page="${open}"]`).click();
     await waitReady(page); await page.locator(id).waitFor({ state: 'visible' });
@@ -364,18 +367,30 @@ test('P3-R2-M01: 表示設定だけを変えたグループもバックアップ
   await openBackupPage(page); assert.match((await choose(page, file.text)).preview, /復元後：所持 0件.*・表示設定あり/); await restore(page);
   assert.deepEqual(recordOf(await dump(page), JOY).preferences, recordOf(before, JOY).preferences);
   // 復元で、今ある記録・表示設定が空になる時は、もう一度確かめる
-  for (const [now, counts] of /** @type {[any, any][]} */ ([[ALL()[JOY], {}], [record(JOY, {}, { oshis: {}, notes: {}, preferences: { sort: 'asc' } }), {}]])) {
+  for (const [now, counts, what] of /** @type {[any, any, RegExp][]} */ ([[ALL()[JOY], {}, /≒JOYは、ファイルの中の記録が空です/], [record(JOY, {}, { oshis: {}, notes: {}, preferences: { sort: 'asc' } }), {}, /≒JOYは、ファイルの中の表示設定が空です/],
+    // 記録はファイルにもあるが、表示設定だけが空になる（P3-R2-F1-L01）
+    [{ ...ALL()[JOY], preferences: { sort: 'asc' } }, ALL()[JOY].counts, /≒JOYは、ファイルの中の表示設定が空です/]])) {
     await seed(page, { [JOY]: { ...now, revision: 90 } }); await page.reload(); await waitReady(page); await openBackupPage(page);
     const empty = JSON.parse(file.text); empty.groups[JOY].data.counts = counts; empty.groups[JOY].data.preferences = {};
     await choose(page, JSON.stringify(empty)); const n = seen.length; answer(page, (m) => { seen.push(m); return !/本当に続けますか/.test(m); });
-    await page.locator('#restoreBackupButton').click(); await page.waitForTimeout(500); assert.ok(seen.slice(n).some((m) => /≒JOYは、ファイルの中の記録が空です/.test(m)), seen.slice(n).join('|'));
+    await page.locator('#restoreBackupButton').click(); await page.waitForTimeout(500); assert.ok(seen.slice(n).some((m) => what.test(m)), seen.slice(n).join('|'));
+  }
+});
+
+test('P3-R2-F1-L01: 知らない表示設定は、値が空でもバックアップに入る。未所持の一覧で選んだメンバーも入る。最後に見た場所だけなら入れない', async () => {
+  for (const [preferences, kept] of /** @type {[any, boolean][]} */ ([[{ future: false }, true], [{ future: '' }, true], [{ future: null }, true], [{ missingMemberId: pick[JOY].member.id }, true], [{ memberId: pick[JOY].member.id, pageMemberId: pick[JOY].member.id, sort: 'desc', search: '', oshiOnly: false }, false]])) {
+    const { page } = await start(url(ME)); await seed(page, { [ME]: ALL()[ME], [JOY]: record(JOY, {}, { oshis: {}, notes: {}, preferences }) }); await page.reload(); await waitReady(page); await openBackupPage(page);
+    const groups = JSON.parse((await download(page, '#exportBackupButton')).text).groups; assert.deepEqual(Object.keys(groups), kept ? [ME, JOY] : [ME], JSON.stringify(preferences));
+    if (kept) assert.deepEqual(groups[JOY].data.preferences, preferences);
   }
 });
 
 test('P3-R2-M02: 旧版の記録が残っている端末で ≠ME を先に開いても、＝LOVE を見落とさない。まとめた書き出しと ＝LOVE の復元は止めて知らせ、＝LOVE を開いた後は全部できる', async () => {
   const whole = JSON.stringify({ app: 'equal-love-photo-manager', backupVersion: 3, schemaVersion: 3, reason: 'manual', exportedAt: '2026-12-01T00:00:00.000Z', sourceVersion: '1.02.00', groups: { [LOVE]: { dataVersion: '', signNotesDone: true, data: { counts: { [pick[LOVE].key(1)]: 9 }, signs: {}, wants: {}, oshis: {}, notes: {}, preferences: {} } } } });
   // 枚数が無く、メモだけ・中身が壊れている時も「残っている」。空の記録だけなら「残っていない」
-  for (const [legacy, waiting] of /** @type {[Record<string, unknown>, boolean][]} */ ([[{ 'equal-love-photo-manager-counts-v03': { [pick[LOVE].key(0)]: 4 } }, true], [{ 'equal-love-photo-manager-notes-v110': { [`${pick[LOVE].events[0].id}__${pick[LOVE].member.id}`]: 'x' } }, true], [{ 'equal-love-photo-manager-counts-v03': '{壊れた' }, true], [{ 'equal-love-photo-manager-counts-v03': {}, 'equal-love-photo-manager-auto-backups-v102': [] }, false]])) {
+  for (const [legacy, waiting] of /** @type {[Record<string, unknown>, boolean][]} */ ([[{ 'equal-love-photo-manager-counts-v03': { [pick[LOVE].key(0)]: 4 } }, true], [{ 'equal-love-photo-manager-notes-v110': { [`${pick[LOVE].events[0].id}__${pick[LOVE].member.id}`]: 'x' } }, true], [{ 'equal-love-photo-manager-counts-v03': '{壊れた' }, true],
+    // 空でも、形が違えば「残っている」（P3-R2-F1-L02）
+    [{ 'equal-love-photo-manager-counts-v03': [] }, true], [{ 'equal-love-photo-manager-auto-backups-v102': {} }, true], [{ 'equal-love-photo-manager-counts-v03': {}, 'equal-love-photo-manager-auto-backups-v102': [] }, false]])) {
     env.server.setRoot(env.root);
     const s = await env.newSession({ serviceWorkers: 'block' }), { page } = await openApp(s, { path: '/manifest.webmanifest', wait: false }); answer(page);
     await seedLocalStorage(page, legacy); await seed(page, { [ME]: ALL()[ME] });
@@ -390,7 +405,7 @@ test('P3-R2-M02: 旧版の記録が残っている端末で ≠ME を先に開�
     const refused = await choose(page, whole); assert.equal(refused.ok, false); assert.match(refused.text, /＝LOVEに、以前の版の記録が残っています.*上書きしないように中止/);
     assert.equal(recordOf(await dump(page), LOVE), null, '知らせる前に、＝LOVE の記録を作った');
     const mine = await choose(page, only.text); assert.ok(mine.ok, mine.text); assert.match(mine.preview, /以前の版の記録が残っているグループ：＝LOVE/); await restore(page);
-    if (typeof Object.values(legacy)[0] === 'string' || !('equal-love-photo-manager-counts-v03' in legacy)) continue;
+    if (typeof Object.values(legacy)[0] === 'string' || Array.isArray(Object.values(legacy)[0]) || !('equal-love-photo-manager-counts-v03' in legacy)) continue;
     await go(page, s.origin, url(LOVE)); await go(page, s.origin, url(ME)); await openBackupPage(page);
     const all = JSON.parse((await download(page, '#exportBackupButton')).text); assert.deepEqual(Object.keys(all.groups), [LOVE, ME]); assert.deepEqual(all.groups[LOVE].data.counts, { [pick[LOVE].key(0)]: 4 });
     assert.ok((await choose(page, whole)).ok);
@@ -514,4 +529,18 @@ test('大きなデータ: 3グループの全カードに枚数・直筆・欲�
   assert.ok(sizes.every((n) => n < 2 * 1024 * 1024), String(sizes));
   await deleteAll(page); await openBackupPage(page); const result = await choose(page, file.text); assert.ok(result.ok, result.text); await restore(page);
   for (const g of GROUPS) assert.deepEqual(content(recordOf(await dump(page), g)), content(recordOf(before, g)), g);
+});
+
+test('1.02.00 → 1.03.00 → 1.02.00: 見て回るだけなら3グループの記録は変わらない。1.03.00 で足した枚数は、1.02.00 に戻しても残る', async () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(old20, 'data/config.json'), 'utf8')).version, '1.02.00');
+  env.server.setRoot(old20); const { page, s } = await start(url(LOVE)); await seed(page, ALL()); await page.reload(); await waitReady(page);
+  for (const g of GROUPS) { await go(page, s.origin, url(g)); await openMemberByName(page, pick[g].member.name); await page.waitForTimeout(400); }
+  const before = await dump(page), keep = (/** @type {any} */ all, /** @type {string} */ g) => { const { preferences, ...rest } = content(recordOf(all, g)); return rest; };
+  env.server.setRoot(env.root);
+  for (const g of GROUPS) { await go(page, s.origin, url(g)); assert.equal(await page.evaluate(() => !!document.getElementById('quickInputDashboardButton')?.closest('.bottom-nav')), true, '1.03.00 の画面ではない'); for (const x of ['missing', 'stats', 'collection', 'home']) await page.locator(`.bottom-nav [data-page="${x}"]`).click(); }
+  await page.waitForTimeout(400); const seen = await dump(page); for (const g of GROUPS) assert.deepEqual(keep(seen, g), keep(before, g), g);
+  for (const g of GROUPS) { await go(page, s.origin, url(g)); await openMemberByName(page, pick[g].member.name); const { plus } = slot(page, pick[g].events[0].id, 'yori'); await plus.click(); await page.waitForTimeout(400); }
+  env.server.setRoot(old20);
+  for (const [i, g] of GROUPS.entries()) { await go(page, s.origin, url(g)); await openMemberByName(page, pick[g].member.name); assert.equal(recordOf(await dump(page), g).counts[pick[g].key(0)], i + 3, g); assert.equal(await slot(page, pick[g].events[0].id, 'yori').count(), i + 3); }
+  env.server.setRoot(env.root);
 });

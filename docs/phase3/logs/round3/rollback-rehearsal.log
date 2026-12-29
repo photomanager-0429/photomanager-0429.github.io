@@ -1,0 +1,13 @@
+1.02.00 の内容へ戻す予行演習（2026-12-29・作業環境。1.03.00 の作業ツリーの複製で実施）
+
+1) 今までの手順（アプリ本体のファイルだけを 1.02.00 に戻し、検査はそのまま）
+   version:check … ERROR index.html が "./js/ui.js?v=1.02.00" を参照していません（終了コード 1）
+   typecheck     … ERROR 指摘が増加（onclick 27→29・style 0→8）（終了コード 1）
+   → この手順では戻せない。
+
+2) 直した手順（1.02.00 の一式に戻す。data/・docs/ は戻さない。1.03.00 で増えたファイルを消す）
+   version.mjs write 1.03.02 → runtime:baseline → docs/baseline-changes.json に記録
+   check exit=0 / lint exit=0 / typecheck exit=0 / build exit=0 / test:unit exit=0
+   test:static … pass 423 / fail 0
+   公開物と 1.02.00 の公開物の違い: 版番号の書いてあるファイルと、≠ME・≒JOY の members.json（色と絵文字。戻さないもの）だけ
+   ※ 記録（baseline-changes.json）を書く前は、check と「baselines」の試験1件が、書き忘れとして止まる（意図したとおり）

@@ -31,6 +31,7 @@ export const MASTER = 'data/events.json';
 const CORRECTIONS = 'docs/data-corrections.json';
 export const ADDITION_FILES = Object.freeze([ADDITIONS, CORRECTIONS]);
 const GROUPS_FILE = 'js/groups.js';
+const CONFIG_FILE = 'data/config.json';
 /** @typedef {{path: string, status: string, mode: string}} Change status は git の1文字（A・M・D・T）。mode は変更後 */
 
 /**
@@ -77,6 +78,7 @@ export function compareVersions(a, b) {
  *  C 公開の開始・停止・再開: js/groups.js の published・since。版番号を上げる。since は、一度付けたら変えない
  *  D 一覧の訂正: 1つのグループの一覧・メンバー。版番号を上げる。ファイルは消さない
  *  E そのほか（コード・文書）。B〜E は組み合わせてよい
+ * どの種類でも、版番号を今より小さくする PR は止める（戻す時も、新しい番号で出し直す。docs/ROLLBACK.md。第三者監査 P3-R2-F1-L03）
  * @param {Change[]} changes
  * @param {(side: 'base'|'head', file: string) => string | null} [read] main 側・PR 側のファイルの中身（無ければ null）
  * @returns {{errors: string[], warnings: string[], kind: 'other'|'addition'|'data'}}
@@ -106,7 +108,8 @@ export function checkScope(changes, read) {
 
   const lists = changes.filter((c) => LIST_FILE.test(c.path));
   const groupsChange = changes.find((c) => c.path === GROUPS_FILE);
-  if (!fresh.length && !lists.length && !groupsChange) return { errors, warnings: [], kind: 'other' };
+  const configChange = changes.find((c) => c.path === CONFIG_FILE);
+  if (!fresh.length && !lists.length && !groupsChange && !configChange) return { errors, warnings: [], kind: 'other' };
   if (!read) throw new Error('一覧・グループの変更を確かめるための、ファイルの中身を読めません');
   /** @param {'base'|'head'} side @param {string} file */
   const text = (side, file) => {
@@ -114,9 +117,13 @@ export function checkScope(changes, read) {
     if (body === null) throw new Error(`${side === 'base' ? 'main' : 'PR'} の ${file} を読めません`);
     return body;
   };
+  const version = (/** @type {'base'|'head'} */ side) => String(JSON.parse(text(side, CONFIG_FILE)).version);
+  if (!fresh.length && !lists.length && !groupsChange) {
+    if (compareVersions(version('head'), version('base')) < 0) fail(`版番号（${CONFIG_FILE}）が、今の main より小さくなっています（${version('base')} → ${version('head')}）。前の内容へ戻すときも、新しい番号で出してください（docs/ROLLBACK.md）`);
+    return { errors, warnings: [], kind: 'other' };
+  }
   const before = parseGroups(text('base', GROUPS_FILE));
   const after = parseGroups(text('head', GROUPS_FILE));
-  const version = (/** @type {'base'|'head'} */ side) => String(JSON.parse(text(side, 'data/config.json')).version);
   let needsVersion = false;
 
   for (const c of fresh) {

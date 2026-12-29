@@ -292,9 +292,10 @@ export const keyOf = (eventId, memberId, positionId) => `${eventId}__${memberId}
 
 /** メンバー一覧からメンバーを開く（UI操作）。 @param {Page} page @param {string} name */
 export async function openMemberByName(page, name) {
-  await page.locator('#openMemberSelectorButton').click();
-  // 現役は #memberGrid、卒業メンバーは #graduatedMemberGrid に並ぶ
-  await page.locator('#memberGrid > *, #graduatedMemberGrid > *', { hasText: name }).first().click();
+  // 1.03.00 から、ホームに画像つきのカードを出している。前の版（ロールバック・複数の版の試験）では、「メンバーを選ぶ」を開いてから選ぶ
+  const old = page.locator('#openMemberSelectorButton');
+  if (await old.count()) await old.click();
+  await page.locator('#homeMemberList > *, #homeGraduatedList > *, #memberGrid > *, #graduatedMemberGrid > *', { hasText: name }).first().click();
   await page.locator('#managerScreen').waitFor({ state: 'visible' });
 }
 

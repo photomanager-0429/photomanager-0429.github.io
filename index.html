@@ -12,13 +12,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="PhotoManager">
-<link rel="manifest" href="./manifest.webmanifest?v=1.02.00">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=1.02.00">
+<link rel="manifest" href="./manifest.webmanifest?v=1.03.00">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=1.03.00">
 <title>【非公式】イコノイジョイ PhotoManager</title>
-<link rel="stylesheet" href="./css/style.css?v=1.02.00">
+<link rel="preload" href="./fonts/zen-maru-gothic-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/zen-maru-gothic-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/style.css?v=1.03.00">
+<script src="./js/ui.js?v=1.03.00"></script>
 </head>
 <body>
-<section id="groupTop" class="group-top hidden" data-theme="light" aria-label="グループを選ぶ">
+<section id="groupTop" class="group-top hidden" aria-label="グループを選ぶ">
 <div class="group-top-wrap">
   <header class="group-top-head">
     <h1>イコノイジョイ PhotoManager</h1>
@@ -40,10 +43,10 @@
     </div>
     <div class="utility-sheet-body">
       <div class="top-theme-field" role="group" aria-labelledby="topThemeLabel">
-        <b id="topThemeLabel">トップの背景の色</b>
+        <b id="topThemeLabel">背景の色</b>
         <div class="top-theme-choices">
-          <button type="button" data-top-theme="light" aria-pressed="true">☀️ 白</button>
-          <button type="button" data-top-theme="dark" aria-pressed="false">🌙 黒</button>
+          <button type="button" data-app-theme="light" aria-pressed="true">☀️ 白</button>
+          <button type="button" data-app-theme="dark" aria-pressed="false">🌙 黒</button>
         </div>
       </div>
       <div class="settings-menu-list">
@@ -55,52 +58,33 @@
   </div>
 </div>
 
-<section id="homeScreen" class="home dashboard-home hidden">
-<div class="wrap dashboard-wrap">
-  <a id="backToGroupsLink" class="back-to-groups" href="./" aria-label="グループを選ぶ画面へ戻る">← グループ</a>
-  <button id="openSettingsButton" class="dashboard-settings-button" aria-label="設定を開く">⚙️</button>
-  <div class="logo dashboard-logo">
-    <div id="homeGroupName" class="eyebrow">＝LOVE</div>
-    <h1>生写真管理</h1>
-    <p>非公式の生写真コレクション管理ツール</p>
-  </div>
-
-  <section class="dashboard-section primary-section">
-    <div class="dashboard-section-title">
-      <span>生写真を管理する</span>
-      <small>登録・確認はこちら</small>
+<section id="homeScreen" class="home hidden">
+<header class="hero home-hero">
+  <div class="hero-inner">
+    <div class="hero-row">
+      <a id="backToGroupsLink" class="hero-button" href="./" aria-label="グループを選ぶ画面へ戻る"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <h1 id="homeGroupName" class="sr-only">＝LOVE</h1>
+      <nav id="groupTabs" class="group-tabs" aria-label="グループを切り替える"></nav>
+      <button type="button" id="openSettingsButton" class="hero-button" aria-label="設定を開く"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
     </div>
     <div id="homeShortcuts" class="home-shortcuts hidden" aria-label="推しメンバーへの近道"></div>
-    <div class="manage-actions">
-      <button id="openMemberSelectorButton" class="manage-main-button">
-        <span class="manage-icon">👥</span>
-        <span><b>メンバーを選ぶ</b><small>個人別に所持状況を管理</small></span>
-        <i>›</i>
-      </button>
-      <button id="allMembersDashboardButton" class="manage-sub-button">
-        <span>🌈</span>
-        <span><b>全メンバーを見る</b><small>イベントごとにまとめて確認</small></span>
-      </button>
-      <div class="fast-manage-grid">
-        <button id="quickInputDashboardButton" class="fast-manage-button"><span>⚡</span><b>クイック入力</b><small>購入後の登録を高速化</small></button>
-        <button id="eventMatrixDashboardButton" class="fast-manage-button"><span>▦</span><b>イベント表</b><small>全メンバーを一括確認</small></button>
-      </div>
+  </div>
+</header>
+<div class="wrap home-wrap">
+  <div class="home-tiles">
+    <button type="button" id="allMembersDashboardButton" class="home-tile"><span class="home-tile-mark" aria-hidden="true">🌈</span><b>全メンバー</b></button>
+    <button type="button" id="eventMatrixDashboardButton" class="home-tile"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16"/></svg><b>イベント表</b></button>
+    <button type="button" class="home-tile" data-home-page="enclosed"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l1.5-2.5h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg><b>封入生写真</b></button>
+  </div>
+
+  <section class="home-members" aria-labelledby="homeMembersTitle">
+    <div class="home-section-head"><h2 id="homeMembersTitle">メンバー</h2><button type="button" data-home-page="memberImages">画像を設定 ›</button></div>
+    <div id="homeMemberList" class="member-grid selector-member-grid"></div>
+    <div id="homeGraduatedSection">
+      <h3 class="home-graduated-title">卒業メンバー</h3>
+      <div id="homeGraduatedList" class="member-grid selector-member-grid graduated-grid"></div>
     </div>
   </section>
-
-
-  <section class="dashboard-section">
-    <div class="dashboard-section-title">
-      <span>便利機能</span>
-      <small>集計・リスト</small>
-    </div>
-    <div class="dashboard-grid">
-      <button class="dashboard-card" data-home-page="stats"><span>📊</span><b>統計</b></button>
-      <button class="dashboard-card" data-home-page="missing"><span>🔎</span><b>未所持一覧</b></button>
-      <button class="dashboard-card dashboard-card-wide" data-home-page="enclosed"><span>📷</span><b>封入生写真</b><small>CDの封入などを写真で記録</small></button>
-    </div>
-  </section>
-
 
   <section id="backupReminder" class="backup-reminder hidden" aria-label="バックアップのおすすめ">
     <b>💾 バックアップのおすすめ</b>
@@ -118,7 +102,7 @@
   </section>
 
   <div id="dataUpdateLabel" class="data-update-label dashboard-update-label">データ更新日：読み込み中</div>
-  <div id="versionLabel" class="version-label">Ver 1.02.00</div>
+  <div id="versionLabel" class="version-label">Ver 1.03.00</div>
 </div>
 
 </section>
@@ -132,6 +116,13 @@
       <button id="closeSettingsSheetButton" class="utility-sheet-close" aria-label="閉じる">×</button>
     </div>
     <div class="utility-sheet-body">
+      <div class="top-theme-field" role="group" aria-labelledby="appThemeLabel">
+        <b id="appThemeLabel">背景の色（3グループ共通）</b>
+        <div class="top-theme-choices">
+          <button type="button" data-app-theme="light" aria-pressed="true">☀️ 白</button>
+          <button type="button" data-app-theme="dark" aria-pressed="false">🌙 黒</button>
+        </div>
+      </div>
       <div class="settings-menu-list">
         <button data-settings-page="memberImages"><span>🖼️</span><div><b>メンバー画像設定</b><small>端末内だけで好きな画像を表示</small></div><i>›</i></button>
         <button data-settings-page="oshi"><span>👑</span><div><b>推し設定</b><small>最推し・推し・気になるを設定</small></div><i>›</i></button>
@@ -164,27 +155,18 @@
 </div>
 
 <section id="managerScreen" class="hidden">
-<header class="topbar"><div class="top-inner"><div class="top-row"><button id="backButton" class="back">← 戻る</button><div class="member-heading"><span id="managerGroupName" class="group-chip"></span><strong id="memberTitle"></strong><span id="memberSub"></span></div><button id="quickMemberSwitchButton" class="quick-member-switch" aria-label="メンバーを変更">👥</button></div></div></header>
-<div id="managerTools" class="manager-tools"><div class="top-inner">
-  <div class="searchbox"><span>🔍</span><input id="searchInput" type="search" enterkeyhint="search" placeholder="年月・楽曲名・ツアー名・コラボ名で検索"><button type="button" id="clearSearchButton" class="search-clear hidden" aria-label="検索語を消す">×</button></div>
-  <div class="unified-filter-toolbar">
-    <button id="openCollectionFilterButton" class="filter-action-button"><span>⚙️</span><b>絞り込み</b><i id="collectionFilterCount" class="filter-count hidden">0</i></button>
-    <button id="openCollectionSortButton" class="filter-action-button"><span>↕</span><b id="collectionSortLabel">新しい順</b></button>
-    <button id="resetCollectionViewButton" class="filter-action-button reset-view-button"><span>↻</span><b>リセット</b></button>
-  </div>
-  <div id="collectionFilterChips" class="active-filter-chips"></div>
+<aside id="memberSidebar" class="member-sidebar" aria-label="メンバー"></aside>
+<header class="topbar hero"><div class="top-inner"><div class="top-row hero-row"><button type="button" id="backButton" class="back hero-button" aria-label="前の画面へ戻る"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="member-heading"><strong id="memberTitle"></strong><p class="summary"><span id="memberGraduation" class="hidden"></span><span>所持 <b id="ownedTotal">0</b>枚</span><span>コンプ <b id="completeSets">0</b>セット</span><span class="sr-only">所持種類 <b id="ownedTypes">0</b></span></p><span id="managerGroupName" class="group-chip"></span><span id="memberSub"></span></div><button type="button" id="openCollectionSearchButton" class="hero-button hidden" aria-label="一覧を検索" aria-expanded="false" aria-controls="collectionSearchRow"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button type="button" id="quickMemberSwitchButton" class="quick-member-switch hero-button" aria-label="メンバーを変更"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M16 5.3a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .7 3.2 2.5 3.5 5.5"/></svg></button></div></div></header>
+<div id="managerTools" class="manager-tools hero"><div class="top-inner">
+  <div class="summary-progress"><div class="bar"><span id="compRateBar"></span></div><div class="summary-progress-line"><b id="compRateText">0%</b><small id="compRateDetail"></small></div></div>
 </div></div>
 <div id="collectionStickyTools" class="manager-sticky-tools"><div class="top-inner">
-  <div id="collectionOwnershipChips" class="ownership-chips hidden" role="group" aria-label="カテゴリと所持状況で切り替え"></div>
+  <div id="collectionSearchRow" class="search-row hidden"><div class="searchbox"><span><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><input id="searchInput" type="search" enterkeyhint="search" placeholder="年月・曲名・ツアー名" aria-label="年月・楽曲名・ツアー名・コラボ名で検索"><button type="button" id="clearSearchButton" class="search-clear hidden" aria-label="検索語を消す">×</button></div></div>
+  <div class="filter-row"><div id="collectionOwnershipChips" class="ownership-chips hidden" role="group" aria-label="所持状況で切り替え"></div><button type="button" id="openCollectionFilterButton" class="filter-action-button"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg><b>絞り込み<span>・並び順</span></b><i id="collectionFilterCount" class="filter-count hidden">0</i></button></div>
+  <div class="active-filter-row"><div id="collectionFilterChips" class="active-filter-chips"></div><button type="button" id="resetCollectionViewButton" class="reset-view-button is-idle">条件をリセット</button></div>
 </div></div>
 <main class="wrap">
 <section id="collectionPage">
-<div class="summary"><div class="summary-card"><b id="ownedTotal">0</b><span>所持枚数</span></div><div class="summary-card"><b id="ownedTypes">0</b><span>所持種類</span></div><div class="summary-card"><b id="completeSets">0</b><span>コンプセット</span></div></div>
-<div class="summary-progress"><div class="summary-progress-line"><span>コンプ率</span><b id="compRateText">0%</b><small id="compRateDetail"></small></div><div class="bar"><span id="compRateBar"></span></div></div>
-<div class="collection-mode-actions">
-  <button id="openQuickInputButton"><span>⚡</span>クイック入力</button>
-  <button id="openEventMatrixButton"><span>▦</span>イベント表</button>
-</div>
 <div id="eventList" class="event-list"></div>
 <div class="notice">所持枚数・直筆・欲しい情報は、このブラウザ内に保存されます。</div>
 </section>
@@ -200,12 +182,15 @@
 <section id="legalPage" class="hidden"></section>
 <section id="enclosedPage" class="hidden"></section>
 </main>
-<nav class="bottom-nav">
-<button data-page="collection" class="active"><span>📚</span>一覧</button>
-<button data-page="home" class="nav-home" aria-label="ホームへ戻る"><span>🏠</span>ホーム</button>
-<button data-page="stats"><span>📊</span>統計</button>
-</nav>
 </section>
+<nav id="bottomNav" class="bottom-nav hidden" aria-label="メニュー">
+<button type="button" data-page="home"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>ホーム</button>
+<button type="button" data-page="collection"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="16" rx="1"/><rect x="13" y="4" width="7" height="16" rx="1"/></svg>一覧</button>
+<button type="button" id="quickInputDashboardButton" class="nav-input" data-page="quick" aria-label="クイック入力"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>入力</button>
+<button type="button" data-page="missing" data-home-page="missing"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="1.5" stroke-dasharray="3 3"/></svg>未所持</button>
+<button type="button" data-page="stats" data-home-page="stats"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>統計</button>
+</nav>
+
 
 
 
@@ -353,15 +338,15 @@
   <button id="applyUpdateButton">更新する</button>
 </div>
 <div id="offlineBanner" class="offline-banner hidden">オフラインで表示しています</div>
-<script src="./js/rules.js?v=1.02.00"></script>
-<script src="./js/groups.js?v=1.02.00"></script>
-<script src="./js/storage.js?v=1.02.00"></script>
-<script src="./js/backup.js?v=1.02.00"></script>
-<script src="./js/image-safety.js?v=1.02.00"></script>
-<script src="./js/photo-store.js?v=1.02.00"></script>
-<script src="./js/master.js?v=1.02.00"></script>
-<script src="./js/top.js?v=1.02.00"></script>
-<script src="./js/app.js?v=1.02.00"></script>
-<script src="./js/bootstrap.js?v=1.02.00"></script>
+<script src="./js/rules.js?v=1.03.00"></script>
+<script src="./js/groups.js?v=1.03.00"></script>
+<script src="./js/storage.js?v=1.03.00"></script>
+<script src="./js/backup.js?v=1.03.00"></script>
+<script src="./js/image-safety.js?v=1.03.00"></script>
+<script src="./js/photo-store.js?v=1.03.00"></script>
+<script src="./js/master.js?v=1.03.00"></script>
+<script src="./js/top.js?v=1.03.00"></script>
+<script src="./js/app.js?v=1.03.00"></script>
+<script src="./js/bootstrap.js?v=1.03.00"></script>
 </body>
 </html>

@@ -25,6 +25,7 @@ const INDEX_RESOURCES = [
   'manifest.webmanifest',
   'icons/apple-touch-icon.png',
   'css/style.css',
+  'js/ui.js',
   'js/rules.js',
   'js/groups.js',
   'js/storage.js',

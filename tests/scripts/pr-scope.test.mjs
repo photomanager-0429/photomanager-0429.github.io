@@ -273,3 +273,10 @@ test('pr-scope（P3-R2-M04）: 版番号は数字として比べ、同じ・減�
   const unreadable = checkGroups('after', (d) => { write(d, `${NME}/members.json`, '[1]\n'); write(d, 'data/config.json', '{}'); });
   assert.equal(unreadable.code, 2, unreadable.out);
 });
+
+test('pr-scope（P3-R2-F1-L03）: コードだけの PR でも、版番号を小さくしたら止める。同じ・増える・触らないは合格。読めなければ止める', () => {
+  const run = (/** @type {string} */ body) => checkGroups('after', (d) => { write(d, 'js/app.js', 'x\n'); write(d, 'data/config.json', body); });
+  const lower = run(conf('1.00.99')); assert.equal(lower.code, 1, lower.out); assert.match(lower.out, /今の main より小さくなっています/);
+  const higher = run(conf('9.00.00')); assert.equal(higher.code, 0, higher.out); assert.match(higher.out, /種類: 対象外/);
+  assert.equal(run('{"version":"1.3"}').code, 2);
+});

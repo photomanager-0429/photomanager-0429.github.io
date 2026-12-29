@@ -134,17 +134,35 @@ const INVALID = /** @type {[string, () => string | Buffer, string?][]} */ ([
   ['5MB超', () => Buffer.alloc(5 * 1024 * 1024 + 10, 0x20)],
   ['空ファイル', () => ''],
 ]);
+/**
+ * 記録が変わっていた時に、原因を CI のログだけで追えるようにする（docs/phase0/RESIDUAL_RISKS.md R-38。WebKit で1回だけ失敗し、原因が確定していない）。
+ * @param {import('playwright').Page} page
+ */
+const storageState = (page) => page.evaluate(async () => {
+  /** @type {any} */ const out = { url: location.search, controlled: !!navigator.serviceWorker?.controller, marks: Object.keys(localStorage).filter((k) => /collection|last/.test(k)) };
+  try {
+    out.databases = (await indexedDB.databases()).map((d) => `${d.name}@${d.version}`);
+    /** @type {IDBDatabase} */ const db = await new Promise((resolve, reject) => { const r = indexedDB.open('equal-love-photo-manager-collection'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    out.stores = [...db.objectStoreNames];
+    /** @type {any[]} */ const rows = await new Promise((resolve, reject) => { const q = db.transaction('snapshots').objectStore('snapshots').getAll(); q.onsuccess = () => resolve(q.result); q.onerror = () => reject(q.error); });
+    out.records = rows.map((r) => ({ group: r.group || 'equal-love', revision: r.revision, counts: Object.keys(r.counts || {}).length, history: (r.history || []).map((/** @type {any} */ h) => h.reason) })); db.close();
+  } catch (error) { out.error = String(error); }
+  return JSON.stringify(out);
+}).catch((error) => `調べられない: ${error.message}`);
 for (const [label, build, filename] of INVALID) {
   test(`不正バックアップの拒否: ${label}`, async () => {
     const s = await env.newSession();
     const { member, events } = ids();
-    const { page } = await openApp(s);
+    const { page, pageErrors, consoleErrors, dialogs } = await openApp(s);
+    let loads = 0; page.on('domcontentloaded', () => { loads++; });
     const key = keyOf(events[0].id, member.id, 'yori');
     const base = await readSnapshot(page);
     await writeSnapshot(page, { ...(base || { format: 1, revision: 0, countVersions: {}, countEpoch: 0, history: [], signNotesDone: true, preferences: {}, oshis: {}, notes: {}, counts: {}, signs: {}, wants: {} }), counts: { [key]: 4 } });
+    const written = await storageState(page);
     await page.reload();
     await waitReady(page);
     await openBackupPage(page);
+    const ready = await storageState(page);
     const content = build();
     const res = await loadBackup(page, content, filename || 'backup.json').catch(async (e) => {
       // 空ファイルなどで setInputFiles が change を出さない場合
@@ -153,7 +171,7 @@ for (const [label, build, filename] of INVALID) {
     assert.equal(res.canRestore, false, `不正なバックアップなのに復元ボタンが出た: ${res.text}`);
     assert.equal(res.isError || res.text === '' || /中止/.test(res.text), true, res.text);
     const snap = await readSnapshot(page);
-    assert.equal(snap.counts[key], 4, '拒否したのに保存データが変化した');
+    if (snap?.counts?.[key] !== 4) assert.fail(`拒否したのに保存データが変化した: ${JSON.stringify(snap?.counts)}\n書いた直後: ${written}\n読み込み直した後: ${ready}\n今: ${await storageState(page)}\n読み込みの回数: ${loads}（1 が正しい）\n画面の表示: ${res.text}\n出た確認: ${JSON.stringify(dialogs)}\n例外: ${JSON.stringify([...pageErrors, ...consoleErrors])}`);
     const polluted = await page.evaluate(() => /** @type {any} */ ({}).polluted);
     assert.equal(polluted, undefined, 'Object.prototype が汚染された');
   });

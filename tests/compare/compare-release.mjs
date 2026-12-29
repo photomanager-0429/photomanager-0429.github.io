@@ -72,18 +72,19 @@ async function tour(root) {
   const click = (selector) => page.locator(selector).first().click();
 
   await home(); await snap('TOP');
-  await click('#openMemberSelectorButton'); await snap('メンバー選択');
+  await click('#quickInputDashboardButton'); await snap('メンバー選択');
   for (const m of [a, c, g]) {
     await home(); await openMemberByName(page, m.name); await snap(`一覧 ${m.id}`);
     for (const k of ['unowned', 'almost', 'none', 'owned', 'complete']) { await click(`[data-ownership="${k}"]`); await snap(`一覧 ${m.id} ${k}`); }
-    await click('[data-category-menu]'); await snap(`カテゴリ ${m.id}`); await click('[data-category-choice="コラボ"]'); await snap(`コラボ ${m.id}`);
+    if (await page.locator('[data-category-menu]').count()) { await click('[data-category-menu]'); await snap(`カテゴリ ${m.id}`); await click('[data-category-choice="コラボ"]'); } else { await click('#openCollectionFilterButton'); await snap(`カテゴリ ${m.id}`); await page.locator('#sheetCategory').selectOption('コラボ'); await click('#applyFilterSheetButton'); } // 1.03.00 から、カテゴリは絞り込みのシートの中
+    await snap(`コラボ ${m.id}`);
     await click('nav [data-page="stats"]'); await snap(`統計 ${m.id}`);
   }
   await home(); await openMemberByName(page, a.name); await click('#eventList .card-flip-head'); await snap('カードの裏');
   await home(); await openMemberByName(page, a.name); await click('.year-divider'); await snap('年の移動');
   await home(); await openMemberByName(page, a.name); await click('#openCollectionFilterButton'); await snap('絞り込み');
   await page.locator('#sheetYear').selectOption({ index: 1 }); await page.locator('#sheetNew').check(); await click('#applyFilterSheetButton'); await snap('絞り込み後');
-  await home(); await openMemberByName(page, a.name); await click('#openCollectionSortButton'); await snap('並び順');
+  await home(); await openMemberByName(page, a.name); await click(await page.locator('#openCollectionSortButton').count() ? '#openCollectionSortButton' : '#openCollectionFilterButton'); await snap('並び順');
   await home(); await click('#allMembersDashboardButton'); await click('.expand-btn'); await snap('全メンバー'); await click('.card-bulk-button'); await snap('一括操作');
   await home(); await click('#quickInputDashboardButton'); await page.locator('#memberGrid > *', { hasText: a.name }).first().click(); await snap('クイック'); await click('#quickMissingToggle'); await snap('クイック未所持');
   await home(); await click('#eventMatrixDashboardButton'); await snap('表');

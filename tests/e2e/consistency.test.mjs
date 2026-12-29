@@ -132,6 +132,7 @@ test('検索: 作品名での絞り込みが、該当セットだけに絞る（
   assert.ok(needle.length > 0, '検索語が正規化後に空になる（テストデータの選び方の問題）');
   const expected = o.events.filter((e) => searchTextOf(e).includes(needle)).length;
   assert.ok(expected >= 1, '期待件数が0（テストの前提が成り立たない）');
+  await page.locator('#openCollectionSearchButton').click();
   await page.locator('#searchInput').fill(word);
   await page.waitForTimeout(600);
   const filtered = await settledCount(page, '#eventList .event-card');

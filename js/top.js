@@ -2,31 +2,19 @@
    記録は読むだけで、書き込みはしない。グループを選ぶと ./?group=… を開き直すので、前の画面の処理は次のグループに届かない。 */
 (() => {
   "use strict";
-  const THEME_KEY="photo-manager-top-theme"; // 背景の色（light / dark）。3グループ共通
   const $=id=>document.getElementById(id);
   /** @param {string} selector @returns {any[]} */
   const all=selector=>[...document.querySelectorAll(selector)];
   const link=(groupId,hash="")=>`./?group=${groupId}${hash}`;
 
-  function savedTheme(){try{return localStorage.getItem(THEME_KEY)==="dark"?"dark":"light"}catch(error){return "light"}}
-  function applyTheme(theme){
-    $("groupTop").dataset.theme=theme;
-    document.body.classList.toggle("top-dark",theme==="dark");
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content",theme==="dark"?"#1b1a1d":"#faf7f9");
-    all("[data-top-theme]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.topTheme===theme)));
-  }
   function setupSettings(){
     const overlay=$("topSettingsOverlay");
-    const toggle=open=>{overlay.classList.toggle("hidden",!open);overlay.setAttribute("aria-hidden",String(!open));(open?$("closeTopSettingsButton"):$("topSettingsButton")).focus();};
+    const toggle=open=>{if(open)PhotoUi.resetSheet(overlay);overlay.classList.toggle("hidden",!open);overlay.setAttribute("aria-hidden",String(!open));(open?$("closeTopSettingsButton"):$("topSettingsButton")).focus();};
     $("topSettingsButton").onclick=()=>toggle(true);
     $("closeTopSettingsButton").onclick=()=>toggle(false);
     overlay.onclick=event=>{if(event.target===overlay)toggle(false)};
+    PhotoUi.setupSheetDrag(overlay,overlay.querySelector(".utility-sheet"),overlay.querySelector(".utility-sheet-body"),()=>toggle(false));
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!overlay.classList.contains("hidden"))toggle(false)});
-    all("[data-top-theme]").forEach(button=>button.onclick=()=>{
-      const theme=button.dataset.topTheme==="dark"?"dark":"light";
-      applyTheme(theme);
-      try{localStorage.setItem(THEME_KEY,theme)}catch(error){/* 覚えられなくても、今の画面の色は変わる */}
-    });
   }
   function card(group){
     const box=document.createElement("a");
@@ -60,7 +48,6 @@
   }
   /** 選択の画面を出す。戻り値は、アプリの設定（版番号など） @returns {Promise<any>} */
   async function show(){
-    applyTheme(savedTheme());
     $("groupTop").classList.remove("hidden");
     setupSettings();
     const cards=$("groupCards");
@@ -68,13 +55,14 @@
     for(const id of PhotoGroups.published)cards.appendChild(card(PhotoGroups.get(id)));
     $("topBackupLink").setAttribute("href",link(PhotoGroups.published[0],"#backup"));
     all("[data-top-page]").forEach(node=>{node.href=link(PhotoGroups.published[0],`#${node.dataset.topPage}`)});
-    const response=await fetch("./data/config.json?v=1.02.00",{cache:"no-store"});
+    const response=await fetch("./data/config.json?v=1.03.00",{cache:"no-store"});
     if(!response.ok)throw new Error("データファイルの読み込みに失敗しました。");
     const config=await response.json();
     $("topVersionLabel").textContent=`Ver ${config.version}`;
     // 選ぶ操作を待たせないように、集計は画面を出した後に行う。「戻る」で戻ってきた時も、数え直す
     void fillStats();
     window.addEventListener("pageshow",event=>{if(event.persisted)void fillStats()});
+    PhotoMaster.onFresh(()=>void fillStats()); // 裏で確かめた追加データに変わりがあった時
     return config;
   }
   window.PhotoTop=Object.freeze({show});

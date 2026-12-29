@@ -27,6 +27,17 @@ async function waitCount(target, expected, timeout = 6000) {
   assert.equal(last, expected);
 }
 
+/**
+ * 一覧の描き直しが落ち着くのを待つ。2つ目のタブは、メンバーを開いた直後に、もう片方のタブの保存に気付いて一覧を1回描き直す
+ * （1.02.00 からの動き）。その途中のマスをつかむと、画面から外れて失敗する。
+ * @param {import('playwright').Page} page
+ */
+const settled = (page) => page.evaluate(() => new Promise((resolve) => {
+  const list = /** @type {HTMLElement} */ (document.getElementById('eventList')); /** @type {any} */ let timer;
+  const wait = () => { clearTimeout(timer); timer = setTimeout(() => { watch.disconnect(); resolve(null); }, 500); };
+  const watch = new MutationObserver(wait); watch.observe(list, { childList: true }); wait();
+}));
+
 test('複数タブ: 別タブの操作が保存領域で直列化され、片方の更新を失わない', async () => {
   const s = await env.newSession();
   const a = await openApp(s);
@@ -34,6 +45,7 @@ test('複数タブ: 別タブの操作が保存領域で直列化され、片方
   const { member, event } = pick();
   await openMemberByName(a.page, member.name);
   await openMemberByName(b.page, member.name);
+  await Promise.all([settled(a.page), settled(b.page)]);
   const ta = slot(a.page, event.id, 'yori');
   const tb = slot(b.page, event.id, 'yori');
   await ta.row.scrollIntoViewIfNeeded();
@@ -59,6 +71,7 @@ test('複数タブ: 一方の変更がもう一方の画面に反映される（
   const { member, event } = pick();
   await openMemberByName(a.page, member.name);
   await openMemberByName(b.page, member.name);
+  await Promise.all([settled(a.page), settled(b.page)]);
   const ta = slot(a.page, event.id, 'chuu');
   const tb = slot(b.page, event.id, 'chuu');
   await ta.row.scrollIntoViewIfNeeded();

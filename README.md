@@ -1,4 +1,4 @@
-> **Ver.1.02.00 検証版**：公開前に `AUDIT_V10114.md` の移行手順・残作業を確認してください。旧版から更新する際は、同一URLで旧版のバックアップを保存し、旧版タブをすべて閉じてください。
+> **Ver.1.03.00**：公開前に `AUDIT_V10114.md` の移行手順・残作業を確認してください。旧版から更新する際は、同一URLで旧版のバックアップを保存し、旧版タブをすべて閉じてください。
 
 # 【非公式】イコノイジョイ PhotoManager
 
@@ -55,10 +55,14 @@ CSP、外部通信制限、バックアップJSONの厳格検証、画像形式�
 
 新しいセットの追加は、そのグループの追加ファイル（＝LOVE は `data/events-add.json`、≠ME は `data/not-equal-me/events-add.json`、≒JOY は `data/nearly-equal-joy/events-add.json`）だけを更新します。マスターの `events.json` は編集しません。追加ツール `tools/add-event.html` に衣装名などを入力すると、id・並び順・表示名を自動で作り、貼り付けるだけのファイル全文を生成します。アプリのバージョン更新やキャッシュ対策は不要です。追加は Pull Request を通します（main への直接のコミットはできません）。手順は `HOW_TO_ADD_EVENT.md` を確認してください。
 
+## この先の使い方
+
+開発を終えた後の使い方・公開が止まった時の直し方は、`docs/MAINTENANCE.md` を見てください。
+
 ## 公開版
 
-- Version: 1.02.00（改修・検証版 / Release Candidate）
-- Release date: 2026-12-28
+- Version: 1.03.00
+- Release date: 2026-12-29
 - Public URL: https://photomanager-0429.github.io/
 - 公開前確認: `RELEASE_CHECKLIST.md`
 
