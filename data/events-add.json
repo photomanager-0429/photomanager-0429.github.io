@@ -42,6 +42,78 @@
       "work": "8周年ツアー衣装④",
       "officialUrl": "https://sp.equal-love.jp/news/detail/12174",
       "addedDate": "2026-10-14"
+    },
+    {
+      "officialName": "2026 October-Ⅱ 生写真セット(「恋、はじめました。」MV衣装)",
+      "id": "2026-10-02",
+      "sort": 265,
+      "category": "通常",
+      "period": "2026.October-Ⅱ",
+      "work": "「恋、はじめました。」MV衣装",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=114826",
+      "addedDate": "2026-12-30"
+    },
+    {
+      "officialName": "2026 November 生写真セット(「恋、はじめました。」歌唱衣装②)",
+      "id": "2026-11-01",
+      "sort": 266,
+      "category": "通常",
+      "period": "2026.November",
+      "work": "「恋、はじめました。」歌唱衣装②",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=115984",
+      "addedDate": "2026-12-30"
+    },
+    {
+      "officialName": "2026 November-Ⅱ 生写真セット(「恋、はじめました。」MV衣装②)",
+      "id": "2026-11-02",
+      "sort": 267,
+      "category": "通常",
+      "period": "2026.November-Ⅱ",
+      "work": "「恋、はじめました。」MV衣装②",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=116869",
+      "addedDate": "2026-12-30"
+    },
+    {
+      "officialName": "＝LOVE DOME LIVE生写真セット(STADIUM LIVE衣装)",
+      "id": "2026-dome",
+      "sort": 268,
+      "category": "イベント",
+      "period": "2026.November",
+      "eventName": "＝LOVE in TOKYO DOME「全ては＝LOVE」",
+      "work": "STADIUM LIVE衣装",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=117029",
+      "addedDate": "2026-12-30"
+    },
+    {
+      "officialName": "＝LOVE DOME LIVE生写真セット(STADIUM LIVE衣装②)",
+      "id": "2026-dome-02",
+      "sort": 269,
+      "category": "イベント",
+      "period": "2026.November",
+      "eventName": "＝LOVE in TOKYO DOME「全ては＝LOVE」",
+      "work": "STADIUM LIVE衣装②",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=117227",
+      "addedDate": "2026-12-30"
+    },
+    {
+      "officialName": "2026 December 生写真セット(21stcw「夏名残サマーチューン」)",
+      "id": "2026-12-01",
+      "sort": 270,
+      "category": "通常",
+      "period": "2026.December",
+      "work": "21stcw「夏名残サマーチューン」",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=117447",
+      "addedDate": "2026-12-30"
+    },
+    {
+      "officialName": "2026 December-Ⅱ 生写真セット(ぬいぐるみマスコット②)",
+      "id": "2026-12-02",
+      "sort": 271,
+      "category": "通常",
+      "period": "2026.December-Ⅱ",
+      "work": "ぬいぐるみマスコット②",
+      "officialUrl": "https://store.plusmember.jp/equallove/products/detail.php?product_id=117736",
+      "addedDate": "2026-12-30"
     }
   ]
 }
