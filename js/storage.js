@@ -19,25 +19,27 @@
     const data={revision:0,format:1,countVersions:{},countEpoch:0,counts:{},signs:{},wants:{},oshis:{},notes:{},preferences:{},history:[],signNotesDone:true};
     return isDefault(groupId)?data:{...data,group:groupId};
   }
+  // 旧データの形。履歴は配列、ほかは「名前と値」の入れ物
+  const legacyShape = (field,value) => field === "history" ? Array.isArray(value) : object(value);
   function legacySnapshot(storage) {
     if(storage.getItem(MIGRATION_MARK)){const error=/** @type {Error & {code?: string}} */(new Error("新しい保存領域が見つかりません。旧版コピーからの自動復元は停止しました。バックアップをご確認ください。"));error.code="MIGRATED_DATA_MISSING";throw error;}
     const data = emptySnapshot(PhotoGroups.DEFAULT_ID);
     for (const [field,key] of Object.entries(LEGACY)) {
       const raw = storage.getItem(key);
       const value = raw === null ? (field === "history" ? [] : {}) : JSON.parse(raw);
-      if (field === "history" ? !Array.isArray(value) : !object(value)) throw new Error(`旧データの形式が不正です: ${field}`);
+      if (!legacyShape(field,value)) throw new Error(`旧データの形式が不正です: ${field}`);
       data[field] = value;
     }
     data.signNotesDone = !!storage.getItem("equal-love-photo-manager-sign-notes-v113");
     return data;
   }
-  // 旧版（1.01.13 以前）の記録が、まだ移されずに残っているか。読めない中身も「残っている」とみなす（無いことにしない）
+  // 旧版（1.01.13 以前）の記録が、まだ移されずに残っているか。読めない中身も、形の違う中身（空でも）も「残っている」とみなす（無いことにしない）
   function legacyWaiting(storage){
     if(storage.getItem(MIGRATION_MARK))return false;
-    return Object.values(LEGACY).some(key=>{
+    return Object.entries(LEGACY).some(([field,key])=>{
       const raw=storage.getItem(key);
       if(raw===null)return false;
-      try{const value=JSON.parse(raw);return !value||typeof value!=="object"||Object.keys(value).length>0;}catch(error){return true;}
+      try{const value=JSON.parse(raw);return !legacyShape(field,value)||Object.keys(value).length>0;}catch(error){return true;}
     });
   }
   // 記録がまだ無い時の始め方。旧版からの移行があるのは ＝LOVE だけ

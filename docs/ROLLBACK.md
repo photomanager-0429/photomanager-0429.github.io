@@ -18,7 +18,8 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 | 戻す先 | 手順 | 一緒に失われるもの |
 |---|---|---|
 | **≠ME か ≒JOY だけに問題がある時** | 戻さない。下の「グループの公開だけを止める」。**予行演習済み**（`docs/phase3/logs/round2/rollback-rehearsal.log`） | そのグループの画面だけ（記録は残り、バックアップにも入る） |
-| 1.02.00 以降 | 下の手順だけ（検査のファイルは戻さない） | その版より後の変更 |
+| 1.03.00 以降 | 下の手順だけ（検査のファイルは戻さない） | その版より後の変更 |
+| **1.02.00** | 下の手順＋「1.02.00 へ戻すときの追加」。**予行演習済み**（`docs/phase3/logs/round3/rollback-rehearsal.log`） | 第3回の変更: 画面の作り直し・「戻る」・速さの改善・第2回の監査の低の指摘3件の修正 |
 | **1.01.17** | 下の手順＋「1.01.17 へ戻すときの追加」。**予行演習済み**（同じログ） | 第2回の変更: ≠ME・≒JOY の画面、3グループをまとめたバックアップ。≠ME・≒JOY の**写真は、戻している間は見ることも書き出すこともできない**（端末には残る） |
 | **1.01.16** | 下の手順＋「1.01.16 へ戻すときの追加」。**予行演習済み**（`docs/phase2/logs/round1/rollback-rehearsal.log`） | Phase 2 第1回の変更: 形式3のバックアップの読み書き、グループの混在を防ぐ確認、KI-006・KI-010 の修正。**形式3のファイルが読めなくなり、端末にある別のグループの記録も書き出せなくなる。通常は、1.01.17 以降へ戻すほうを選ぶ** |
 | **1.01.15** | 下の手順＋「1.01.15 へ戻すときの追加」。**予行演習済み**（`docs/phase1/logs/round6-fix1/rollback-rehearsal.log`） | 第6回の出力の安全化（R-02）。`esc()`・`num()` を通していない箇所が 94 件に戻り、それを見張る検査も、件数が増えないことだけを見る以前のものに戻る。TOP の版番号の初期表示は、一括更新が直す |
@@ -29,7 +30,7 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 ## 手順（PC）
 
 1. 戻す先の正常な版（例: 1.01.17）と、不具合のある版（例: 1.01.18）を決める。
-2. 正常な版のコミットから、アプリ本体のファイルだけを取り出し、今の main に重ねる。対象は `index.html`・`js/`・`css/`・`service-worker.js`・`manifest.webmanifest`・`icons/`・`tools/`・`data/` の公開ファイル。**次の3つは除く（戻さない・消さない）**: `data/events-add.json`・`data/not-equal-me/events-add.json`・`data/nearly-equal-joy/events-add.json`。
+2. 正常な版のコミットから、アプリ本体のファイルだけを取り出し、今の main に重ねる。対象は `index.html`・`js/`・`css/`・`service-worker.js`・`manifest.webmanifest`・`icons/`・`fonts/`・`tools/`・`data/` の公開ファイル。**次の3つは除く（戻さない・消さない）**: `data/events-add.json`・`data/not-equal-me/events-add.json`・`data/nearly-equal-joy/events-add.json`。
 3. `node scripts/version.mjs write <新しい版>` で版番号を上げる（例: 1.01.19。不具合のある版より大きい番号）。
    - `package.json`・`package-lock.json` は、手で直さない。この一括更新が、どちらも新しい版にそろえる（`package-lock.json` は、このリポジトリ自身の版の2か所だけ。依存パッケージの版には触れない）。
    - TOP の版番号の初期表示も、古いままなら直す。
@@ -48,6 +49,21 @@ Phase 1A-6。E2E は `tests/e2e/rollback.test.mjs`。
 4. もう一度公開する時は、`published:true` に戻して、同じ手順で出す。
 
 止めている間、そのグループは選べず、古いリンクを開くと案内が出る。記録は端末に残り、まとめたバックアップにも入る。＝LOVE の公開は止められない（検査が止める）。
+
+### 1.02.00 へ戻すときの追加
+
+1.03.00 で `js/ui.js` と `fonts/` が増え、今の検査は `js/ui.js` があることを前提にしている。アプリ本体だけを戻すと `check` と型チェックで止まるので（予行演習で確かめた）、検査と試験も一緒に戻す。
+
+**手順2の代わりに行うこと**: 1.02.00 のコミット（`fa2dedb`）のファイル一式に戻す。ただし、次のものは**戻さない・消さない**。
+- `data/` の全部（`data/config.json` だけは戻してよい。版番号は手順3で上げる）。1.02.00 と 1.03.00 の一覧の違いは、メンバーの色と絵文字だけで、1.02.00 の画面でもそのまま使える
+- `docs/`（記録）
+- `tests/fixtures/release-1.02.00.zip`（もう一度上げる時に使う）
+
+1.03.00 で増えた次のファイルは消す: `js/ui.js`・`fonts/`・`tests/e2e/layout.test.mjs`・`tests/e2e/usability.test.mjs`
+
+手順4では、`tests/fixtures/runtime-baseline.json` と `tests/fixtures/typecheck-baseline.json` を `docs/baseline-changes.json` に記録する。`master:baseline` は動かさない（一覧は変わらない）。
+
+戻した後の動き（E2E で確認。`tests/e2e/three-groups.test.mjs` の「1.02.00 → 1.03.00 → 1.02.00」）: 3グループの記録はそのまま残り、1.03.00 で足した枚数も見える。背景の色の設定は、1.02.00 ではトップの画面だけに効く。
 
 ### 1.01.17 へ戻すときの追加
 

@@ -88,6 +88,15 @@
       "files": {
         "tests/fixtures/runtime-baseline.json": "368f9e6ff03e9cf9b44cf5895c780fee9336261de57a2f52e2e7eadab5cd1772"
       }
+    },
+    {
+      "date": "2026-12-29",
+      "version": "1.03.00",
+      "reason": "Phase 4 第3回（Ver.1.03.00）: 見た目（C案・白と黒）、操作性（戻る・縦だけの動き・閉じる動き）、速さ（追加データを裏で確かめる・未所持一覧の開け閉め）。共通部分の js/ui.js を足した。保存の形式・保存キー・ID・衣装データは変えていない（js/storage.js は、旧版の記録が残っているかの見分け方だけを直した。P3-R2-F1-L02）。型の指摘は減った。≒JOY の5人の絵文字を 👑 にした（利用者の決定）。グループの色を ≠ME エメラルドグリーン・≒JOY 黄色にし、≒JOY のメンバーの色を調整した（利用者の決定）。ホームのメンバーを画像つきのカードにした。文字を丸い書体（Zen Maru Gothic。fonts/ に同梱）にし、画面の上の段を減らした（利用者の決定）。バックアップに入れる表示設定の見分け方を直した（P3-R2-F1-L01）。公開前の監査の指摘（A-M1・A-M2・A-L1〜L5・B-M1〜M3・B-L1〜L5・A2-M1・A2-L1〜L4・B2-L1〜L4・A3-L1）と、1.02.00 からの小さな不具合3件を直した",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "f41cbb5a6b442db820c045040189102fabef9400f72a68a655cd7e795a472c8d",
+        "tests/fixtures/typecheck-baseline.json": "6ad33bdcfc2a3e9fd4d6053ff259f1b41e43c8fbc6934aa5e10b45029c6c2ce4"
+      }
     }
   ]
 }

@@ -128,10 +128,10 @@
   async function load(groupId) {
     const folder = PhotoGroups.dataFolder(groupId);
     const [eventsResponse, membersResponse, positionsResponse, configResponse] = await Promise.all([
-      fetch(`${folder}events.json?v=1.02.00`,{cache:"no-store"}),
-      fetch(`${folder}members.json?v=1.02.00`,{cache:"no-store"}),
-      fetch("./data/positions.json?v=1.02.00",{cache:"no-store"}),
-      fetch("./data/config.json?v=1.02.00",{cache:"no-store"})
+      fetch(`${folder}events.json?v=1.03.00`,{cache:"no-store"}),
+      fetch(`${folder}members.json?v=1.03.00`,{cache:"no-store"}),
+      fetch("./data/positions.json?v=1.03.00",{cache:"no-store"}),
+      fetch("./data/config.json?v=1.03.00",{cache:"no-store"})
     ]);
 
     if (!eventsResponse.ok || !membersResponse.ok || !positionsResponse.ok || !configResponse.ok) {
@@ -180,5 +180,25 @@
     return {total,types,possible,rate:possible?Math.round(types/possible*100):0};
   }
 
-  window.PhotoMaster = Object.freeze({load, cleanPositionList, available, summary});
+  // ===== Ver1.03.00：追加データは、前回の内容ですぐ開き、裏で新しいものを確かめる（service-worker.js） =====
+  // 変わっていた時だけ知らせが届く。画面の準備が終わる前に届いた分は、受け取る処理が決まった時に渡す
+  /** @type {Set<string>} */ const freshUrls = new Set();
+  /** @type {((urls: Set<string>) => void)|null} */ let freshHandler = null;
+  const deliver = () => {
+    if (!freshHandler || !freshUrls.size) return;
+    const urls = new Set(freshUrls);
+    freshUrls.clear();
+    freshHandler(urls);
+  };
+  navigator.serviceWorker?.addEventListener("message", event => {
+    if (event.data?.type !== "DATA_UPDATED" || typeof event.data.url !== "string") return;
+    freshUrls.add(event.data.url);
+    deliver();
+  });
+  /** @param {(urls: Set<string>) => void} handler */
+  function onFresh(handler) {freshHandler = handler; deliver();}
+  /** そのグループの追加データの場所 @param {string} groupId */
+  function additionsUrl(groupId) {return new URL(PhotoGroups.dataFolder(groupId) + EVENT_ADD_FILE, location.href).href;}
+
+  window.PhotoMaster = Object.freeze({load, cleanPositionList, available, summary, onFresh, additionsUrl});
 })();

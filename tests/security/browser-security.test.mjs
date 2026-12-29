@@ -70,7 +70,7 @@ test('外部通信: 主要画面を一通り操作しても、外部のホスト
   await page.locator('#matrixEventSelect').waitFor();
   await page.waitForTimeout(1500);
   assert.deepEqual(s.blocked, [], '外部通信の試行がある');
-  const document = s.requests.filter((p) => !/^\/(?:$|index\.html|css\/|js\/|data\/|icons\/|manifest\.webmanifest|service-worker\.js)/.test(p));
+  const document = s.requests.filter((p) => !/^\/(?:$|index\.html|css\/|js\/|data\/|icons\/|fonts\/zen-maru-gothic-[57]00\.woff2$|manifest\.webmanifest|service-worker\.js)/.test(p));
   assert.deepEqual(document, [], '想定外のパスへのリクエスト');
 });
 
@@ -91,6 +91,7 @@ test('XSS: events-add.json の悪意ある値を画面に出しても、実行�
     const member = /** @type {NonNullable<typeof data.members[number]>} */ (data.members.find((m) => m.status === 'active'));
     await openMemberByName(page, member.name);
     await page.waitForTimeout(1500);
+    await page.locator('#openCollectionSearchButton').click();
     await page.locator('#searchInput').fill('2099');
     await page.waitForTimeout(800);
     const state = await page.evaluate(() => ({
@@ -219,11 +220,11 @@ async function observeMembersJson(override) {
     const s = await env.newSession();
     const { page, pageErrors } = await openApp(s, { wait: false });
     await page.waitForTimeout(2500);
-    await page.locator('#openMemberSelectorButton').click({ timeout: 3000 });
+    await page.locator('#quickInputDashboardButton').click({ timeout: 3000 }); // 「メンバーを選ぶ」の画面。ホームのカードも一緒に確かめる
     await page.waitForTimeout(800);
     const state = await page.evaluate(() => ({
       pwned: /** @type {any} */ (window).__pwned,
-      injected: document.querySelectorAll('#memberGrid img[src="x"], #memberGrid script, #graduatedMemberGrid img[src="x"]').length,
+      injected: document.querySelectorAll('#memberGrid img[src="x"], #memberGrid script, #graduatedMemberGrid img[src="x"], #homeMemberList img[src="x"], #homeMemberList script, #homeGraduatedList img[src="x"]').length,
       text: (document.getElementById('memberGrid')?.innerText || '').replace(/\s+/g, ' ').slice(0, 100),
     }));
     return { ...state, pageErrors };
@@ -262,8 +263,8 @@ test('XSS（KI-004）: members.json の emoji・名前に HTML があっても�
       assert.equal(r.seen, true, `${where}: 文字として表示されていない（空振りの可能性）`);
     };
     const home = async () => { await page.reload(); await waitReady(page); };
-    await page.locator('#openMemberSelectorButton').click(); await check('メンバー選択');
-    await page.locator('#memberGrid > *', { hasText: first.name }).first().click(); await check('メンバーの一覧');
+    await check('ホームのメンバー'); await page.locator('#quickInputDashboardButton').click(); await check('メンバー選択'); await page.keyboard.press('Escape');
+    await page.locator('#homeMemberList > *', { hasText: first.name }).first().click(); await check('メンバーの一覧');
     await page.locator('nav [data-page="stats"], [data-page="stats"]').first().click(); await check('統計（1人）');
     await home(); await page.locator('#allMembersDashboardButton').click(); await page.waitForTimeout(500);
     // 全メンバー表示の開いた中（メンバーごとの行）

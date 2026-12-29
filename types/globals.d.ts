@@ -25,6 +25,7 @@ declare const PhotoStorage: any;
 declare const PhotoStore: any;
 declare const PhotoMaster: any;
 declare const PhotoTop: any;
+declare const PhotoUi: any;
 declare const PhotoBackup: any;
 declare const PhotoImageSafety: any;
 interface Window {
@@ -34,6 +35,7 @@ interface Window {
   PhotoStore: any;
   PhotoMaster: any;
   PhotoTop: any;
+  PhotoUi: any;
   PhotoBackup: any;
   PhotoImageSafety: any;
   [name: string]: any;

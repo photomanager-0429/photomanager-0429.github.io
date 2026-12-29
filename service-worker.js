@@ -1,43 +1,49 @@
 "use strict";
-const CACHE_NAME = "equal-love-photo-manager-public-v10200";
+const CACHE_NAME = "equal-love-photo-manager-public-v10300";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./css/style.css?v=1.02.00",
-  "./js/rules.js?v=1.02.00",
-  "./js/groups.js?v=1.02.00",
-  "./js/storage.js?v=1.02.00",
-  "./js/backup.js?v=1.02.00",
-  "./js/image-safety.js?v=1.02.00",
-  "./js/photo-store.js?v=1.02.00",
-  "./js/master.js?v=1.02.00",
-  "./js/top.js?v=1.02.00",
-  "./js/app.js?v=1.02.00",
-  "./js/bootstrap.js?v=1.02.00",
-  "./data/events.json?v=1.02.00",
-  "./data/members.json?v=1.02.00",
-  "./data/not-equal-me/events.json?v=1.02.00",
-  "./data/not-equal-me/members.json?v=1.02.00",
-  "./data/nearly-equal-joy/events.json?v=1.02.00",
-  "./data/nearly-equal-joy/members.json?v=1.02.00",
-  "./data/positions.json?v=1.02.00",
-  "./data/config.json?v=1.02.00",
-  "./manifest.webmanifest?v=1.02.00",
+  "./css/style.css?v=1.03.00",
+  "./js/ui.js?v=1.03.00",
+  "./js/rules.js?v=1.03.00",
+  "./js/groups.js?v=1.03.00",
+  "./js/storage.js?v=1.03.00",
+  "./js/backup.js?v=1.03.00",
+  "./js/image-safety.js?v=1.03.00",
+  "./js/photo-store.js?v=1.03.00",
+  "./js/master.js?v=1.03.00",
+  "./js/top.js?v=1.03.00",
+  "./js/app.js?v=1.03.00",
+  "./js/bootstrap.js?v=1.03.00",
+  "./data/events.json?v=1.03.00",
+  "./data/members.json?v=1.03.00",
+  "./data/not-equal-me/events.json?v=1.03.00",
+  "./data/not-equal-me/members.json?v=1.03.00",
+  "./data/nearly-equal-joy/events.json?v=1.03.00",
+  "./data/nearly-equal-joy/members.json?v=1.03.00",
+  "./data/positions.json?v=1.03.00",
+  "./data/config.json?v=1.03.00",
+  "./manifest.webmanifest?v=1.03.00",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"
 ];
-// Ver1.01.02：あとから追加した生写真セットのファイル。
-// アプリのバージョンを上げずに反映させるため、常に通信を先に試し、
-// オフラインのときだけ前回の内容を使う（他のファイルとは扱いを分ける）。
+// Ver1.01.02：あとから追加した生写真セットのファイル。アプリのバージョンを上げずに反映させる。
+// Ver1.03.00：前回の内容をすぐ返し、裏で新しいものを確かめる（開くたびに通信を待たせないため）。
+// 変わっていたら保存し直して、開いている画面へ知らせる。前回の内容が無い時だけ、通信を待つ。
 const FRESH_DATA = [
   "./data/events-add.json",
   "./data/not-equal-me/events-add.json",
   "./data/nearly-equal-joy/events-add.json"
 ];
+// Ver1.03.00：文字のファイル。取れなくても、端末の文字で使えるので、更新は止めない
+const FONT_FILES = [
+  "./fonts/zen-maru-gothic-500.woff2",
+  "./fonts/zen-maru-gothic-700.woff2"
+];
 const SCOPE_PATH = new URL("./", self.registration.scope).pathname;
 const ALLOWED_ASSET_URLS = new Set(
-  APP_SHELL
+  APP_SHELL.concat(FONT_FILES)
     .filter(item => item !== "./" && item !== "./index.html")
     .map(item => new URL(item, self.registration.scope).href)
 );
@@ -58,7 +64,32 @@ function canCache(request, response) {
   if (url.pathname.endsWith(".json") || url.pathname.endsWith(".webmanifest")) return type.includes("json") || type.includes("manifest") || type.includes("text/plain");
   if (url.pathname.endsWith(".css")) return type.includes("text/css") || type.includes("text/plain");
   if (/\.(png|jpg|jpeg|webp)$/.test(url.pathname)) return type.startsWith("image/");
+  if (url.pathname.endsWith(".woff2")) return type.includes("font") || type.includes("octet-stream");
   return url.pathname.endsWith("/") || url.pathname.endsWith("index.html") || type.includes("text/html");
+}
+
+// 追加データの形か。一覧（events）があり、別のグループのものだけになっていないこと（ID の頭の文字は js/groups.js と同じ）
+function isAdditions(request, text) {
+  let list;
+  try { const data = JSON.parse(text); list = Array.isArray(data) ? data : data?.events; } catch (error) { return false; }
+  if (!Array.isArray(list)) return false;
+  const others = {"/data/not-equal-me/": /^nme-/, "/data/nearly-equal-joy/": /^njy-/};
+  const own = Object.entries(others).find(([folder]) => request.url.includes(folder))?.[1];
+  const owns = id => typeof id === "string" && (own ? own.test(id) : !Object.values(others).some(prefix => prefix.test(id)));
+  return !list.length || list.some(item => owns(item?.id));
+}
+
+// 追加データを通信で取り直す。正しい形で、前回と違う時だけ保存して知らせる（壊れた応答で、前回の内容を消さない）
+async function refreshData(request, cachePromise, cachedPromise) {
+  const response = await fetch(request, {cache:"no-store"});
+  if (!canCache(request, response)) return response;
+  const [cache, cached, text] = await Promise.all([cachePromise, cachedPromise, response.clone().text()]);
+  const before = cached ? await cached.clone().text() : null;
+  if (before === text) return response;
+  if (!isAdditions(request, text)) return response;
+  try { await cache.put(request, response.clone()); } catch (error) { console.warn("追加データのキャッシュに失敗", error); return response; }
+  if (before !== null) for (const client of await self.clients.matchAll({type:"window"})) client.postMessage({type:"DATA_UPDATED", url:request.url});
+  return response;
 }
 
 self.addEventListener("install", event => {
@@ -66,7 +97,12 @@ self.addEventListener("install", event => {
     caches.open(CACHE_NAME).then(async cache => {
       await cache.addAll(APP_SHELL);
       // 追加ファイルは未作成でも構わないため、失敗してもインストールを止めない
-      await Promise.all(FRESH_DATA.map(item => cache.add(item).catch(() => {})));
+      await Promise.all(FONT_FILES.map(item => cache.add(item).catch(() => {})));
+      await Promise.all(FRESH_DATA.map(async item => {
+        const request = new Request(item);
+        const response = await fetch(request, {cache:"no-store"});
+        if (canCache(request, response) && isAdditions(request, await response.clone().text())) await cache.put(request, response);
+      }).map(work => work.catch(() => {})));
     })
   );
 });
@@ -103,18 +139,16 @@ self.addEventListener("fetch", event => {
   }
   if (event.request.mode === "navigate") return;
 
-  // 追加データは通信優先。オフラインで前回の内容も無い場合は空として扱う
   if (FRESH_DATA_URLS.has(url.href)) {
+    const cachePromise = caches.open(CACHE_NAME);
+    const cachedPromise = cachePromise.then(cache => cache.match(event.request));
+    const freshPromise = refreshData(event.request, cachePromise, cachedPromise);
+    event.waitUntil(freshPromise.catch(() => {}));
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      try {
-        const response = await fetch(event.request, {cache:"no-store"});
-        if (canCache(event.request, response)) {
-          try { await cache.put(event.request, response.clone()); } catch (error) { console.warn("追加データのキャッシュに失敗", error); }
-        }
-        return response;
-      } catch (error) {
-        return (await cache.match(event.request)) || new Response('{"events":[]}', {headers:{"content-type":"application/json"}});
+      const cached = await cachedPromise;
+      if (cached) return cached.clone();
+      try { return await freshPromise; } catch (error) {
+        return new Response('{"events":[]}', {headers:{"content-type":"application/json"}});
       }
     })());
     return;

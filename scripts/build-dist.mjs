@@ -32,6 +32,7 @@ export const PUBLIC_DIRS = {
   js: ['.js'],
   data: ['.json'],
   icons: ['.png'],
+  fonts: ['.woff2', '.txt'],
 };
 const FORBIDDEN_SEGMENTS = ['node_modules', '.github', '.git', 'tests', 'scripts', 'docs', 'build', 'dist'];
 

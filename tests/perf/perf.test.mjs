@@ -129,9 +129,8 @@ test('一覧表示速度: メンバーを開いてからセット一覧が出そ
     for (let i = 0; i < 3; i++) {
       await page.reload();
       await waitReady(page);
-      await page.locator('#openMemberSelectorButton').click();
       const t0 = Date.now();
-      await page.locator('#memberGrid > *', { hasText: member.name }).first().click();
+      await page.locator('#homeMemberList > *', { hasText: member.name }).first().click();
       await page.locator('#eventList .event-card').first().waitFor();
       first.push(Date.now() - t0);
       await settledCards(page);

@@ -116,7 +116,7 @@ test('更新（P1-R5-L01）: 待機中の版が置き換わったら、お知ら
   await waitBanner(page);
   writeVersion(back, '1.01.98');
   await checkUpdate(page);
-  await pollPage(page, async () => { const w = (await navigator.serviceWorker.getRegistration())?.waiting; return !!w && await new Promise((resolve) => { const c = new MessageChannel(); c.port1.onmessage = (e) => resolve(e.data.cacheName.endsWith('-v10198')); w.postMessage({ type: 'GET_VERSION' }, [c.port2]); }); }, { timeout: 15000, message: '1.01.98 が待機に入らない' });
+  await pollPage(page, async () => { const w = (await navigator.serviceWorker.getRegistration())?.waiting; return !!w && await new Promise((resolve) => { setTimeout(() => resolve(false), 1000); /* 置き換わって消えた版は返事をしない。待ち続けない */ const c = new MessageChannel(); c.port1.onmessage = (e) => resolve(e.data.cacheName.endsWith('-v10198')); w.postMessage({ type: 'GET_VERSION' }, [c.port2]); }); }, { timeout: 15000, message: '1.01.98 が待機に入らない' });
   await waitBanner(page);
   await page.locator('#applyUpdateButton').click();
   await waitVersion(page, '1.01.98');

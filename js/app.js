@@ -19,12 +19,15 @@ function safeOfficialUrl(value) {
 
 let EVENT_ADD_STATUS = {added: 0, skipped: 0, reasons: [], error: "", loaded: false};
 
+const SLOW_START = "開くのに時間がかかっています。変わらない時は、アプリを閉じて開き直してください";
+let noticeTimer = 0;
 function announce(text, duration) {
   const toast = document.getElementById("actionToast");
   if (!toast) return;
   toast.textContent = text;
   toast.classList.remove("hidden");
-  setTimeout(() => toast.classList.add("hidden"), duration);
+  clearTimeout(noticeTimer); // 前の知らせの消す時刻で、次の知らせを早く消さない
+  noticeTimer = setTimeout(() => toast.classList.add("hidden"), duration);
 }
 // Ver1.01.04：ここに来た時点で新しい版のプログラムが動いているため、
 // もう一度再読み込みを求めるバナーは出さず、更新したことだけを知らせる
@@ -51,10 +54,18 @@ async function start() {
 async function loadAppData(groupId) {
   const group = PhotoGroups.get(groupId);
   document.documentElement.dataset.group = group.id;
+  document.documentElement.classList.add("booting"); // 中身がそろったら、start() の後で外す
+  // 端末の保存領域などが返事をしない時は、失敗にもならない。隠したままにせず、案内を出す
+  setTimeout(() => {
+    if (!document.documentElement.classList.contains("booting")) return;
+    document.documentElement.classList.remove("booting");
+    announce(SLOW_START, 20000);
+  }, 10000);
   document.title = `【非公式】${group.name}｜イコノイジョイ PhotoManager`;
   document.getElementById("homeGroupName").textContent = group.name;
   document.getElementById("managerGroupName").textContent = group.name;
   document.getElementById("homeScreen").classList.remove("hidden");
+  document.getElementById("bottomNav").classList.remove("hidden");
   const master = await PhotoMaster.load(group.id);
   const {config, additions} = master;
   EVENTS = master.events;
@@ -67,17 +78,21 @@ async function loadAppData(groupId) {
   if (versionLabel) {
     versionLabel.textContent = `Ver ${config.version}`;
   }
+  showDataDate(config, additions.events);
+
+  await initializeApp(group.id);
+  announceVersion(String(config.version));
+}
+
+function showDataDate(config, added) {
   const dataUpdateLabel=document.getElementById("dataUpdateLabel");
   if(dataUpdateLabel){
     // 追加データの方が新しい場合は、config.jsonを編集しなくても更新日が進むようにする
     const baseDate=config.dataUpdatedAt||config.releaseDate||"不明";
-    const latestAdded=additions.events.reduce((latest,event)=>event.addedDate&&event.addedDate>latest?event.addedDate:latest,"");
+    const latestAdded=added.reduce((latest,event)=>event.addedDate&&event.addedDate>latest?event.addedDate:latest,"");
     const date=latestAdded&&latestAdded>baseDate?latestAdded:baseDate;
     dataUpdateLabel.textContent=`データ更新日：${date.replaceAll("-","/")}`;
   }
-
-  await initializeApp(group.id);
-  announceVersion(String(config.version));
 }
 
 // GROUP は、この画面が扱うグループ。画面を開いた時に1回だけ決まり、閉じるまで変わらない
@@ -205,6 +220,7 @@ async function initializeApp(GROUP) {
         const result=await store.update(mutator);
         if(result.data.revision>persisted.revision+1){remoteRefreshPending=true;setTimeout(syncCollection,0);}
         acceptSnapshot(result.data);
+        if(notify)try{refreshSidebarCounts()}catch(error){console.warn("左の列の枚数を書き換えられませんでした",error)} // 保存は済んでいるので、失敗にしない
         if(notify)try{storageChannel?.postMessage({group:GROUP,revision:result.data.revision})}catch(error){}
         return {ok:true,value:result.value};
       }catch(error){storageFailure(error,silent);return {ok:false,error};}
@@ -214,11 +230,47 @@ async function initializeApp(GROUP) {
   function refreshCollectionViews(){
     renderHomeMembers();
     if($("managerScreen").classList.contains("hidden"))return;
+    refreshSidebarCounts();
     // A note being typed must not disappear when another tab saves.
     if(document.activeElement?.matches("textarea,input,select"))return;
     const render={collection:renderCollection,quick:renderQuick,matrix:renderMatrix,stats:renderStats,missing:renderMissing,oshi:renderOshi,backup:()=>{if(!pendingBackup)renderBackup()}}[state.page];
     if(render)render();
   }
+  // ===== Ver1.03.00：裏で確かめた追加データが新しくなっていた時 =====
+  // 見ている画面には割り込ませない（一覧がずれて、押そうとしたのと違うセットに入るのを防ぐ）。受け取っておき、次に画面を移る時に入れ替える。
+  // ホームには枚数を押す所が無いので、その場で入れ替える
+  let freshMaster=null,freshRuns=0;
+  async function applyFreshEvents(){
+    if(++freshRuns>3)return; // 配信の切り替え中などに応答が交互に変わっても、読み込みを繰り返さない
+    let master;
+    try{master=await PhotoMaster.load(GROUP);}catch(error){console.warn("新しい追加データを読み込めませんでした",error);return;}
+    freshMaster=master;
+    const more=master.events.length-EVENTS.length;
+    if($("managerScreen").classList.contains("hidden")){
+      takeFreshEvents();
+      renderHomeSummary();renderHomeMembers();
+      if(more>0)announce(`新しい生写真セットを${more}件読み込みました`,2400);
+    }else if(more>0)announce(`新しい生写真セットが${more}件あります。下のメニューの「一覧」を押すと出ます`,6000);
+  }
+  function takeFreshEvents(){
+    if(!freshMaster)return;
+    EVENTS=freshMaster.events;
+    EVENT_ADD_STATUS=freshMaster.additions.status;
+    newestSortThresholdCache=yearListCache=eventByIdCache=null;
+    showDataDate(APP_CONFIG,freshMaster.additions.events);
+    freshMaster=null;
+    resetScrollMemory(); // 覚えている位置は前の並びのもの。一番上（新しいセットのある所）から出す
+    if([state.quickEventId,state.matrixEventId].some(id=>id&&!EVENTS.some(e=>e.id===id)))announce("開いていたセットは、一覧から外れました。セットを選び直してください",6000);
+  }
+  // 背景の色（白・黒）を変えた時：計算した色を入れ直して、今の画面を描き直す
+  window.addEventListener("photo-theme",()=>{
+    // ホームへ戻った後も、最後に見たメンバーは覚えている。ホームでは、グループの色にする
+    const home=$("managerScreen").classList.contains("hidden");
+    theme(!home&&state.mode==="member"?MEMBERS.find(m=>m.id===state.memberId)||null:null);
+    updateHeader();
+    refreshCollectionViews();
+    if(state.page==="memberImages"&&!$("managerScreen").classList.contains("hidden"))renderMemberImages();
+  });
   let remoteRefreshPending=false;
   function syncCollection(){
     return enqueueCollection(async()=>{
@@ -241,7 +293,7 @@ async function initializeApp(GROUP) {
     if(Object.values(PhotoStorage.LEGACY).includes(event.key))showActionToast("⚠️ 旧版のタブで保存されました。旧版を閉じ、必要なら旧版のバックアップから復元してください");
   });
 
-  // ===== Ver1.01.04：何度も同じ計算をしないための控え（マスターデータは起動後に変わらない） =====
+  // ===== Ver1.01.04：何度も同じ計算をしないための控え（追加データを入れ替えた時は、applyFreshEvents で消す） =====
   const eventDerivedCache=new WeakMap();
   function eventDerived(e){
     let derived=eventDerivedCache.get(e);
@@ -360,64 +412,74 @@ async function initializeApp(GROUP) {
     return Number.isFinite(number)?Math.min(max,Math.max(min,number)):fallback;
   }
 
-  function memberAccent2(member){
-    return member?.accent2||member?.accent||"#ef7fad";
-  }
-
-  function memberAccent3(member){
-    return member?.accent3||memberAccent2(member);
-  }
-
-  function memberSoft2(member){
-    return member?.soft2||member?.soft||"#fff0f6";
-  }
-
-  function memberSoft3(member){
-    return member?.soft3||memberSoft2(member);
-  }
+  // Ver1.03.00：淡い色（背景）は、黒い背景の時だけ暗くする（PhotoUi.tone）。濃い色（accent）は、そのまま使う
+  // グループの色：[淡い色, 白い背景での塗りの色, 黒い背景での塗りの色]（css/style.css の --brand-fill と同じ。＝LOVE は --brand）
+  const GROUP_COLORS=({"equal-love":["#f8b9d3","#b02a62","#f79dc0"],"not-equal-me":["#a9ebd6","#2cc7a0","#6fdcbd"],"nearly-equal-joy":["#ffe867","#f2c500","#ffdf4a"]})[GROUP]||["#f8b9d3","#b02a62","#f79dc0"];
+  function brandAccent(){return GROUP_COLORS[PhotoUi.theme()==="dark"?2:1]}
+  function memberAccent(member){return member?.accent||brandAccent()}
+  function memberAccent2(member){return member?.accent2||memberAccent(member)}
+  function memberAccent3(member){return member?.accent3||memberAccent2(member)}
+  function memberSoft(member){return PhotoUi.tone(member?.soft||GROUP_COLORS[0])}
+  function memberSoft2(member){return member?.soft2?PhotoUi.tone(member.soft2):memberSoft(member)}
+  function memberSoft3(member){return member?.soft3?PhotoUi.tone(member.soft3):memberSoft2(member)}
 
   function memberBackground(member){
-    if(!member)return "linear-gradient(135deg,#fbd7e7 0%,#d9e9ff 100%)";
-    if(member.soft3){
-      return `linear-gradient(135deg,${member.soft} 0%,${member.soft} 31%,${member.soft2} 35%,${member.soft2} 64%,${member.soft3} 69%,${member.soft3} 100%)`;
-    }
-    if(member.soft2){
-      return `linear-gradient(135deg,${member.soft} 0%,${member.soft} 46%,${member.soft2} 54%,${member.soft2} 100%)`;
-    }
-    return `linear-gradient(135deg,${member.soft} 0%,color-mix(in srgb,${member.soft} 72%,white) 100%)`;
+    const soft=memberSoft(member),soft2=memberSoft2(member),soft3=memberSoft3(member);
+    if(member?.soft3)return `linear-gradient(135deg,${soft} 0%,${soft} 31%,${soft2} 35%,${soft2} 64%,${soft3} 69%,${soft3} 100%)`;
+    if(member?.soft2)return `linear-gradient(135deg,${soft} 0%,${soft} 46%,${soft2} 54%,${soft2} 100%)`;
+    return `linear-gradient(135deg,${soft},${soft})`;
   }
 
   function memberStrongBackground(member){
-    if(!member)return "linear-gradient(90deg,#ef7fad,#6d9ee8)";
-    if(member.accent3){
-      return `linear-gradient(90deg,${member.accent} 0%,${member.accent2} 50%,${member.accent3} 100%)`;
-    }
-    if(member.accent2){
-      return `linear-gradient(90deg,${member.accent},${member.accent2})`;
-    }
-    return member.accent;
+    if(member?.accent3)return `linear-gradient(90deg,${member.accent} 0%,${member.accent2} 50%,${member.accent3} 100%)`;
+    if(member?.accent2)return `linear-gradient(90deg,${member.accent},${member.accent2})`;
+    return memberFill(member);
+  }
+  // Ver1.03.00：ボタンの色。濃い色（accent）のままだとメンバーカラーより濃く見えるので、淡い色（soft）を混ぜて近づける
+  function memberFill(member){
+    const accent=memberAccent(member);
+    return PhotoUi.fill(member?.soft?PhotoUi.mix(accent,member.soft,.6):accent);
   }
 
-  function memberCssVars(member){
-    if(!member){
-      return "--member-accent:#ef7fad;--member-accent-2:#6d9ee8;--member-accent-3:#6d9ee8;--member-soft:#fbd7e7;--member-soft-2:#d9e9ff;--member-soft-3:#d9e9ff;--member-bg:linear-gradient(135deg,#fbd7e7 0%,#d9e9ff 100%);--member-strong-bg:linear-gradient(90deg,#ef7fad,#6d9ee8)";
-    }
-    return `--member-accent:${member.accent};--member-accent-2:${memberAccent2(member)};--member-accent-3:${memberAccent3(member)};--member-soft:${member.soft};--member-soft-2:${memberSoft2(member)};--member-soft-3:${memberSoft3(member)};--member-bg:${memberBackground(member)};--member-strong-bg:${memberStrongBackground(member)}`;
-  }
-
-  function applyMemberVars(element,member){
-    if(!element)return;
-    const values={
-      "--member-accent":member?.accent||"#ef7fad",
+  function memberVars(member){
+    const accent=memberAccent(member);
+    return {
+      "--member-accent":accent,
+      "--member-accent-ink":PhotoUi.ink(accent),
       "--member-accent-2":memberAccent2(member),
       "--member-accent-3":memberAccent3(member),
-      "--member-soft":member?.soft||"#fbd7e7",
+      "--member-soft":memberSoft(member),
       "--member-soft-2":memberSoft2(member),
       "--member-soft-3":memberSoft3(member),
       "--member-bg":memberBackground(member),
       "--member-strong-bg":memberStrongBackground(member)
     };
-    Object.entries(values).forEach(([key,value])=>element.style.setProperty(key,value));
+  }
+  function memberCssVars(member){return Object.entries(memberVars(member)).map(([key,value])=>`${key}:${value}`).join(";")}
+
+  function applyMemberVars(element,member){
+    if(!element)return;
+    Object.entries(memberVars(member)).forEach(([key,value])=>element.style.setProperty(key,value));
+  }
+
+  // 一覧のマスやボタンの色。塗りの上の文字と、文字だけで使う時の色も、読みやすさを計算して決める
+  function applyAccentVars(style,member){
+    const accent=memberFill(member);
+    style.setProperty("--accent",accent);
+    style.setProperty("--accent-ink",PhotoUi.ink(memberAccent(member)));
+    style.setProperty("--on-accent",PhotoUi.on(accent));
+    style.setProperty("--soft",memberSoft(member));
+  }
+
+  // 絵文字が2つ以上あるか。👌🏻（肌の色つき）や 🐈‍⬛（つなげた絵文字）は1つと数える。2つある時は、丸い枠に収まる大きさにする（css の .emoji-pair）
+  const emojiSplitter=typeof Intl.Segmenter==="function"?new Intl.Segmenter("ja",{granularity:"grapheme"}):null;
+  function emojiPair(text){
+    const value=String(text||"");
+    return (emojiSplitter?[...emojiSplitter.segment(value)].length:(value.match(/\p{Extended_Pictographic}(?!\u200d)/gu)||[]).length)>1;
+  }
+  function setEmoji(element,text){
+    element.textContent=text;
+    element.classList.toggle("emoji-pair",emojiPair(text));
   }
 
   function memberImageStyle(record){
@@ -436,7 +498,7 @@ async function initializeApp(GROUP) {
 
   function memberAvatarMarkup(member,className="member-local-avatar"){
     const record=memberImageRecord(member.id),url=memberImageUrl(member.id);
-    if(!record||!url)return `<span class="${className} emoji-fallback">${esc(member.emoji)}</span>`;
+    if(!record||!url)return `<span class="${className} emoji-fallback${emojiPair(member.emoji)?" emoji-pair":""}">${esc(member.emoji)}</span>`;
     return `<span class="${className} has-photo"><img src="${esc(url)}" alt="" style="${memberImageStyle(record)}"></span>`;
   }
 
@@ -696,7 +758,7 @@ async function initializeApp(GROUP) {
       const record=memberImageRecord(member.id),url=memberImageUrl(member.id);
       const preview=record&&url
         ?`<div class="member-image-setting-preview has-photo"><img src="${esc(url)}" alt="" style="${memberImageStyle(record)}"></div>`
-        :`<div class="member-image-setting-preview" style="background:${esc(memberBackground(member))}"><span>${esc(member.emoji)}</span></div>`;
+        :`<div class="member-image-setting-preview" style="background:${esc(memberBackground(member))}"><span${emojiPair(member.emoji)?' class="emoji-pair"':""}>${esc(member.emoji)}</span></div>`;
       return `<article class="member-image-setting-card" style="${esc(memberCssVars(member))}">
         ${preview}
         <div class="member-image-setting-info name-only">
@@ -744,6 +806,7 @@ async function initializeApp(GROUP) {
     savePreferences();
     const searchInput=$("searchInput");
     if(searchInput)searchInput.value="";
+    searchOpen=false;
     if(options.scrollTop)window.scrollTo({top:0,behavior:options.smooth?"smooth":"auto"});
     if(options.render&&state.page==="collection")renderCollection();
   }
@@ -755,13 +818,22 @@ async function initializeApp(GROUP) {
     try{const value=JSON.parse(sessionStorage.getItem(SCROLL_KEY)||"{}");return value&&typeof value==="object"?value:{}}
     catch(error){return {}}
   }
+  function resetScrollMemory(){try{sessionStorage.removeItem(SCROLL_KEY)}catch(error){}}
+  // Ver1.03.00：画面を移ってから、覚えている位置へ動かすまでの短い間は、位置を覚えない。
+  // （前の画面のスクロールから遅れて届く保存が、動かす前の 0 を、移った先の位置として上書きしないように）
+  let scrollRestoring=0,scrollRestoringCount=0;
   function saveScrollPosition(){
+    if(scrollRestoring)return;
     if($("managerScreen")?.classList.contains("hidden"))return;
     const memory=getScrollMemory();memory[scrollContextKey()]=Math.max(0,Math.round(window.scrollY));
     sessionStorage.setItem(SCROLL_KEY,JSON.stringify(memory));
   }
   function restoreScrollPosition(){
+    const token=++scrollRestoringCount;
+    scrollRestoring=token;
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(token!==scrollRestoring)return; // もう次の画面へ移っている
+      scrollRestoring=0;
       if(pendingScrollTarget){
         const target=[...document.querySelectorAll("[data-event-id]")].find(node=>node.dataset.eventId===pendingScrollTarget);
         pendingScrollTarget="";
@@ -895,20 +967,15 @@ async function initializeApp(GROUP) {
   function renderOwnershipChips(base){
     const box=$("collectionOwnershipChips");
     if(!box)return;
-    box.classList.remove("hidden");
-    // Ver1.01.11：カテゴリ（すべて・通常・イベント・コラボ）は、行の左端の1つのボタンにまとめた。押すとシートで選ぶ
-    const categoryLabel=state.category?((CATEGORY_TABS.find(([value])=>value===state.category)||[])[1]||state.category):"全カテゴリ";
-    let html=`<button type="button" class="ownership-chip category-chip${state.category?" selected":""}" data-category-menu aria-haspopup="dialog" aria-label="カテゴリ：${esc(categoryLabel)}（押すと選べます）"><b>${esc(categoryLabel)}</b><i aria-hidden="true">▾</i></button>`;
-    // 所持状況のボタンは、メンバーごとの一覧の時だけ
-    if(state.mode==="member"&&state.memberId){
-      const counts=ownershipCounts(base||collectionBaseList());
-      html+='<span class="chip-divider" aria-hidden="true"></span>'+OWNERSHIP_FILTERS.map(([value,label])=>{
-        const selected=state.ownership===value;
-        return `<button type="button" class="ownership-chip${selected?" selected":""}" aria-pressed="${selected}" data-ownership="${esc(value)}"><b>${esc(label)}</b><small>${num(counts[value])}</small></button>`;
-      }).join("");
-    }
-    box.innerHTML=html;
-    box.querySelector("[data-category-menu]").onclick=openCategorySheet;
+    // 所持状況のボタンは、メンバーごとの一覧の時だけ。カテゴリ・年代・並び順は、右の「絞り込み・並び順」にまとめた（Ver1.03.00）
+    const show=state.mode==="member"&&!!state.memberId;
+    box.classList.toggle("hidden",!show);
+    if(!show){box.innerHTML="";return}
+    const counts=ownershipCounts(base||collectionBaseList());
+    box.innerHTML=OWNERSHIP_FILTERS.map(([value,label])=>{
+      const selected=state.ownership===value;
+      return `<button type="button" class="ownership-chip${selected?" selected":""}" aria-pressed="${selected}" data-ownership="${esc(value)}"><b>${esc(label)}</b><small>${num(counts[value])}</small></button>`;
+    }).join("");
     box.querySelectorAll("[data-ownership]").forEach(button=>button.onclick=()=>{
       // 選択中のボタンをもう一度押したら「すべて」に戻す
       const next=state.ownership===button.dataset.ownership?"":button.dataset.ownership;
@@ -937,15 +1004,18 @@ async function initializeApp(GROUP) {
     });
   }
   function resetCollectionScroll(){
+    scrollRestoring=0;
     window.scrollTo(0,0);
     saveScrollPosition(); // 前の位置を覚えたままにすると、切り替え直後に余分なカードまで描いてしまう
   }
   function memberTotal(id){let t=0;const m=MEMBERS.find(x=>x.id===id);eligibleEventsForMember(m).forEach(e=>eventPositions(e).forEach(p=>t+=getCount(e.id,id,p.id)));return t}
   function collectionFilterEntries(){
     const entries=[];
+    if(state.category)entries.push({key:"category",label:state.category});
     if(state.yearFilter)entries.push({key:"year",label:`${state.yearFilter}年`});
     if(state.newFilter==="new")entries.push({key:"new",label:"NEWのみ"});
     if(state.mode==="all"&&state.oshiOnly)entries.push({key:"oshi",label:"推しだけ"});
+    if(state.sort!=="desc")entries.push({key:"sort",label:sortLabel("collection")});
     return entries;
   }
   function listFilterEntries(page){
@@ -984,47 +1054,40 @@ async function initializeApp(GROUP) {
   }
   // ===== Ver1.01.05：一覧の上のカテゴリ切り替えタブ（すべて／通常／イベント／コラボ） =====
   const CATEGORY_TABS=[["","すべて"],["通常","通常"],["イベント","イベント"],["コラボ","コラボ"]];
-  function categoryOptions(selected){
-    return CATEGORY_TABS.map(([value,label])=>`<option value="${esc(value)}" ${selected===value?"selected":""}>${esc(value?label:"すべてのカテゴリ")}</option>`).join("");
-  }
-  // Ver1.01.11：カテゴリを選ぶシート（一覧の上の「全カテゴリ ▾」から開く）。並び順と同じシートを使う
-  function openCategorySheet(){
-    const member=state.mode==="member"?MEMBERS.find(m=>m.id===state.memberId):null;
-    const base=member?eligibleEventsForMember(member):EVENTS;
-    setSortSheetHeading("カテゴリを選ぶ","一覧に出すカテゴリを選択してください");
-    const body=$("sortSheetBody");
-    body.innerHTML=`<div class="sort-choice-list">${CATEGORY_TABS.map(([value,label])=>{
-      const count=value?base.filter(e=>e.category===value).length:base.length;
-      const selected=state.category===value;
-      return `<button type="button" class="sort-choice category-choice${selected?" selected":""}" data-category-choice="${esc(value)}"><span>${esc(value?label:"全カテゴリ")}</span><small class="year-jump-count">${count}セット</small><i>${selected?"✓":""}</i></button>`;
-    }).join("")}</div>`;
-    body.querySelectorAll("[data-category-choice]").forEach(button=>button.onclick=()=>{
-      closeUtilitySheet("sortSheetOverlay");
-      const next=button.dataset.categoryChoice;
-      if(state.category===next)return;
-      state.category=next;
-      savePreferences();
-      resetCollectionScroll();
-      renderCollection();
-    });
-    openUtilitySheet("sortSheetOverlay");
-  }
-  function collectionViewChanged(){
-    return !!(state.category||state.yearFilter||state.search||state.newFilter||state.sort!=="desc"
-      ||(state.mode==="all"?state.oshiOnly:state.ownership));
+  function categoryOptions(selected,base=null){
+    return CATEGORY_TABS.map(([value,label])=>`<option value="${esc(value)}" ${selected===value?"selected":""}>${esc(value?label:"すべてのカテゴリ")}${base?`（${num(value?base.filter(e=>e.category===value).length:base.length)}セット）`:""}</option>`).join("");
   }
   function renderCollectionFilterUi(base){
     renderOwnershipChips(base);
-    const reset=$("resetCollectionViewButton");
-    if(reset)reset.classList.toggle("is-idle",!collectionViewChanged());
     const clear=$("clearSearchButton"),searchInput=$("searchInput");
     if(clear&&searchInput)clear.classList.toggle("hidden",!searchInput.value);
+    syncSearchRow();
     const entries=collectionFilterEntries();
+    // 選んだ条件が無い時は、この行ごと出さない（所持状況は、上のボタンで「すべて」に戻せる）
+    const reset=$("resetCollectionViewButton"),changed=entries.length>0||!!state.search;
+    if(reset){reset.classList.toggle("is-idle",!changed);reset.toggleAttribute("disabled",!changed);}
     const count=$("collectionFilterCount");
     if(count){count.textContent=entries.length;count.classList.toggle("hidden",!entries.length)}
-    const label=$("collectionSortLabel");if(label)label.textContent=sortLabel("collection");
     const chips=$("collectionFilterChips");if(chips)chips.innerHTML=filterChipsHtml(entries,"collection");
     bindFilterChipButtons();
+  }
+  // Ver1.03.00：検索欄は、上の虫めがねを押した時だけ出す。検索語が入っている間は、出したままにする
+  /** @param {string} id @returns {HTMLInputElement} */
+  const field=id=>/** @type {HTMLInputElement} */(document.getElementById(id));
+  let searchOpen=false;
+  function syncSearchRow(){
+    const button=$("openCollectionSearchButton"),row=$("collectionSearchRow");
+    const open=searchOpen||!!field("searchInput").value;
+    button.classList.toggle("hidden",state.page!=="collection");
+    button.setAttribute("aria-expanded",String(open));
+    row.classList.toggle("hidden",!open);
+  }
+  function toggleCollectionSearch(){
+    const input=field("searchInput");
+    searchOpen=$("collectionSearchRow").classList.contains("hidden");
+    if(searchOpen){syncSearchRow();input.focus();return}
+    input.value="";input.blur();
+    if(state.search){state.search="";savePreferences();renderCollection()}else syncSearchRow();
   }
   function bindListToolbar(page){
     document.querySelectorAll(`[data-open-filter="${page}"]`).forEach(button=>button.onclick=()=>openFilterSheet(page));
@@ -1043,6 +1106,7 @@ async function initializeApp(GROUP) {
       if(key==="ownership")state.ownership="";
       if(key==="new")state.newFilter="";
       if(key==="oshi")state.oshiOnly=false;
+      if(key==="sort")state.sort="desc";
       savePreferences();renderCollection();return;
     }
     if(page==="missing"){
@@ -1074,9 +1138,11 @@ async function initializeApp(GROUP) {
   function openFilterSheet(page="collection"){
     activeFilterPage=page;
     const body=$("filterSheetBody");
-    $("filterSheetTitle").textContent=page==="collection"?"生写真一覧の絞り込み":"未所持一覧の絞り込み";
+    $("filterSheetTitle").textContent=page==="collection"?"絞り込み・並び順":"未所持一覧の絞り込み";
     if(page==="collection"){
       body.innerHTML=`
+        ${filterSheetField("並び順",`<select id="sheetSort">${[["desc","新しい順"],["asc","古い順"],["new","NEW優先"]].map(([value,label])=>`<option value="${esc(value)}" ${state.sort===value?"selected":""}>${esc(label)}</option>`).join("")}</select>`)}
+        ${filterSheetField("カテゴリ",`<select id="sheetCategory">${categoryOptions(state.category,state.mode==="member"?eligibleEventsForMember(MEMBERS.find(m=>m.id===state.memberId)):EVENTS)}</select>`)}
         ${filterSheetField("年代",`<select id="sheetYear">${yearOptions(state.yearFilter)}</select>`)}
         <div class="sheet-toggle-group">${filterSheetToggle("sheetNew","NEWのみ",state.newFilter==="new")}${state.mode==="all"?filterSheetToggle("sheetOshi","推しだけ表示",state.oshiOnly):""}</div>
         ${state.mode!=="all"?'<p class="sheet-note">所持状況（未所持あり・あと1種・コンプ など）は、一覧の上に並んでいるボタンで切り替えられます。</p>':""}`;
@@ -1092,7 +1158,8 @@ async function initializeApp(GROUP) {
   }
   function clearFilterSheet(){
     if(activeFilterPage==="collection"){
-      ["sheetYear","sheetCategory","sheetOwnership"].forEach(id=>{const el=$(id);if(el)el.value=""});
+      ["sheetYear","sheetCategory"].forEach(id=>{const el=$(id);if(el)el.value=""});
+      field("sheetSort").value="desc";
       ["sheetNew","sheetOshi"].forEach(id=>{const el=$(id);if(el)el.checked=false});
     }else{
       const member=$("sheetMissingMember"),position=$("sheetPosition"),year=$("sheetYear"),oshi=$("sheetOshi"),category=$("sheetMissingCategory");
@@ -1102,9 +1169,11 @@ async function initializeApp(GROUP) {
   function applyFilterSheet(){
     if(activeFilterPage==="collection"){
       state.yearFilter=$("sheetYear")?.value||"";
+      state.category=field("sheetCategory").value;
+      state.sort=field("sheetSort").value;
       state.newFilter=$("sheetNew")?.checked?"new":"";
       if($("sheetOshi"))state.oshiOnly=$("sheetOshi").checked;
-      savePreferences();closeUtilitySheet("filterSheetOverlay");renderCollection();
+      savePreferences();closeUtilitySheet("filterSheetOverlay");resetCollectionScroll();renderCollection();
     }else{
       state.missingMemberId=$("sheetMissingMember")?.value||"";
       state.missingPositionId=$("sheetPosition")?.value||"";
@@ -1114,58 +1183,51 @@ async function initializeApp(GROUP) {
       savePreferences();closeUtilitySheet("filterSheetOverlay");renderMissing();
     }
   }
-  let activeSortPage="collection";
-  function openSortSheet(page="collection"){
+  let activeSortPage="missing";
+  function openSortSheet(page){
     activeSortPage=page;
-    const current=page==="collection"?state.sort:
-      page==="quick"?state.quickOrder:
+    const current=page==="quick"?state.quickOrder:
       page==="matrix"?state.matrixOrder:
       state.missingEventOrder;
-    const choices=page==="collection"?[["desc","新しい順"],["asc","古い順"],["new","NEW優先"]]:[["desc","新しい順"],["asc","古い順"]];
+    const choices=[["desc","新しい順"],["asc","古い順"]];
     setSortSheetHeading("並び順","一覧の表示順を選択してください");
     $("sortSheetBody").innerHTML=`<div class="sort-choice-list">${choices.map(([value,label])=>`<button class="sort-choice ${current===value?"selected":""}" data-sort-value="${esc(value)}"><span>${esc(label)}</span><i>${current===value?"✓":""}</i></button>`).join("")}</div>`;
     document.querySelectorAll("[data-sort-value]").forEach(button=>button.onclick=()=>applySortChoice(button.dataset.sortValue));
     openUtilitySheet("sortSheetOverlay");
   }
   function applySortChoice(value){
-    if(activeSortPage==="collection"){state.sort=value;savePreferences();renderCollection()}
     if(activeSortPage==="quick"){state.quickOrder=value;savePreferences();renderQuick()}
     if(activeSortPage==="matrix"){state.matrixOrder=value;savePreferences();renderMatrix()}
     if(activeSortPage==="missing"){state.missingEventOrder=value;savePreferences();renderMissing()}
     closeUtilitySheet("sortSheetOverlay");
   }
+  // 下から出る画面を開いた時・閉じた時の、共通の後始末（Ver1.03.00）。
+  // 開いたら、キーボードと読み上げの場所をその中へ移し、閉じたら元のボタンへ戻す
+  let sheetOpener=null;
+  function sheetOpened(overlay){
+    const sheet=overlay.querySelector('[role="dialog"]');
+    if(!overlay.contains(document.activeElement)&&document.activeElement!==document.body)sheetOpener=document.activeElement;
+    if(sheet){sheet.tabIndex=-1;sheet.focus({preventScroll:true})}
+    guardHomeSheet();
+  }
+  function sheetClosed(overlay){
+    if(overlay.contains(document.activeElement)&&sheetOpener?.isConnected)sheetOpener.focus({preventScroll:true});
+    sheetOpener=null;
+    setTimeout(dropHomeSheetGuard,0); // 続けて画面を開く時は、そちらで置き換わる
+  }
   function openUtilitySheet(id){
-    const overlay=$(id);overlay.classList.remove("hidden");overlay.setAttribute("aria-hidden","false");document.body.classList.add("utility-sheet-open");
+    const overlay=$(id);PhotoUi.resetSheet(overlay);overlay.classList.remove("hidden");overlay.setAttribute("aria-hidden","false");document.body.classList.add("utility-sheet-open");
+    sheetOpened(overlay);
   }
   function closeUtilitySheet(id){
     const overlay=$(id);if(!overlay)return;
-    const sheet=overlay.querySelector(".utility-sheet");
-    if(sheet){sheet.classList.remove("swiping");sheet.style.transform=""}
-    overlay.style.background="";
+    if(!overlay.classList.contains("hidden"))sheetClosed(overlay);
+    PhotoUi.resetSheet(overlay);
     overlay.classList.add("hidden");overlay.setAttribute("aria-hidden","true");document.body.classList.remove("utility-sheet-open");
   }
   function setupUtilitySheetSwipe(id){
     const overlay=$(id),sheet=overlay?.querySelector(".utility-sheet"),body=overlay?.querySelector(".utility-sheet-body");
-    if(!overlay||!sheet||!body)return;
-    let startY=0,startX=0,deltaY=0,active=false;
-    const reset=()=>{active=false;deltaY=0;sheet.classList.remove("swiping");sheet.style.transform="";overlay.style.background=""};
-    sheet.addEventListener("touchstart",event=>{
-      if(event.touches.length!==1||body.scrollTop>0)return;
-      startY=event.touches[0].clientY;startX=event.touches[0].clientX;deltaY=0;active=true;
-    },{passive:true});
-    sheet.addEventListener("touchmove",event=>{
-      if(!active||event.touches.length!==1)return;
-      const dy=event.touches[0].clientY-startY,dx=Math.abs(event.touches[0].clientX-startX);
-      if(dy<=0||dy<dx)return;
-      deltaY=Math.min(dy,320);sheet.classList.add("swiping");sheet.style.transform=`translateY(${deltaY}px)`;
-      overlay.style.background=`rgba(48,29,39,${Math.max(.08,.42-deltaY/700)})`;event.preventDefault();
-    },{passive:false});
-    sheet.addEventListener("touchend",()=>{
-      if(!active)return;
-      if(deltaY>=90){sheet.style.transform="translateY(110%)";setTimeout(()=>{closeUtilitySheet(id);reset()},140)}
-      else reset();
-    },{passive:true});
-    sheet.addEventListener("touchcancel",reset,{passive:true});
+    if(overlay&&sheet&&body)PhotoUi.setupSheetDrag(overlay,sheet,body,()=>id==="imageAdjustSheetOverlay"?closeImageAdjustSheet():id==="enclosedViewSheetOverlay"?closeEnclosedViewer():closeUtilitySheet(id));
   }
   // Ver1.01.07：所持状況以外の条件（カテゴリ・年代・NEW・検索）に合うセット。所持状況ボタンの件数にも使う
   function collectionBaseList(){
@@ -1189,51 +1251,44 @@ async function initializeApp(GROUP) {
   function filtered(base=collectionBaseList()){
     return sortCollectionList(base.filter(eventOwnershipMatches));
   }
-  // Ver1.01.04：白に近いメンバーカラーは、文字・ボタン用の色だけ濃いグレーに置き換える（背景の白はそのまま）
-  function readableAccent(color){
-    const match=/^#([0-9a-f]{6})$/i.exec(String(color||""));
-    if(!match)return color;
-    const value=parseInt(match[1],16);
-    const brightness=(0.2126*(value>>16&255)+0.7152*(value>>8&255)+0.0722*(value&255))/255;
-    return brightness>0.85?"#77737f":color;
-  }
   function theme(m){
-    const root=document.documentElement;
-    root.style.setProperty("--accent",readableAccent(m?.accent||"#ef7fad"));
-    root.style.setProperty("--accent-2",readableAccent(memberAccent2(m)));
-    root.style.setProperty("--soft",m?.soft||"#fff0f6");
-    root.style.setProperty("--soft-2",memberSoft2(m));
-    root.style.setProperty("--page",m?.soft||"#fff8fb");
-    root.style.setProperty("--member-bg",memberBackground(m));
-    root.style.setProperty("--member-strong-bg",memberStrongBackground(m));
+    const style=document.documentElement.style;
+    applyAccentVars(style,m);
+    style.setProperty("--accent-2",memberAccent2(m));
+    style.setProperty("--soft-2",memberSoft2(m));
+    style.setProperty("--member-bg",memberBackground(m));
+    style.setProperty("--member-strong-bg",memberStrongBackground(m));
+    // メンバーの画面は、グループの色ではなく、そのメンバーの色を薄く敷く
+    const surface=m?PhotoUi.surface(m.soft):null;
+    for(const name of ["page","card","tint","line"])if(surface)style.setProperty(`--${name}`,surface[name]);else style.removeProperty(`--${name}`);
+    PhotoUi.barColor(m?PhotoUi.mix(memberSoft(m),"#ffffff",PhotoUi.theme()==="dark"?.95:.76):memberSoft(m)); // iPhone の画面の一番上も、見出しと同じ色にする
   }
     let pendingMemberDestination="collection";
   function openMemberSelector(destination="collection"){
-    renderHomeMembers(); // Ver1.01.04：登録して戻った時に「所持◯枚・コンプ率」が古いままにならないようにする
+    renderSelectorMembers(); // Ver1.01.04：登録して戻った時に「所持◯枚・コンプ率」が古いままにならないようにする
     pendingMemberDestination=destination||"collection";
     const quick=pendingMemberDestination==="quick";
     $("memberSelectorTitle").textContent=quick?"クイック入力するメンバー":"メンバーを選ぶ";
     const description=$("memberSelectorTitle").parentElement.querySelector("p");
     if(description)description.textContent=quick?"購入した生写真を登録するメンバーを選択してください":"所持状況を管理するメンバーを選択してください";
     const overlay=$("memberSelectorOverlay");
+    PhotoUi.resetSheet(overlay);
     overlay.classList.remove("hidden");
     overlay.setAttribute("aria-hidden","false");
     document.body.classList.add("selector-open");
+    sheetOpened(overlay);
   }
   function closeMemberSelector(){
     const overlay=$("memberSelectorOverlay");
     if(!overlay)return;
-    const sheet=overlay.querySelector(".member-selector-sheet");
-    if(sheet){
-      sheet.classList.remove("swiping");
-      sheet.style.transform="";
-    }
-    overlay.style.background="";
+    if(!overlay.classList.contains("hidden"))sheetClosed(overlay);
+    PhotoUi.resetSheet(overlay);
     overlay.classList.add("hidden");
     overlay.setAttribute("aria-hidden","true");
     document.body.classList.remove("selector-open");
   }
 function openMember(id,preset=null){
+    rememberView();
     const destination=pendingMemberDestination||"collection";
     pendingMemberDestination="collection";
     closeMemberSelector();
@@ -1248,6 +1303,7 @@ function openMember(id,preset=null){
     openManager(destination);
   }
   function openAll(){
+    rememberView();
     state.mode="all";
     state.memberId=null;
     state.pageMemberId="";
@@ -1255,35 +1311,48 @@ function openMember(id,preset=null){
     savePreferences();
     theme(null);
     openManager();
-    const filter=document.getElementById("oshiFilter");
-    if(filter)filter.value="";
   }
-  function openManager(page="collection"){$("homeScreen").classList.add("hidden");$("managerScreen").classList.remove("hidden");showPage(page,true)}
+  const PAGES=["collection","quick","matrix","stats","missing","oshi","memberImages","backup","help","legal","about","enclosed"];
+  function openManager(page="collection"){showManager();showPage(page,true)}
+  let homeTop=0; // ホームを離れた時の位置。「戻る」で戻った時は、同じメンバーのカードが見える所に出す
+  function showManager(){if(!$("homeScreen").classList.contains("hidden"))homeTop=window.scrollY;$("homeScreen").classList.add("hidden");$("managerScreen").classList.remove("hidden")}
+  function markNav(page){document.querySelectorAll(".bottom-nav button").forEach(b=>{const on=b.dataset.page===page;b.classList.toggle("active",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
   function updateHeader(){
     const m=MEMBERS.find(x=>x.id===state.memberId);
-    $("memberTitle").textContent=state.mode==="all"?"🌈 全メンバー":m?`${m.emoji} ${m.name}`:"生写真管理";
-    const labels={collection:"生写真コレクション",quick:"クイック入力",matrix:"イベント別チェック表",stats:"統計・年代別コンプ率",missing:"未所持一覧",oshi:"推しカスタマイズ",memberImages:"メンバー画像設定",help:"使い方",about:"バージョン情報",legal:"本サイトについて・利用上の注意",backup:"バックアップ・復元",enclosed:"封入生写真"};
+    const labels={collection:"生写真コレクション",quick:"クイック入力",matrix:"イベント別チェック表",stats:"統計・年代別コンプ率",missing:"未所持一覧",oshi:"推しカスタマイズ",memberImages:"メンバー画像設定",help:"使い方",about:"バージョン情報",legal:"利用上の注意",backup:"バックアップ・復元",enclosed:"封入生写真"};
     const pageLabel=labels[state.page]||"生写真管理";
-    $("memberSub").textContent=state.mode==="member"&&m&&isGraduated(m)?`${m.graduation}｜${pageLabel}`:pageLabel;
+    // Ver1.03.00：メンバーの画面（一覧・クイック入力・統計）は名前を、ほかの画面は画面の名前を、上に1回だけ出す
+    const memberPage=["collection","quick","stats"].includes(state.page);
+    $("memberTitle").textContent=!memberPage?pageLabel:state.mode==="all"?"🌈 全メンバー":m?`${m.emoji} ${m.name}`:"生写真管理";
+    $("quickMemberSwitchButton").classList.toggle("hidden",!memberPage);
+    updateSidebar();
+    $("memberSub").textContent=!memberPage?"":state.mode==="member"&&m&&isGraduated(m)?`${m.graduation}｜${pageLabel}`:pageLabel;
     const heading=$("memberTitle")?.parentElement;
     if(heading){
-      const themed=state.mode==="member"&&!!m;
+      const themed=memberPage&&state.mode==="member"&&!!m;
       heading.classList.toggle("member-color-heading",themed);
+      // Ver1.03.00：一覧では、名前の下に枚数を出す（グループ名と「生写真コレクション」は、読み上げの時だけ）
+      heading.classList.toggle("is-list",state.page==="collection");
+      const graduation=$("memberGraduation"),graduated=themed&&isGraduated(m);
+      graduation.textContent=graduated?m.graduation:"";graduation.classList.toggle("hidden",!graduated);
       applyMemberVars(heading,themed?m:null);
     }
   }
-  function showPage(page,skipScrollSave=false){
+  function showPage(page,skipScrollSave=false,fromHistory=false){
     hideUndoSnack();closeSetPhotoViewer();
     if(!skipScrollSave)saveScrollPosition();
-    if($("homeScreen").classList.contains("hidden")===false){state.mode="all";state.memberId=null;theme(null);$("homeScreen").classList.add("hidden");$("managerScreen").classList.remove("hidden")}
-    pushManagerHistory();
+    takeFreshEvents();
+    if(!fromHistory)rememberView();
+    if($("homeScreen").classList.contains("hidden")===false){state.mode="all";state.memberId=null;theme(null);showManager()}
     state.page=page;
-    ["collection","quick","matrix","stats","missing","oshi","memberImages","backup","help","legal","about","enclosed"].forEach(p=>$(p+"Page").classList.toggle("hidden",p!==page));
+    if(!fromHistory)pushView();
+    PAGES.forEach(p=>$(p+"Page").classList.toggle("hidden",p!==page));
     $("managerTools").classList.toggle("hidden",page!=="collection");
     const stickyTools=$("collectionStickyTools"); // 古いindex.htmlと組み合わさった時（アップロードの途中など）でも止まらないようにする
     if(stickyTools)stickyTools.classList.toggle("hidden",page!=="collection");
-    document.querySelectorAll(".bottom-nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+    markNav(page);
     updateHeader();
+    syncSearchRow();
     if(page==="collection"){collectionEntering=true;renderCollection()}
     if(page==="quick")renderQuick();
     if(page==="matrix")renderMatrix();
@@ -1323,6 +1392,10 @@ function openMember(id,preset=null){
     if(state.mode!=="member"||!state.memberId){openMemberSelector("quick");return}
     showPage("quick");
   }
+  // 下のメニューの「入力」：メンバーの画面からはそのメンバーで、ホームなどからはメンバーを選んでから始める
+  function openQuickFromNav(){
+    if($("homeScreen").classList.contains("hidden"))openQuickInput();else openMemberSelector("quick");
+  }
   function openEventMatrix(){
     state.mode="all";state.memberId=null;state.pageMemberId="";theme(null);savePreferences();openManager("matrix");
   }
@@ -1335,7 +1408,7 @@ function openMember(id,preset=null){
   function renderQuick(){
     const member=MEMBERS.find(m=>m.id===state.memberId);
     if(!member){openMemberSelector("quick");return}
-    $("quickPage").innerHTML=`<div class="page-head mode-page-head"><div><h2>⚡ クイック入力</h2><p>${esc(member.emoji)} ${esc(member.name)}｜購入後の登録を素早く行えます</p></div><button id="quickBackToList" class="mode-back-button">一覧へ</button></div>
+    $("quickPage").innerHTML=`<div class="page-head mode-page-head"><div><h2>⚡ クイック入力</h2><p>${esc(member.emoji)} ${esc(member.name)}の生写真を登録</p></div><button id="quickBackToList" class="mode-back-button">一覧へ</button></div>
       <div class="mode-filter-grid mode-filter-grid-with-sort"><div class="searchbox"><span>🔍</span><input id="quickSearchInput" type="search" value="${esc(state.quickSearch)}" placeholder="イベント名を検索"></div><select id="quickYearFilter">${yearOptions(state.quickYear)}</select><button id="quickSortButton" class="mode-sort-button"><span>↕</span>${sortLabel("quick")}</button><button type="button" id="quickMissingToggle" class="mode-sort-button mode-toggle-button${state.quickMissingOnly?" on":""}" aria-pressed="${state.quickMissingOnly?"true":"false"}"><span>${state.quickMissingOnly?"✓":"○"}</span>未所持ありだけ</button></div>
       <div id="quickBody"></div>`;
     $("quickBackToList").onclick=()=>showPage("collection");
@@ -1453,8 +1526,7 @@ function openMember(id,preset=null){
     showActionToast(changed?`${changed}件を更新しました`:`変更対象はありませんでした`);
     if(state.page==="quick")renderQuick();else if(state.page==="matrix")renderMatrix();else renderCollection();
   }
-  let toastTimer=0;
-  function showActionToast(message){const toast=$("actionToast");toast.textContent=message;toast.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.add("hidden"),2400)}
+  function showActionToast(message){announce(message,2400)}
   function statsFor(ms,evs=EVENTS){
     let total=0,types=0,possible=0,completeSets=0;
     ms.forEach(m=>evs.forEach(e=>{
@@ -1495,9 +1567,15 @@ function openMember(id,preset=null){
     });
     return `所持 ${owned}枚 ／ コンプ ${comp}/${eligible.length}人`;
   }
+  function setStatusText(e,m){
+    const s=ownershipState(e,m.id);
+    return !s.owned?"未所持":s.missing?`あと${s.missing}種`:"";
+  }
   function syncCompleteBadge(card,e,m){
     const badges=card.querySelector(".card-front .badges")||card.querySelector(".badges");
     if(!badges)return;
+    const status=badges.querySelector(".set-status");
+    if(status)status.textContent=setStatusText(e,m);
     const done=complete(e,m);
     let badge=badges.querySelector(".badge.complete");
     if(done&&!badge){
@@ -1549,11 +1627,12 @@ function openMember(id,preset=null){
   }
   function periodLineHtml(e){return `<div class="period${e.eventName?" is-event-name":""}">${esc(eventLabel(e))}</div>`}
   // Ver1.01.10：表＝写真の小さい画像・セット名・マス。上の部分をタップすると裏（写真・メモ・一括操作・公式サイト）へ
+  const FLIP_MARK='<svg class="icon flip-mark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>';
   function renderMemberCard(e,m){
     const card=document.createElement("article");
     card.className="event-card set-card";
     card.dataset.eventId=e.id;
-    card.innerHTML=`<div class="card-face card-front"><div class="event-head card-flip-head" role="button" tabindex="0" aria-label="${esc(e.work)}：タップで裏返す（写真・メモ・一括操作・公式サイト）"><div class="event-topline">${frontThumbHtml(setKey(e.id,m.id))}<div>${periodLineHtml(e)}<div class="work">${esc(e.work)}</div><span class="flip-hint">${esc(frontHintText(e,m))}</span></div><div class="badges"><span class="badge">${esc(e.category)}</span>${isNewEvent(e)?'<span class="badge new-badge">NEW</span>':''}${complete(e,m)?`<span class="badge complete complete-stamp">${esc(`${m.emoji||""} COMPLETE`.trim())}</span>`:''}</div></div></div><div class="positions"></div></div>`;
+    card.innerHTML=`<div class="card-face card-front"><div class="event-head card-flip-head" role="button" tabindex="0" aria-label="${esc(e.work)}：タップで裏返す（写真・メモ・一括操作・公式サイト）"><div class="event-topline">${frontThumbHtml(setKey(e.id,m.id))}<div>${periodLineHtml(e)}<div class="work">${esc(e.work)}</div><span class="flip-hint">${esc(frontHintText(e,m))}</span></div><div class="badges">${isNewEvent(e)?'<span class="badge new-badge">NEW</span>':''}<span class="set-status">${esc(setStatusText(e,m))}</span>${complete(e,m)?`<span class="badge complete complete-stamp">${esc(`${m.emoji||""} COMPLETE`.trim())}</span>`:''}</div>${FLIP_MARK}</div></div><div class="positions"></div></div>`;
     const positions=card.querySelector(".positions");
     eventPositions(e).forEach(p=>positions.appendChild(renderPositionRow(e,m,p)));
     bindFlipHead(card.querySelector(".card-flip-head"),card,e,m,true);
@@ -1587,8 +1666,7 @@ function openMember(id,preset=null){
         r.className="all-row";
         r.dataset.member=m.id;
         // 行ごとに、そのメンバーの色でマスを塗る
-        r.style.setProperty("--accent",readableAccent(m.accent||"#ef7fad"));
-        r.style.setProperty("--soft",m.soft||"#fff0f6");
+        applyAccentVars(r.style,m);
         r.innerHTML=`<div class="all-name"><span>${esc(m.emoji)} ${esc(m.name)}</span>${isGraduated(m)?'<span class="mini-graduated">卒業</span>':''}<span class="all-row-complete"${complete(e,m)?"":" hidden"}>${esc(`${m.emoji||""} COMPLETE`.trim())}</span></div><div class="all-pos-grid"></div>`;
         const grid=r.querySelector(".all-pos-grid");
         eventPositions(e).forEach(p=>grid.appendChild(renderPositionRow(e,m,p)));
@@ -1800,7 +1878,8 @@ function openMember(id,preset=null){
   function openEventInCollection(memberId,eventId){
     const member=MEMBERS.find(m=>m.id===memberId),event=eventById(eventId);
     if(!member||!event||!eventAvailableForMember(event,member))return;
-    saveScrollPosition(); // 元の一覧の位置を覚えておく（下のメニューから戻った時に同じ場所へ戻る）
+    saveScrollPosition(); // 元の一覧の位置を覚えておく（戻った時に同じ場所へ戻る）
+    rememberView();
     state.mode="member";
     state.memberId=memberId;
     state.pageMemberId=memberId;
@@ -1865,48 +1944,81 @@ function openMember(id,preset=null){
       return {m,items};
     }).filter(group=>group.items.length);
   }
-  function missingResultsHtml(memberGroups){
-    return memberGroups.length?memberGroups.map(group=>`
-      <section class="missing-member-section">
-        <div class="missing-member-head" style="${esc(memberCssVars(group.m))}">
-          <div><b>${esc(group.m.emoji)} ${esc(group.m.name)}</b>${isGraduated(group.m)?'<span class="mini-graduated">卒業</span>':''}</div>
-          <span>${num(group.items.reduce((s,x)=>s+x.positions.length,0))}種類</span>
-        </div>
-        <div class="missing-event-list">${group.items.map(x=>{const photo=itemPhotoHtml(group.m,x.e);return `
+  // ===== Ver1.03.00：未所持一覧は、メンバーごとに開け閉めする（全員分を一度に描くと、2万個以上の部品になって重いため） =====
+  // はじめは1人目だけ開く。検索や絞り込みで件数が少ない時は、合わせて MISSING_OPEN_ITEMS 件まで開いておく
+  const MISSING_OPEN_ITEMS=60,MISSING_FIRST_ITEMS=40;
+  /** @type {Map<string, boolean>} */ const missingToggled=new Map(); // 自分で開け閉めしたもの。アプリを閉じるまで覚えておく
+  let missingGroups=[];
+  function missingGroupHtml(group,open){
+    const count=group.items.reduce((s,x)=>s+x.positions.length,0);
+    return `<section class="missing-member-section" data-missing-member="${esc(group.m.id)}">
+        <button type="button" class="missing-member-head" aria-expanded="${open?"true":"false"}" style="${esc(memberCssVars(group.m))}">
+          <b>${esc(group.m.emoji)} ${esc(group.m.name)}</b>${isGraduated(group.m)?'<span class="mini-graduated">卒業</span>':''}
+          <span>${num(count)}種類</span><i aria-hidden="true">▾</i>
+        </button>
+        <div class="missing-event-list"${open?"":" hidden"}></div>
+      </section>`;
+  }
+  function missingItemsHtml(group,items){
+    return items.map(x=>{const photo=itemPhotoHtml(group.m,x.e);return `
           <div class="item missing-event-item${photo?" has-set-photo":""}">
-            <div class="item-title">${jumpButtonHtml(group.m,x.e)}${isNewEvent(x.e)?'<span class="inline-new">NEW</span>':''}${esc(eventLabel(x.e))}</div>
-            <div class="item-meta">${esc(x.e.work)}｜${esc(x.e.category)}</div>
+            <div class="item-title">${jumpButtonHtml(group.m,x.e)}${isNewEvent(x.e)?'<span class="inline-new">NEW</span>':''}${esc(x.e.work)}</div>
+            <div class="item-meta">${esc(eventLabel(x.e))}｜${esc(x.e.category)}</div>
             <div class="item-tags">${x.positions.map(p=>`<span class="pill missing-pill">${esc(p.name)}</span>`).join("")}${officialLinkHtml(x.e)}</div>${photo}
-          </div>`}).join("")}
-        </div>
-      </section>`).join(""):'<div class="empty">条件に該当する未所持データはありません。</div>';
+          </div>`}).join("");
+  }
+  // 開いたメンバーの中身を描く。最初の分だけ先に描き、残りは少しずつ足す
+  function fillMissingGroup(section,all=false){
+    const group=missingGroups.find(g=>g.m.id===section.dataset.missingMember),box=section.querySelector(".missing-event-list");
+    if(!group||!box)return;
+    const token=missingRenderToken;
+    let index=0;
+    const add=size=>{
+      box.insertAdjacentHTML("beforeend",missingItemsHtml(group,group.items.slice(index,index+size)));
+      bindItemPhotos(box);
+      index+=size;
+    };
+    box.textContent="";
+    add(all?group.items.length:MISSING_FIRST_ITEMS);
+    const step=()=>{
+      if(token!==missingRenderToken||box.hidden||!box.isConnected||index>=group.items.length)return;
+      add(MISSING_FIRST_ITEMS);
+      setTimeout(step,16);
+    };
+    if(index<group.items.length)setTimeout(step,16);
+  }
+  function toggleMissingGroup(head){
+    const section=head.closest(".missing-member-section"),box=section.querySelector(".missing-event-list"),open=box.hidden;
+    missingToggled.set(section.dataset.missingMember,open);
+    head.setAttribute("aria-expanded",String(open));
+    box.hidden=!open;
+    if(open)fillMissingGroup(section);
+    else{
+      box.textContent="";
+      // 長い一覧の途中で閉じた時は、見出しが見える所へ戻す
+      if(head.getBoundingClientRect().top<0||section.getBoundingClientRect().top<collectionStickyOffset())scrollToCollectionNode(section);
+    }
   }
   function updateMissingResults(){
-    const memberGroups=groupedMissingItems();
-    const eventCount=memberGroups.reduce((sum,g)=>sum+g.items.length,0);
-    const typeCount=memberGroups.reduce((sum,g)=>sum+g.items.reduce((s,x)=>s+x.positions.length,0),0);
+    missingGroups=groupedMissingItems();
+    missingRenderToken++;
+    const eventCount=missingGroups.reduce((sum,g)=>sum+g.items.length,0);
+    const typeCount=missingGroups.reduce((sum,g)=>sum+g.items.reduce((s,x)=>s+x.positions.length,0),0);
     const summary=$("missingSummary");
     const list=$("missingMemberList");
-    if(summary)summary.textContent=`${memberGroups.length}人・${eventCount}イベント・${typeCount}種類が未所持です`;
+    if(summary)summary.textContent=`${missingGroups.length}人・${eventCount}イベント・${typeCount}種類が未所持です`;
     if(!list)return;
-    const token=++missingRenderToken;
+    if(!missingGroups.length){list.innerHTML='<div class="empty">条件に該当する未所持データはありません。</div>';return;}
+    let shown=0;
+    const open=missingGroups.map((group,index)=>{
+      const auto=index===0||shown+group.items.length<=MISSING_OPEN_ITEMS;
+      if(auto)shown+=group.items.length;
+      return missingGroups.length===1||(missingToggled.get(group.m.id)??auto);
+    });
+    list.innerHTML=missingGroups.map((group,index)=>missingGroupHtml(group,open[index])).join("");
     // 戻す予定のスクロール位置がある時や、スクロール中に絞り込み直す時は、位置がずれないよう一度に描く
-    const savedTop=Number(getScrollMemory()[scrollContextKey()]||0);
-    if(memberGroups.length<=1||savedTop>0||window.scrollY>window.innerHeight){
-      list.innerHTML=missingResultsHtml(memberGroups);
-      bindItemPhotos(list);
-      return;
-    }
-    list.innerHTML=missingResultsHtml(memberGroups.slice(0,1));
-    bindItemPhotos(list);
-    let index=1;
-    const step=()=>{
-      if(token!==missingRenderToken)return;
-      list.insertAdjacentHTML("beforeend",missingResultsHtml([memberGroups[index++]]));
-      bindItemPhotos(list);
-      if(index<memberGroups.length)setTimeout(step,16);
-    };
-    setTimeout(step,16);
+    const all=Number(getScrollMemory()[scrollContextKey()]||0)>0||window.scrollY>window.innerHeight;
+    list.querySelectorAll(".missing-member-section").forEach((section,index)=>{if(open[index])fillMissingGroup(section,all)});
   }
   let missingRenderToken=0;
   function renderMissing(){
@@ -1978,10 +2090,11 @@ function openMember(id,preset=null){
     $("helpPage").innerHTML=`
       <div class="page-head"><h2>📖 使い方</h2><p>基本操作とデータを安全に使うための案内です</p></div>
       <div class="guide-list">
-        <section class="panel guide-card"><span>1</span><div><h3>グループとメンバーを選ぶ</h3><p>最初の画面で＝LOVE・≠ME・≒JOYを選ぶと、そのグループのTOPが開きます。記録はグループごとに分かれています。別のグループへ移る時は、TOP左上の「← グループ」を押します。続けて、TOPからメンバーを選択します。「全メンバー」ではイベント単位でまとめて確認できます。</p></div></section>
-        <section class="panel guide-card"><span>2</span><div><h3>生写真を登録する</h3><p>マスの「＋」で1枚増やし、「−」か長押しで1枚減らします。押したあと画面の下に出る「↶ 取り消す」で、すぐ元に戻せます。全メンバー表示の「○人分を開く」の中も同じマスです。メンバーの一覧では、カードの上の部分をタップすると裏返り、写真1枚・メモ・一括操作（コンプ登録など）・公式サイトがあります。直筆など、枚数以外のことはメモに書いておけます。裏に付けた写真は、未所持一覧にも小窓で出ます（押すと大きく見られます）。クイック入力とイベント別チェック表も使えます。</p></div></section>
-        <section class="panel guide-card"><span>3</span><div><h3>一覧を絞り込む</h3><p>検索欄と「絞り込み」「並び順」を使います。選択中の条件はチップで表示され、個別に解除できます。一覧の上の「全カテゴリ ▾」を押すと、カテゴリ（通常・イベント・コラボ）を選べます。メンバーごとの一覧では、その右に並ぶ「未所持あり・あと1種・全部未所持・所持あり・コンプ」のボタンで所持状況を切り替えられます。「未所持あり」は、ヨリ・チュウ・ヒキのうち1種でも持っていないセットです。年の見出しを押すと、別の年へ移動できます。</p></div></section>
-        <section class="panel guide-card"><span>4</span><div><h3>未所持を確認する</h3><p>未所持一覧はメンバーの五十音順、各メンバー内はイベント順です。「一覧で開く」を押すと、そのセットの登録画面へ移動します。</p></div></section>
+        <section class="panel guide-card"><span>1</span><div><h3>グループとメンバーを選ぶ</h3><p>最初の画面で＝LOVE・≠ME・≒JOYを選ぶと、そのグループのTOPが開きます。記録はグループごとに分かれています。別のグループへ移る時は、ホームの上に並んでいるグループの名前を押します。続けて、ホームのメンバーの一覧から選びます。メンバーの上の「全メンバー」ではイベント単位でまとめて確認できます。</p></div></section>
+        <section class="panel guide-card"><span>2</span><div><h3>生写真を登録する</h3><p>マスの「＋」で1枚増やし、「−」か長押しで1枚減らします。まとめて登録する時は、下のメニューの「入力」が便利です。押したあと画面の下に出る「↶ 取り消す」で、すぐ元に戻せます。全メンバー表示の「○人分を開く」の中も同じマスです。メンバーの一覧では、カードの上の部分をタップすると裏返り、写真1枚・メモ・一括操作（コンプ登録など）・公式サイトがあります。直筆など、枚数以外のことはメモに書いておけます。裏に付けた写真は、未所持一覧にも小窓で出ます（押すと大きく見られます）。クイック入力とイベント別チェック表も使えます。</p></div></section>
+        <section class="panel guide-card"><span>3</span><div><h3>一覧を絞り込む</h3><p>検索は、右上の虫めがねを押します。カテゴリ（通常・イベント・コラボ）・年代・並び順は、一覧の上の右はしのボタンで選びます。選択中の条件はチップで表示され、個別に解除できます。メンバーごとの一覧では、上に並ぶ「未所持あり・あと1種・全部未所持・所持あり・コンプ」のボタンで所持状況を切り替えられます。「未所持あり」は、ヨリ・チュウ・ヒキのうち1種でも持っていないセットです。年の見出しを押すと、別の年へ移動できます。</p></div></section>
+        <section class="panel guide-card"><span>4</span><div><h3>未所持を確認する</h3><p>下のメニューの「未所持」で開きます。メンバーの五十音順に並び、名前の行を押すと開け閉めできます。各メンバー内はイベント順です。「一覧で開く」を押すと、そのセットの登録画面へ移動します。</p></div></section>
+        <section class="panel guide-card"><span>＋</span><div><h3>前の画面へ戻る・背景の色を変える</h3><p>画面の左端から右へ払うか、左上の「←」を押すと、1つ前の画面へ戻ります。下から出た画面は、下へ払うと閉じます。背景の色は、ホームの右上の設定から白・黒を選べます（3グループ共通）。</p></div></section>
         <section class="panel guide-card"><span>5</span><div><h3>推しを設定する</h3><p>最推し・推し・気になるの3段階です。メンバーカードの推しバッジや、推しだけの統計・未所持確認に使えます。設定したメンバーはTOPに近道が出て、1タップで一覧や「未所持あり」を開けます。</p></div></section>
         <section class="panel guide-card"><span>6</span><div><h3>メンバー画像を設定する</h3><p>TOP右上の設定から、端末内の好きな画像をメンバーごとに登録できます。画像は編集画面で表示範囲を確認しながら位置調整でき、外部送信もされません。</p></div></section>
         <section class="panel guide-card important"><span>7</span><div><h3>定期的にバックアップする</h3><p>端末変更、Safariのデータ削除、ブラウザ変更に備えてJSONを保存してください。1つのファイルに3グループの記録がまとめて入ります。復元前には日時と件数を確認できます。</p></div></section>
@@ -2002,7 +2115,7 @@ function openMember(id,preset=null){
         </section>
         <section class="panel legal-card">
           <h3>名称・画像などの権利について</h3>
-          <p>＝LOVE・≠ME・≒JOYに関する名称、作品、画像、商標その他の権利は、それぞれの権利者に帰属します。本サイトには公式写真やメンバー画像を収録・配布していません。</p>
+          <p>＝LOVE・≠ME・≒JOYに関する名称、作品、画像、商標その他の権利は、それぞれの権利者に帰属します。本サイトには公式写真やメンバー画像を収録・配布していません。文字は Zen Maru Gothic（SIL Open Font License 1.1）を使っています。</p>
         </section>
         <section class="panel legal-card">
           <h3>メンバー画像設定について</h3>
@@ -2061,6 +2174,8 @@ function openMember(id,preset=null){
         <div class="panel"><b>${graduated}</b><span>卒業メンバー</span></div>
       </div>
       <div class="panel about-notes">
+        <h3>Ver1.03.00（見た目・操作性・速さの見直し）</h3>
+        <p>画面の見た目を全部作り直し、文字を丸い書体にしました。一覧の上は、検索を虫めがねに、カテゴリ・年代・並び順を右はしのボタンにまとめました。「クイック入力」は、下のメニューの「入力」から開きます。背景の色は、設定から白・黒を選べます（3グループ共通）。ホームからメンバーを直接選べ、上の名前でグループを切り替えられます。画面の左端から右へ払うか左上の「←」を押すと、1つ前の画面へ戻ります。画面は縦にだけ動き、2本指の拡大は今までどおりです。下から出る画面は、下へ払うとなめらかに閉じます。追加データの通信を待たずに開き、新しい分は裏で読み込みます。未所持一覧は、メンバーごとに開け閉めできます。「イベント表」は、ホームから開きます。バックアップの復元で表示設定だけが初めの状態に戻る時も、先に確かめるようにしました。記録・写真・メモ・設定は、そのまま引き継ぎます。</p>
         <h3>Ver1.02.00（≠ME・≒JOYに対応）</h3>
         <p>≠ME（173セット）と≒JOY（86セット）の生写真も管理できるようになり、アプリの名前を「イコノイジョイ PhotoManager」に変えました。開くと、最初にグループを選ぶ画面が出ます（背景は白・黒から選べます）。記録・写真・メモ・推しはグループごとに分かれ、混ざりません。バックアップは、3グループの記録を1つのファイルにまとめて保存します。以前のバックアップも、今までどおり＝LOVEの画面で復元できます。＝LOVEの登録済みのデータは変わりません。</p>
         <h3>Ver1.01.17（内部の作りの整理）</h3>
@@ -2201,11 +2316,17 @@ function openMember(id,preset=null){
     const size=map=>Object.keys(map||{}).length;
     return `所持 ${size(data.counts)}件・直筆 ${size(data.signs)}件・欲しい ${size(data.wants)}件・推し ${size(data.oshis)}人・メモ ${size(data.notes)}件${!hasRecords(data)&&hasContent(data)?"・表示設定あり":""}`;
   }
+  // 今はあるのに、ファイルでは空になっている記録の名前（枚数・メモなど）
+  const lostParts=(now,file)=>now?[["counts","枚数"],["signs","直筆"],["wants","欲しい"],["oshis","推し"],["notes","メモ"]].filter(([field])=>Object.keys(now[field]||{}).length&&!Object.keys(file[field]||{}).length).map(([,label])=>label).join("・"):"";
   const hasRecords=data=>["counts","signs","wants","oshis","notes"].some(field=>Object.keys(data[field]||{}).length>0);
-  // 利用者が決めた表示設定があるか。一覧を開くだけで、初期値と「最後に見た場所」も保存されるので、それだけの時は無いとみなす。知らない設定は、あるとみなす
-  const VIEW_PLACES=["memberId","pageMemberId","missingMemberId","quickEventId","matrixEventId"];
+  // 利用者が決めた表示設定があるか。一覧を開くだけで、初期値と「最後に見た場所」も保存されるので、それだけの時は無いとみなす。
+  // 知らない設定は、値が空でも「ある」とみなす（新しい版の設定を、無いことにしない）。空を「決めていない」と読むのは、この版が知っている設定だけ
+  const VIEW_PLACES=["memberId","pageMemberId","quickEventId","matrixEventId"];
   const VIEW_DEFAULTS={sort:"desc",missingEventOrder:"desc",quickOrder:"asc",matrixOrder:"asc"};
-  const hasSettings=data=>Object.entries(data.preferences||{}).some(([key,value])=>!VIEW_PLACES.includes(key)&&value!==VIEW_DEFAULTS[key]&&value!==""&&value!==false&&value!==null);
+  const hasSettings=data=>Object.entries(data.preferences||{}).some(([key,value])=>{
+    if(!Object.hasOwn(initialPreferences,key))return true;
+    return !VIEW_PLACES.includes(key)&&value!==VIEW_DEFAULTS[key]&&value!==""&&value!==false&&value!==null;
+  });
   // ファイルに残す中身があるか。記録が無くても、表示設定を決めたグループは「中身がある」。開いただけのグループは無い
   const hasContent=data=>hasRecords(data)||hasSettings(data);
   const pendingText=ids=>`${ids.map(groupName).join("・")}に、以前の版の記録が残っています。先に${ids.map(groupName).join("・")}の画面を一度開いて、記録を移してください`;
@@ -2437,8 +2558,14 @@ function openMember(id,preset=null){
     if(noteDrafts.size){alert("保存されていないメモがあります。先に入力内容を保存するか、コピーしてください。");return;}
     const ids=Object.keys(backup.groups);
     if(!confirm(`現在のデータを上書きします。\n\n作成日時：${formatBackupDate(backup.exportedAt)}\n作成元：Ver ${backup.sourceVersion}\n\n${groupLines(backup).join("\n\n")}\n\n復元しますか？`))return;
-    const emptied=ids.filter(id=>backup.current[id]&&[hasRecords,hasContent].some(has=>has(backup.current[id])&&!has(backup.groups[id])));
-    if(emptied.length&&!confirm(`${emptied.map(groupName).join("・")}は、ファイルの中の記録が空です。復元すると、今ある記録や表示設定が空になります。\n\n本当に続けますか？`))return;
+    // 今あるのに、ファイルでは空のもの。記録が消える時と、表示設定だけが消える時を分けて知らせる
+    const losing=has=>ids.filter(id=>backup.current[id]&&has(backup.current[id])&&!has(backup.groups[id]));
+    const emptied=losing(hasRecords),unset=losing(hasSettings).filter(id=>!emptied.includes(id));
+    const warnings=[];
+    for(const id of ids)if(!emptied.includes(id)){const lost=lostParts(backup.current[id],backup.groups[id]);if(lost)warnings.push(`${groupName(id)}は、ファイルの中の${lost}が空です。復元すると、今ある${lost}が消えます。`)}
+    if(emptied.length)warnings.push(`${emptied.map(groupName).join("・")}は、ファイルの中の記録が空です。復元すると、今ある記録や表示設定が空になります。`);
+    if(unset.length)warnings.push(`${unset.map(groupName).join("・")}は、ファイルの中の表示設定が空です。復元すると、今ある表示設定（並び順・絞り込みなど）が初めの状態に戻ります。`);
+    if(warnings.length&&!confirm(`${warnings.join("\n\n")}\n\n本当に続けますか？`))return;
     const button=/** @type {HTMLButtonElement|null} */($("restoreBackupButton"));if(button?.disabled)return;if(button)button.disabled=true;
     const result=await applyGroups(backup.groups,"ファイル復元の直前",backup.current);
     if(button)button.disabled=false;
@@ -2473,6 +2600,11 @@ function openMember(id,preset=null){
     if(noteDrafts.size){alert("保存されていないメモがあります。先に入力内容を保存するか、コピーしてください。");return;}
     const summary=`作成日時：${formatBackupDate(pendingBackup.exportedAt)}\n作成元：Ver ${pendingBackup.sourceVersion}\n所持 ${Object.keys(pendingBackup.counts).length}件\n直筆 ${Object.keys(pendingBackup.signs).length}件\n欲しい ${Object.keys(pendingBackup.wants).length}件\n推し設定 ${Object.keys(pendingBackup.oshis||{}).length}人${pendingBackup.notes?`\nメモ ${Object.keys(pendingBackup.notes).length}件`:""}`;
     if(!confirm(`現在のデータを上書きします。\n\n${summary}\n\n復元しますか？`))return;
+    if(hasRecords(state)&&!hasRecords(pendingBackup)){if(!confirm(`${groupName(GROUP)}は、ファイルの中の記録が空です。復元すると、今ある記録が空になります。\n\n本当に続けますか？`))return;}
+    else{
+      const lost=lostParts(state,{...pendingBackup,notes:pendingBackup.notes||state.notes}); // メモの無い古い形式は、今のメモを残す
+      if(lost&&!confirm(`${groupName(GROUP)}は、ファイルの中の${lost}が空です。復元すると、今ある${lost}が消えます。\n\n本当に続けますか？`))return;
+    }
     const button=$("restoreBackupButton");if(button?.disabled)return;if(button)button.disabled=true;
     const result=await applyBackupData(pendingBackup,"ファイル復元の直前");
     if(button)button.disabled=false;
@@ -3259,23 +3391,77 @@ function openMember(id,preset=null){
     b.style.setProperty("--card-accent",m.accent);
     b.style.setProperty("--card-accent-2",memberAccent2(m));
     b.style.setProperty("--card-accent-3",memberAccent3(m));
-    b.style.setProperty("--card-soft",m.soft);
+    b.style.setProperty("--card-soft",memberSoft(m));
     b.style.setProperty("--card-soft-2",memberSoft2(m));
     b.style.setProperty("--card-soft-3",memberSoft3(m));
     applyMemberVars(b,m);
-    b.style.borderColor=`color-mix(in srgb,${m.accent} 48%,white)`;
+    b.style.borderColor=`color-mix(in srgb,${m.accent} 48%,var(--card))`;
     const memberStats=statsFor([m]);
     b.innerHTML=`${memberCardPhotoMarkup(m)}<div class="member-card-info-panel"><span class="name"><span class="name-emoji" aria-hidden="true">${esc(m.emoji)}</span><span>${esc(m.name)}</span></span><span class="member-card-meta"><span>所持 ${memberTotal(m.id)}枚</span><i></i><span>コンプ率 ${num(memberStats.rate)}%</span></span></div>`;
     b.onclick=()=>openMember(m.id);
     return b;
   }
-  function renderHomeMembers(){
-    $("memberGrid").innerHTML="";
-    $("graduatedMemberGrid").innerHTML="";
-    rankedMembers(MEMBERS.filter(m=>!isGraduated(m))).forEach(m=>$("memberGrid").appendChild(createMemberButton(m)));
-    rankedMembers(MEMBERS.filter(isGraduated)).forEach(m=>$("graduatedMemberGrid").appendChild(createMemberButton(m)));
-    renderHomeShortcuts();
+  // メンバーの画像つきのカード。グループのホームと、「メンバーを選ぶ」の画面で同じものを使う
+  function fillMemberCards(active,graduated){
+    active.replaceChildren(...rankedMembers(MEMBERS.filter(m=>!isGraduated(m))).map(createMemberButton));
+    graduated.replaceChildren(...rankedMembers(MEMBERS.filter(isGraduated)).map(createMemberButton));
   }
+  function renderSelectorMembers(){fillMemberCards($("memberGrid"),$("graduatedMemberGrid"))}
+  function renderHomeMembers(){
+    renderHomeSummary();
+    if(!$("memberSelectorOverlay").classList.contains("hidden"))renderSelectorMembers(); // 閉じている間は、描かずに済ませる
+  }
+  // ===== Ver1.03.00：PCの左の列に、メンバーを名前と数字だけで並べる（押すと一覧へ） =====
+  function memberPill(m){
+    const stats=statsFor([m]);
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="member-pill";
+    button.dataset.member=m.id;
+    const mark=document.createElement("span");
+    mark.className="member-pill-mark";
+    mark.style.background=memberBackground(m);
+    setEmoji(mark,m.emoji);
+    const text=document.createElement("span");
+    text.className="member-pill-text";
+    text.append(shortcutTextNode("b",m.name),document.createElement("small"));
+    button.append(mark,text);
+    fillPillCount(button,m,stats);
+    return button;
+  }
+  function fillPillCount(button,m,stats){
+    button.querySelector("small").textContent=`${isGraduated(m)?"卒業・":""}${stats.rate}%・${stats.total}枚`;
+    button.setAttribute("aria-label",`${m.name}の一覧を開く（コンプ率${stats.rate}%、所持${stats.total}枚）`);
+  }
+  // PC の左の列の数字だけを、今の記録に合わせる（列は作り直さない）
+  function refreshSidebarCounts(){
+    if(!wideScreen.matches)return;
+    for(const button of /** @type {NodeListOf<HTMLElement>} */($("memberSidebar").querySelectorAll("[data-member]"))){
+      const m=MEMBERS.find(member=>member.id===button.dataset.member);
+      if(m)fillPillCount(button,m,statsFor([m]));
+    }
+  }
+  function orderedMembers(){return [...rankedMembers(MEMBERS.filter(m=>!isGraduated(m))),...rankedMembers(MEMBERS.filter(isGraduated))]}
+  function renderHomeSummary(){
+    renderHomeShortcuts();
+    fillMemberCards($("homeMemberList"),$("homeGraduatedList"));
+    document.querySelectorAll("#homeMemberList>button,#homeGraduatedList>button").forEach(button=>button.addEventListener("click",()=>{pendingMemberDestination="collection"},true));
+    $("homeGraduatedSection").hidden=!$("homeGraduatedList").childElementCount;
+  }
+  const wideScreen=window.matchMedia("(min-width: 1000px)");
+  function updateSidebar(){
+    const side=$("memberSidebar");
+    if(!wideScreen.matches){if(side.childElementCount)side.replaceChildren();return}
+    const focused=side.contains(document.activeElement)?document.activeElement.getAttribute("data-member"):"";
+    side.replaceChildren(shortcutTextNode("b",PhotoGroups.get(GROUP).name),...orderedMembers().map(m=>{
+      const b=memberPill(m);
+      if(state.mode==="member"&&state.memberId===m.id)b.setAttribute("aria-current","true");
+      b.onclick=()=>{pendingMemberDestination=state.page==="quick"?"quick":"collection";openMember(m.id)};
+      return b;
+    }));
+    if(focused)[.../** @type {NodeListOf<HTMLElement>} */(side.querySelectorAll("[data-member]"))].find(b=>b.dataset.member===focused)?.focus(); // キーボードで選んだ時に、場所を失わない
+  }
+  wideScreen.addEventListener("change",()=>{if(!$("managerScreen").classList.contains("hidden"))updateSidebar()});
   // ===== Ver1.01.07：TOPから推しメンバーの一覧・未所持へ1タップで行ける近道 =====
   function shortcutMembers(){
     const weight=m=>(OSHI_RANKS[oshiRank(m.id)]||{}).weight||0;
@@ -3323,7 +3509,7 @@ function openMember(id,preset=null){
         avatar.appendChild(image);
       }else{
         avatar.className="home-shortcut-avatar";
-        avatar.textContent=m.emoji;
+        setEmoji(avatar,m.emoji);
       }
       const text=document.createElement("span");
       text.className="home-shortcut-text";
@@ -3339,6 +3525,8 @@ function openMember(id,preset=null){
       box.appendChild(card);
     });
   }
+  theme(null); // グループの色にする
+  markNav("home");
   renderHomeMembers();
   loadMemberImages();
   $("openSettingsButton").onclick=()=>openUtilitySheet("settingsSheetOverlay");
@@ -3356,67 +3544,13 @@ function openMember(id,preset=null){
     closeUtilitySheet("settingsSheetOverlay");
     showPage(page);
   });
-  $("openMemberSelectorButton").onclick=()=>openMemberSelector("collection");
   $("closeMemberSelectorButton").onclick=closeMemberSelector;
   $("allMembersDashboardButton").onclick=openAll;
-  $("quickInputDashboardButton").onclick=()=>openMemberSelector("quick");
   $("eventMatrixDashboardButton").onclick=openEventMatrix;
   $("quickMemberSwitchButton").onclick=()=>openMemberSelector(state.page==="quick"?"quick":"collection");
   $("memberSelectorOverlay").onclick=e=>{if(e.target===$("memberSelectorOverlay"))closeMemberSelector()};
 
-  const selectorOverlay=$("memberSelectorOverlay");
-  const selectorSheet=selectorOverlay.querySelector(".member-selector-sheet");
-  const selectorBody=selectorOverlay.querySelector(".member-selector-body");
-  let selectorStartY=0;
-  let selectorStartX=0;
-  let selectorDeltaY=0;
-  let selectorSwipeActive=false;
-
-  const resetSelectorSwipe=()=>{
-    selectorSwipeActive=false;
-    selectorDeltaY=0;
-    selectorSheet.classList.remove("swiping");
-    selectorSheet.style.transform="";
-    selectorOverlay.style.background="";
-  };
-
-  selectorSheet.addEventListener("touchstart",e=>{
-    if(e.touches.length!==1||selectorBody.scrollTop>0)return;
-    const touch=e.touches[0];
-    selectorStartY=touch.clientY;
-    selectorStartX=touch.clientX;
-    selectorDeltaY=0;
-    selectorSwipeActive=true;
-  },{passive:true});
-
-  selectorSheet.addEventListener("touchmove",e=>{
-    if(!selectorSwipeActive||e.touches.length!==1)return;
-    const touch=e.touches[0];
-    const deltaY=touch.clientY-selectorStartY;
-    const deltaX=Math.abs(touch.clientX-selectorStartX);
-    if(deltaY<=0||deltaY<deltaX)return;
-    selectorDeltaY=Math.min(deltaY,320);
-    selectorSheet.classList.add("swiping");
-    selectorSheet.style.transform=`translateY(${selectorDeltaY}px)`;
-    const opacity=Math.max(.08,.4-(selectorDeltaY/700));
-    selectorOverlay.style.background=`rgba(55,33,45,${opacity})`;
-    e.preventDefault();
-  },{passive:false});
-
-  selectorSheet.addEventListener("touchend",()=>{
-    if(!selectorSwipeActive)return;
-    if(selectorDeltaY>=90){
-      selectorSheet.style.transform="translateY(110%)";
-      setTimeout(()=>{
-        closeMemberSelector();
-        resetSelectorSwipe();
-      },140);
-    }else{
-      resetSelectorSwipe();
-    }
-  },{passive:true});
-
-  selectorSheet.addEventListener("touchcancel",resetSelectorSwipe,{passive:true});
+  PhotoUi.setupSheetDrag($("memberSelectorOverlay"),$("memberSelectorOverlay").querySelector(".member-selector-sheet"),$("memberSelectorOverlay").querySelector(".member-selector-body"),closeMemberSelector);
   // =====================================================================
   // Ver1.01.10：生写真カードの新しい操作
   //   ・＋：数字がくるっと回り、そのメンバーのファンマークが飛ぶ
@@ -3585,7 +3719,7 @@ function openMember(id,preset=null){
     const box=undoSnackElement();
     box.querySelector(".undo-snack-text b").textContent=main;
     box.querySelector(".undo-snack-text small").textContent=sub;
-    box.querySelector(".undo-snack-mark").textContent=mark||"✓";
+    setEmoji(box.querySelector(".undo-snack-mark"),mark||"✓");
     undoSnackAction=typeof undo==="function"?undo:null;
     box.querySelector(".undo-snack-button").hidden=!undoSnackAction;
     box.classList.toggle("has-undo",!!undoSnackAction);
@@ -3693,7 +3827,7 @@ function openMember(id,preset=null){
   function frontHintText(e,m){
     const key=setKey(e.id,m.id);
     const extra=[setPhotoThumbs.has(key)?"写真":"",state.notes[key]?"メモ":""].filter(Boolean);
-    return extra.length?`↻ 裏を見る（${extra.join("・")}あり）`:"↻ タップで裏を見る";
+    return extra.length?`${extra.join("・")}あり`:""; // 何も無い時は、右上の印だけにする（Ver1.03.00）
   }
   function frontThumbHtml(key){
     const thumb=setPhotoThumbs.get(key);
@@ -3758,7 +3892,7 @@ function openMember(id,preset=null){
     back.className="card-face card-back";
     const noteId=`setNote${++setCardSeq}`;
     const official=eventOfficialUrl(e);
-    back.innerHTML=`<div class="event-head card-flip-head" role="button" tabindex="0" aria-label="カードを表に戻す"><div class="event-topline"><div>${periodLineHtml(e)}<div class="work">${esc(e.work)}</div><span class="flip-hint">↻ タップで表に戻す</span></div></div></div><div class="card-back-body"><div class="set-photo-area"></div><label class="set-note-label" for="${noteId}">メモ</label><textarea id="${noteId}" class="set-note" rows="2" maxlength="${NOTE_MAX}" placeholder="例）会場で交換した・表情がお気に入り"></textarea><div class="card-back-actions"><button type="button" class="card-bulk-button">⋯ 一括操作</button>${official?`<a href="${esc(official)}" target="_blank" rel="noopener noreferrer">公式サイト ↗</a>`:""}</div></div>`;
+    back.innerHTML=`<div class="event-head card-flip-head" role="button" tabindex="0" aria-label="カードを表に戻す"><div class="event-topline"><div>${periodLineHtml(e)}<div class="work">${esc(e.work)}</div><span class="flip-hint">${esc(e.category)}・↻ タップで表に戻す</span></div></div></div><div class="card-back-body"><div class="set-photo-area"></div><label class="set-note-label" for="${noteId}">メモ</label><textarea id="${noteId}" class="set-note" rows="2" maxlength="${NOTE_MAX}" placeholder="例）会場で交換した・表情がお気に入り"></textarea><div class="card-back-actions"><button type="button" class="card-bulk-button">⋯ 一括操作</button>${official?`<a href="${esc(official)}" target="_blank" rel="noopener noreferrer">公式サイト ↗</a>`:""}</div></div>`;
     bindFlipHead(back.querySelector(".card-flip-head"),card,e,m,false);
     const note=back.querySelector(".set-note");
     const draftKey=setKey(e.id,m.id);
@@ -4117,15 +4251,18 @@ function openMember(id,preset=null){
   let leaving=false;
   async function leaveGroup(event){
     event.preventDefault();
+    const target=event.currentTarget.getAttribute("href"); // 「./」か「./?group=…」（下で作るリンクだけに付ける）
     if(leaving)return;
     if(noteDrafts.size&&!confirm("保存されていないメモがあります。このまま移ると、そのメモは残りません。移りますか？"))return;
     leaving=true;
-    showActionToast("保存が終わるのを待っています…");
+    const going=event.currentTarget;going.classList.add("is-going"); // 押した所が、すぐに変わる
+    const notice=setTimeout(()=>showActionToast("保存が終わるのを待っています…"),250); // すぐ終わる時は出さない
     const idle=async()=>{await collectionQueue;return !pendingCollectionWrites&&!enclosedBusy&&!setPhotoBusy;};
     while(!await idle())await new Promise(resolve=>setTimeout(resolve,100));
+    clearTimeout(notice);
     noteDrafts.clear();
-    location.href="./";
-    setTimeout(()=>{leaving=false},3000); // 移動が止められた時に、もう一度押せるようにする
+    location.href=target;
+    setTimeout(()=>{leaving=false;going.classList.remove("is-going")},3000); // 移動が止められた時に、もう一度押せるようにする
   }
   // トップの「バックアップ・復元」などから来た時は、そのページを開く
   function openLinkedPage(){
@@ -4143,43 +4280,105 @@ function openMember(id,preset=null){
   }
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAllSheets()});
 
-  // ===== Ver1.01.07：端末の「戻る」操作（画面左端からのスワイプ・戻るボタン）で、アプリを閉じずにTOPへ戻る =====
-  // TOPより奥の画面に入った時に、ブラウザの履歴へ目印を1つだけ積む。戻る操作でその目印が外れたらTOPを出す。
+  // ===== Ver1.03.00：「戻る」（画面左端からのスワイプ・端末の戻るボタン・左上の ←）で、1つ前の画面へ戻る =====
+  // 画面を移るたびに、ブラウザの履歴へ1つ積む。depth はグループのホームからの深さ（ホームは 0 で、目印を付けない）。
+  // view には、その画面を元どおりに出すのに要るもの（どのページ・メンバー・絞り込みか）だけを入れる。枚数などの記録は入れない。
   const HISTORY_MARK="photoManagerScreen";
-  let historyIgnoreUntil=0;
+  const MAX_DEPTH=30; // ブラウザが覚えるのは50ほど。超えると最初の方が消えて、ホームへまとめて戻せなくなる
+  /** 上限を超えて上書きした画面。「戻る」で1つずつ出す @type {any[]} */
+  const overflowViews=[];
+  const VIEW_FIELDS=["page","mode","memberId","pageMemberId","category","yearFilter","sort","search","ownership","newFilter","oshiOnly","missingMemberId"];
+  let historyIgnoreUntil=0,backWaitUntil=0,viewRemembered=false;
+  // ホームでシートを開いている間だけ積む目印。「戻る」で、グループを選ぶ画面へ出ずに、シートを閉じるため
+  const SHEET_MARK="photoManagerSheet";
+  const sheetGuarded=()=>{try{return !!history.state?.[SHEET_MARK]}catch(error){return false}};
+  const homeShown=()=>$("managerScreen").classList.contains("hidden");
+  const sheetShown=()=>!!document.querySelector(".utility-sheet-overlay:not(.hidden),.member-selector-overlay:not(.hidden)");
+  function guardHomeSheet(){
+    if(homeShown()&&!historyMarked()&&!sheetGuarded())try{history.pushState({[SHEET_MARK]:true},"")}catch(error){}
+  }
+  function dropHomeSheetGuard(){
+    if(!sheetGuarded()||!homeShown()||sheetShown())return;
+    historyIgnoreUntil=Date.now()+1000;
+    try{history.back()}catch(error){historyIgnoreUntil=0}
+  }
+  if(sheetGuarded())try{history.replaceState(null,"")}catch(error){} // 開いたまま読み込み直した時
   function historyMarked(){
     try{return !!(history.state&&history.state[HISTORY_MARK])}catch(error){return false}
   }
-  function pushManagerHistory(){
-    try{if(!historyMarked())history.pushState({[HISTORY_MARK]:true},"")}catch(error){}
+  function historyDepth(){return historyMarked()?Math.max(1,Number(history.state.depth)||1):0}
+  function currentView(){return Object.fromEntries(VIEW_FIELDS.map(field=>[field,state[field]]))}
+  // 今の画面を離れる前に、その時の絞り込みを履歴に書いておく。次の画面のために状態を変える前に呼ぶ（2回目からは何もしない）
+  function rememberView(){
+    if(viewRemembered)return;
+    viewRemembered=true;
+    if(!historyMarked()||$("managerScreen").classList.contains("hidden"))return;
+    try{history.replaceState({...history.state,view:currentView()},"")}catch(error){}
   }
+  // again: シートを「戻る」で閉じた後。同じ画面でも、戻った分を必ず積み直す（R-40）
+  function pushView(again=false){
+    viewRemembered=false;
+    const key=scrollContextKey();
+    try{
+      if(!again&&historyMarked()&&history.state.key===key)return; // 同じ画面をもう一度開いただけ
+      const depth=historyDepth(),next={[HISTORY_MARK]:true,depth:Math.min(depth+1,MAX_DEPTH),key,view:currentView()};
+      if(sheetGuarded())history.replaceState(next,"");
+      else if(depth>=MAX_DEPTH){overflowViews.push(history.state);history.replaceState(next,"")}else history.pushState(next,"");
+    }catch(error){}
+  }
+  // ホームへ一度に戻る時に、積んだ分をまとめて戻す
   function leaveManagerHistory(){
-    if(!historyMarked())return;
+    const depth=historyDepth();
+    if(!depth)return;
     historyIgnoreUntil=Date.now()+1000; // 自分で戻した分の通知は、下の処理で読み飛ばす
-    try{history.back()}catch(error){historyIgnoreUntil=0}
+    try{history.go(-depth)}catch(error){historyIgnoreUntil=0}
+  }
+  function goBack(){
+    if(Date.now()<backWaitUntil)return; // 続けて押した時に、2つ戻ってグループの外へ出ないようにする
+    if(!historyMarked()){goHome();return}
+    backWaitUntil=Date.now()+600;
+    try{history.back()}catch(error){goHome()}
+  }
+  // 履歴に書いた画面を出す。今の一覧に無いメンバーなど、開けない時は false
+  function showView(view){
+    if(!view||typeof view!=="object"||!PAGES.includes(view.page))return false;
+    const member=view.mode==="member"?MEMBERS.find(m=>m.id===view.memberId):null;
+    if(view.mode==="member"&&!member)return false;
+    for(const field of VIEW_FIELDS)if(field in view)state[field]=view[field];
+    if($("searchInput"))$("searchInput").value=state.search;
+    savePreferences();
+    theme(member);
+    showManager();
+    showPage(state.page,true,true);
+    viewRemembered=false;
+    return true;
   }
   window.addEventListener("popstate",()=>{
+    backWaitUntil=0;
     const managerOpen=!$("managerScreen").classList.contains("hidden");
     if(Date.now()<historyIgnoreUntil){
       historyIgnoreUntil=0;
-      // 戻し終わる前に、もう次の画面を開いていた場合は、目印を積み直す
-      if(managerOpen)pushManagerHistory();
+      // 戻し終わる前に、もう次の画面を開いていた場合は、その画面を積み直す
+      if(managerOpen)pushView();else if(sheetShown())guardHomeSheet();
       return;
     }
-    if(historyMarked()){
-      // 「進む」で戻ってきた時は、直前に見ていた画面をもう一度開く
-      if(!managerOpen){
-        $("homeScreen").classList.add("hidden");
-        $("managerScreen").classList.remove("hidden");
-        showPage(state.page,true);
-      }
-      return;
-    }
-    if(!managerOpen)return;
+    if(!managerOpen&&closeAllSheets())return;
+    if(!managerOpen&&sheetGuarded()){dropHomeSheetGuard();return} // 「進む」で、目印だけの所へ来た時
+    if(historyDepth()<MAX_DEPTH-1)overflowViews.length=0; // まとめて戻った時は、控えを使わない（R-40）
     // シートを開いている時は、シートを閉じるだけにして今の画面に残る
-    if(closeAllSheets()){pushManagerHistory();return}
-    goHome(true);
+    if(managerOpen&&closeAllSheets()){pushView(true);return}
+    if(managerOpen)saveScrollPosition();
+    // 上限を超えて移っていた時は、上書きした画面のうち、いちばん新しいものを積み直して出す
+    if(historyMarked()&&historyDepth()===MAX_DEPTH-1&&overflowViews.length){
+      const previous=overflowViews.pop();
+      try{history.pushState(previous,"")}catch(error){}
+      if(showView(previous.view))return;
+    }
+    if(historyMarked()&&showView(history.state.view))return;
+    if(managerOpen)goHome(true);
   });
+  // 途中の画面で読み込み直した時は、ホームから始まる。前に積んだ分は戻しておく
+  if(historyMarked())leaveManagerHistory();
   // 戻る・進むの時のスクロール位置は、アプリ側で覚えている位置を使う
   try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(error){}
 
@@ -4203,15 +4402,22 @@ function openMember(id,preset=null){
   function goHome(fromHistory=false){
     hideUndoSnack();closeSetPhotoViewer();
     saveScrollPosition();
+    rememberView();
+    viewRemembered=false;
+    scrollRestoring=0;
     $("managerScreen").classList.add("hidden");
     $("homeScreen").classList.remove("hidden");
-    window.scrollTo(0,0);
+    markNav("home");
+    theme(null);
     updateBackupReminder();
-    renderHomeShortcuts(); // 登録して戻った時に、枚数やコンプ率が古いままにならないようにする
+    takeFreshEvents();
+    renderHomeSummary(); // 登録して戻った時に、枚数やコンプ率が古いままにならないようにする
+    window.scrollTo(0,fromHistory===true?homeTop:0);
     // Ver1.01.07：画面のボタンで戻った時は、端末の「戻る」用に積んだ履歴も1つ戻しておく
     if(fromHistory!==true)leaveManagerHistory();
+    overflowViews.length=0;
   }
-  $("backButton").onclick=()=>goHome();
+  $("backButton").onclick=goBack;
   if($("backupReminderOpen"))$("backupReminderOpen").onclick=()=>showPage("backup");
   if($("backupReminderLater"))$("backupReminderLater").onclick=()=>{
     try{localStorage.setItem(REMINDER_SNOOZE_KEY,String(Date.now()+7*DAY_MS))}catch(error){}
@@ -4236,10 +4442,8 @@ function openMember(id,preset=null){
     };
   }
   $("openCollectionFilterButton").onclick=()=>openFilterSheet("collection");
-  $("openCollectionSortButton").onclick=()=>openSortSheet("collection");
+  $("openCollectionSearchButton").onclick=toggleCollectionSearch;
   $("resetCollectionViewButton").onclick=()=>resetCollectionView({render:true,scrollTop:true,smooth:true});
-  $("openQuickInputButton").onclick=openQuickInput;
-  $("openEventMatrixButton").onclick=openEventMatrix;
   $("closeFilterSheetButton").onclick=()=>closeUtilitySheet("filterSheetOverlay");
   $("closeSortSheetButton").onclick=()=>closeUtilitySheet("sortSheetOverlay");
   $("clearFilterSheetButton").onclick=clearFilterSheet;
@@ -4259,8 +4463,10 @@ function openMember(id,preset=null){
   ["missingPage"].forEach(id=>$(id).addEventListener("click",event=>{
     const button=event.target instanceof Element?event.target.closest("[data-jump-event]"):null;
     if(button)openEventInCollection(button.dataset.jumpMember,button.dataset.jumpEvent);
+    const head=event.target instanceof Element?event.target.closest(".missing-member-head"):null;
+    if(head)toggleMissingGroup(head);
   }));
-  document.querySelectorAll(".bottom-nav button").forEach(b=>b.onclick=()=>b.dataset.page==="home"?goHome():showPage(b.dataset.page));
+  document.querySelectorAll(".bottom-nav button").forEach(b=>b.onclick=()=>b.dataset.page==="home"?goHome():b.dataset.page==="quick"?openQuickFromNav():showPage(b.dataset.page));
   const topButton=document.createElement("button");
   topButton.id="backToTop";
   topButton.className="back-to-top";
@@ -4308,11 +4514,25 @@ function openMember(id,preset=null){
   setupSlotLongPress();
   await migrateSignsToNotesOnce(); // Ver1.01.13：直筆をメモへ書き写す（1回だけ）
   $("backToGroupsLink").onclick=leaveGroup;
+  // グループの切り替え：選ぶ画面を通らずに、直接開き直す
+  for(const id of PhotoGroups.published){
+    const link=document.createElement("a");
+    link.textContent=PhotoGroups.get(id).name;
+    link.href=`./?group=${id}`;
+    if(id===GROUP){link.setAttribute("aria-current","page");link.onclick=event=>event.preventDefault()}
+    else link.onclick=leaveGroup;
+    $("groupTabs").appendChild(link);
+  }
+  PhotoMaster.onFresh(urls=>{if(urls.has(PhotoMaster.additionsUrl(GROUP)))void applyFreshEvents()});
   openLinkedPage();
   setTimeout(loadSetPhotoThumbs,300);
 }
 
-start().catch(error => {
+start().finally(() => {
+  document.documentElement.classList.remove("booting");
+  const toast = document.getElementById("actionToast");
+  if (toast?.textContent === SLOW_START) toast.classList.add("hidden"); // 遅れて開けた時に、案内を残さない
+}).catch(error => {
   console.error(error);
   const offline=!navigator.onLine;
   document.body.innerHTML=`
