@@ -55,7 +55,7 @@
     for(const id of PhotoGroups.published)cards.appendChild(card(PhotoGroups.get(id)));
     $("topBackupLink").setAttribute("href",link(PhotoGroups.published[0],"#backup"));
     all("[data-top-page]").forEach(node=>{node.href=link(PhotoGroups.published[0],`#${node.dataset.topPage}`)});
-    const response=await fetch("./data/config.json?v=1.03.00",{cache:"no-store"});
+    const response=await fetch("./data/config.json?v=1.03.01",{cache:"no-store"});
     if(!response.ok)throw new Error("データファイルの読み込みに失敗しました。");
     const config=await response.json();
     $("topVersionLabel").textContent=`Ver ${config.version}`;

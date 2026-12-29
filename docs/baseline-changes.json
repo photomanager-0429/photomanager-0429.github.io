@@ -97,6 +97,14 @@
         "tests/fixtures/runtime-baseline.json": "f41cbb5a6b442db820c045040189102fabef9400f72a68a655cd7e795a472c8d",
         "tests/fixtures/typecheck-baseline.json": "6ad33bdcfc2a3e9fd4d6053ff259f1b41e43c8fbc6934aa5e10b45029c6c2ce4"
       }
+    },
+    {
+      "date": "2026-12-29",
+      "version": "1.03.01",
+      "reason": "Phase 4 第3回の続き（Ver.1.03.01）: ≠ME のメンバーの色を見分けやすくし、菅波美玲の絵文字を 🦄🌊 にした（利用者の決定）。ID・名前・在籍は変えていない。ほかは版番号と、アプリの中の更新の履歴だけ",
+      "files": {
+        "tests/fixtures/runtime-baseline.json": "018be4381d80317ca29ed806714b1d160fdd9936e48a984eeb1d70caec0dfb92"
+      }
     }
   ]
 }

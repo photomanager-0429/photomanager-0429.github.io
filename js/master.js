@@ -128,10 +128,10 @@
   async function load(groupId) {
     const folder = PhotoGroups.dataFolder(groupId);
     const [eventsResponse, membersResponse, positionsResponse, configResponse] = await Promise.all([
-      fetch(`${folder}events.json?v=1.03.00`,{cache:"no-store"}),
-      fetch(`${folder}members.json?v=1.03.00`,{cache:"no-store"}),
-      fetch("./data/positions.json?v=1.03.00",{cache:"no-store"}),
-      fetch("./data/config.json?v=1.03.00",{cache:"no-store"})
+      fetch(`${folder}events.json?v=1.03.01`,{cache:"no-store"}),
+      fetch(`${folder}members.json?v=1.03.01`,{cache:"no-store"}),
+      fetch("./data/positions.json?v=1.03.01",{cache:"no-store"}),
+      fetch("./data/config.json?v=1.03.01",{cache:"no-store"})
     ]);
 
     if (!eventsResponse.ok || !membersResponse.ok || !positionsResponse.ok || !configResponse.ok) {
