@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { launch, openApp, openBackupPage, readSnapshot, writeSnapshot, keyOf, waitReady, pollPage } from '../helpers/app.mjs';
+import { launch, openApp, openBackupPage, readSnapshot, writeSnapshot, keyOf, waitReady, workerSettled, pollPage } from '../helpers/app.mjs';
 import { loadMasterData } from '../../scripts/lib/master-data.mjs';
 
 /** @type {Awaited<ReturnType<typeof launch>>} */ let env;
@@ -51,6 +51,7 @@ test('バックアップ生成→全削除→復元で、所持・直筆・欲�
     wants: { [k(1, 'hiki')]: true },
     notes: { [`${events[0].id}__${member.id}`]: 'テストメモ' },
   });
+  await workerSettled(page);
   await page.reload();
   await waitReady(page);
   await openBackupPage(page);
@@ -68,6 +69,7 @@ test('バックアップ生成→全削除→復元で、所持・直筆・欲�
   // 全データ削除（確認ダイアログは自動で承認。prompt には「全削除」を入力する）
   page.removeAllListeners('dialog');
   page.on('dialog', (d) => void (d.type() === 'prompt' ? d.accept('全削除') : d.accept()));
+  await workerSettled(page);
   await page.locator('#deleteAllDataButton').click();
   await page.waitForTimeout(1000);
   await waitReady(page);
@@ -78,6 +80,7 @@ test('バックアップ生成→全削除→復元で、所持・直筆・欲�
   const res = await loadBackup(page, file);
   assert.equal(res.isError, false, res.text);
   assert.equal(res.canRestore, true);
+  await workerSettled(page);
   await page.locator('#restoreBackupButton').click();
   
   await page.waitForTimeout(1500);
@@ -219,6 +222,7 @@ test('形式3（グループ別）のファイルを復元できる。＝LOVE �
   assert.equal(result.isError, false, result.text);
   page.removeAllListeners('dialog');
   page.on('dialog', (d) => void d.accept());
+  await workerSettled(page);
   await page.locator('#restoreBackupButton').click();
   await page.waitForTimeout(1000);
   await waitReady(page);

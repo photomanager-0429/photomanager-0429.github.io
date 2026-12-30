@@ -188,6 +188,24 @@ export async function waitReady(page, timeoutMs = 15000) {
 }
 
 /**
+ * Service Worker の登録と、アプリが開いた時に始める更新の確認が終わるまで待つ。登録と確認は、頼んだ順に1つずつ進む。
+ * アプリは読み込みの完了（load）で登録し、登録が終わってから確認を頼むので、完了を待ってから2回頼む
+ * （1回目が終わる時にはアプリの確認も頼まれていて、2回目はその後に終わる）。
+ * 通信の途中で画面を読み込み直すと、WebKit は「… service-worker.js … due to access control checks.」とコンソールに書き、
+ * Playwright がそれをページの例外として数える（docs/phase0/RESIDUAL_RISKS.md R-43）。例外の確認は緩めず、読み込み直す前にこれで待つ。
+ * わざと重ねる試験（KI-008）は tests/webkit/service-worker.test.mjs にあり、そこでは使わない。
+ * @param {Page} page
+ */
+export async function workerSettled(page) {
+  await pollPage(page, () => document.readyState === 'complete', { timeout: 15000, message: 'ページの読み込みが終わりませんでした' });
+  const done = await page.evaluate(() => Promise.race([
+    navigator.serviceWorker.ready.then(async (registration) => { for (let i = 0; i < 2; i++) await registration.update().catch(() => {}); return true; }),
+    new Promise((resolve) => { setTimeout(() => resolve(false), 15000); }),
+  ]));
+  if (!done) throw new Error('Service Worker の登録と更新の確認が終わりませんでした');
+}
+
+/**
  * 条件が真になるまで page.evaluate で繰り返し確認する。
  * @template T
  * @param {Page} page
